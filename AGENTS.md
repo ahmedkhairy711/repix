@@ -38,6 +38,7 @@ Do **not** implement product features ad hoc. Every feature follows the GitHub S
 ## 4. Code Quality, Naming & Git Standards
 
 - **File naming:** `kebab-case` for all files and folders (enforced by `oxlint` `unicorn/filename-case`).
+- **Brand Logo (Vector SVG Only):** Never use `.png` or raster images for the Repix logo or app icon anywhere in the codebase. Always use the animatable vector `<RepixLogo />` / `<RepixMark />` components (`apps/web/src/components/brand/repix-logo.tsx`) or static vector `/logo.svg` and `/favicon.svg`.
 - **TypeScript:** Strict mode (`strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`). No `any` (`typescript/no-explicit-any` is an error), no floating promises, exhaustive `switch` checks.
 - **Logging:** `no-console` is enforced. Use NestJS `Logger` / Pino on the backend.
 - **Testing:** Co-locate unit tests (`*.spec.ts` in API, `*.test.ts(x)` in Web) next to source files; place API HTTP integration/e2e suites in `apps/api/test/*.e2e-spec.ts`. Bug fixes start with a failing regression test.

@@ -28,6 +28,7 @@ apps/web/src/
 
 All colors, radii, and fonts are defined in [`src/styles/globals.css`](./src/styles/globals.css).
 
+- **Vector Logo Only (No PNG/Raster Logos):** Never import, embed, or reference a `.png`, `.jpg`, or `.webp` file for the Repix logo or app mark. Always render `<RepixLogo />` or `<RepixMark />` from [`src/components/brand/repix-logo.tsx`](./src/components/brand/repix-logo.tsx) (or `/logo.svg` and `/favicon.svg` in static HTML metadata).
 - **Never hard-code hex colors or arbitrary pixel radii** (avoid `bg-[#...]`, `rounded-[13px]`). Always use semantic token classes (`bg-background`, `bg-card`, `bg-primary`, `bg-accent`, `bg-sidebar`, `text-foreground`, `text-muted-foreground`, `border-border`).
 - **Color restraint:**
   - Deep Navy (`#20203F` / `sidebar`, `secondary-foreground`) anchors structure and trust.
