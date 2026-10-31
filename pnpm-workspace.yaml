@@ -5,7 +5,7 @@ packages:
 # Single source of truth for shared dependency versions.
 # Reference them in package.json with "catalog:".
 catalog:
-  '@types/node': ^24.19.2
+  '@types/node': ^26.6.6
   '@vitest/coverage-v8': ^5.0.5
   oxlint: ^1.90.0
   oxlint-tsgolint: ^7.0.2005
