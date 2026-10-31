@@ -1,10 +1,12 @@
 import { AuthErrorCode } from '@repix/contracts';
+import { ArrowRight, Loader2, Mail } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SecretInput } from '@/components/ui/secret-input';
 import { ApiClientError } from '@/lib/api-client';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { AuthCardLayout } from './auth-card-layout';
@@ -93,17 +95,23 @@ export function LoginPage() {
 
         <div className="space-y-1.5">
           <Label htmlFor="login-email">{t('emailLabel')}</Label>
-          <Input
-            id="login-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder={t('emailPlaceholder')}
-            disabled={submitting}
-          />
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground">
+              <Mail aria-hidden="true" className="size-4" />
+            </span>
+            <Input
+              id="login-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder={t('emailPlaceholder')}
+              disabled={submitting}
+              className="ps-9"
+            />
+          </div>
         </div>
 
         <div className="space-y-1.5">
@@ -116,10 +124,9 @@ export function LoginPage() {
               {t('forgotPasswordLink')}
             </Link>
           </div>
-          <Input
+          <SecretInput
             id="login-password"
             name="password"
-            type="password"
             autoComplete="current-password"
             required
             value={password}
@@ -129,8 +136,13 @@ export function LoginPage() {
           />
         </div>
 
-        <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? t('loginSubmitting') : t('loginButton')}
+        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+          <span>{submitting ? t('loginSubmitting') : t('loginButton')}</span>
+          {submitting ? (
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          ) : (
+            <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+          )}
         </Button>
       </form>
     </AuthCardLayout>

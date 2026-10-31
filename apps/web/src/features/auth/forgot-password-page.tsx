@@ -1,4 +1,5 @@
 import { AuthErrorCode } from '@repix/contracts';
+import { ArrowRight, Loader2, Mail } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -66,21 +67,32 @@ export function ForgotPasswordPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="forgot-email">{t('emailLabel')}</Label>
-            <Input
-              id="forgot-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder={t('emailPlaceholder')}
-              disabled={submitting}
-            />
+            <div className="relative">
+              <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground">
+                <Mail aria-hidden="true" className="size-4" />
+              </span>
+              <Input
+                id="forgot-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder={t('emailPlaceholder')}
+                disabled={submitting}
+                className="ps-9"
+              />
+            </div>
           </div>
 
-          <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? t('forgotSubmitting') : t('forgotButton')}
+          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+            <span>{submitting ? t('forgotSubmitting') : t('forgotButton')}</span>
+            {submitting ? (
+              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            ) : (
+              <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+            )}
           </Button>
         </form>
       )}

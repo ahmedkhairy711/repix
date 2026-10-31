@@ -61,8 +61,10 @@
   --radius-pill: 999px; /* chips, avatars, segmented pills only */
 
   /* Typography */
-  --font-sans: 'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
-  --font-arabic: 'IBM Plex Sans Arabic', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    'Inter Variable', 'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  --font-arabic:
+    'IBM Plex Sans Arabic', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
 
 /* ───────────── Semantic tokens (shadcn/ui contract) ───────────── */
@@ -88,6 +90,15 @@
   --ring: var(--color-purple-500);
   --sidebar: var(--color-navy-950);
   --sidebar-foreground: var(--color-white);
+
+  /* Official Pixel-R vector gradient stops */
+  --logo-r-start: #6b1ef0;
+  --logo-r-mid: #3a0ea8;
+  --logo-r-end: #7312f9;
+  --logo-pixel-top: #5818d8;
+  --logo-pixel-bottom: #4b15c2;
+  --logo-pixel-bridge-start: #b464fb;
+  --logo-pixel-bridge-end: #9638ec;
 }
 
 .dark {
@@ -162,4 +173,122 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* ───────────── Animatable Pixel-R Vector Logo & Brand Surfaces ───────────── */
+@keyframes repix-pixel-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes repix-glyph-in {
+  0% {
+    opacity: 0;
+    transform: translateX(6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes repix-dot-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.75);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes repix-pixel-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.52;
+    transform: scale(0.92);
+  }
+}
+
+.repix-logo-root .repix-pixel-1,
+.repix-logo-root .repix-pixel-2,
+.repix-logo-root .repix-pixel-3,
+.repix-logo-root .repix-glyph-r,
+.repix-logo-root .repix-wordmark-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease;
+}
+
+.repix-logo-root:hover .repix-pixel-1 {
+  transform: translate(-2px, -1.5px);
+}
+
+.repix-logo-root:hover .repix-pixel-2 {
+  transform: translate(-2px, 1.5px);
+}
+
+.repix-logo-root:hover .repix-pixel-3 {
+  transform: translateX(-1.5px) scale(1.03);
+}
+
+.repix-logo-root:hover .repix-wordmark-dot {
+  transform: translateY(-2.5px);
+}
+
+.repix-animate-entrance .repix-pixel-1 {
+  animation: repix-pixel-in 440ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+
+.repix-animate-entrance .repix-pixel-2 {
+  animation: repix-pixel-in 440ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.repix-animate-entrance .repix-pixel-3 {
+  animation: repix-pixel-in 440ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+}
+
+.repix-animate-entrance .repix-glyph-r {
+  animation: repix-glyph-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
+}
+
+.repix-animate-entrance .repix-wordmark-dot {
+  animation: repix-dot-in 460ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.repix-animate-pulse .repix-pixel-1 {
+  animation: repix-pixel-pulse 1.5s ease-in-out 0ms infinite;
+}
+
+.repix-animate-pulse .repix-pixel-3 {
+  animation: repix-pixel-pulse 1.5s ease-in-out 220ms infinite;
+}
+
+.repix-animate-pulse .repix-pixel-2 {
+  animation: repix-pixel-pulse 1.5s ease-in-out 440ms infinite;
+}
+
+.repix-brand-panel {
+  background-color: var(--color-navy-950);
+  background-image:
+    radial-gradient(circle at 88% 14%, rgb(124 58 237 / 0.42), transparent 52%),
+    radial-gradient(circle at 12% 88%, rgb(167 139 250 / 0.24), transparent 48%),
+    radial-gradient(rgb(237 233 254 / 0.14) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    20px 20px;
 }

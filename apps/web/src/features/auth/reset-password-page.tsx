@@ -1,10 +1,11 @@
 import { AuthErrorCode } from '@repix/contracts';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SecretInput } from '@/components/ui/secret-input';
 import { ApiClientError } from '@/lib/api-client';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { authApi } from './auth-api';
@@ -92,10 +93,9 @@ export function ResetPasswordPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="reset-new-password">{t('newPasswordLabel')}</Label>
-            <Input
+            <SecretInput
               id="reset-new-password"
               name="newPassword"
-              type="password"
               autoComplete="new-password"
               required
               value={newPassword}
@@ -107,10 +107,9 @@ export function ResetPasswordPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="reset-confirm-password">{t('confirmPasswordLabel')}</Label>
-            <Input
+            <SecretInput
               id="reset-confirm-password"
               name="confirmPassword"
-              type="password"
               autoComplete="new-password"
               required
               value={confirmPassword}
@@ -120,8 +119,13 @@ export function ResetPasswordPage() {
             />
           </div>
 
-          <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? t('resetSubmitting') : t('resetButton')}
+          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+            <span>{submitting ? t('resetSubmitting') : t('resetButton')}</span>
+            {submitting ? (
+              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            ) : (
+              <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+            )}
           </Button>
         </form>
       )}

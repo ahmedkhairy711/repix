@@ -14,8 +14,8 @@ function SessionBootstrapScreen(): ReactElement {
   const { t } = useLocale();
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6">
-      <RepixLogo className="h-10" />
-      <output aria-live="polite" className="text-sm text-muted-foreground">
+      <RepixLogo className="h-11" animate="pulse" />
+      <output aria-live="polite" className="text-sm font-medium text-muted-foreground">
         {t('loadingSession')}
       </output>
     </main>

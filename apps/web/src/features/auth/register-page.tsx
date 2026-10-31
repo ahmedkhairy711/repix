@@ -1,10 +1,12 @@
 import { AuthErrorCode, LanguageCode } from '@repix/contracts';
+import { ArrowRight, Building2, Link2, Loader2, Mail, User } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SecretInput } from '@/components/ui/secret-input';
 import { Select } from '@/components/ui/select';
 import {
   DEFAULT_WORKSPACE_TIMEZONE,
@@ -119,41 +121,52 @@ export function RegisterPage() {
 
         <div className="space-y-1.5">
           <Label htmlFor="register-full-name">{t('fullNameLabel')}</Label>
-          <Input
-            id="register-full-name"
-            name="fullName"
-            autoComplete="name"
-            required
-            value={fullName}
-            onChange={(event) => setFullName(event.target.value)}
-            placeholder={t('fullNamePlaceholder')}
-            aria-invalid={Boolean(fieldErrors.fullName)}
-            disabled={submitting}
-          />
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground">
+              <User aria-hidden="true" className="size-4" />
+            </span>
+            <Input
+              id="register-full-name"
+              name="fullName"
+              autoComplete="name"
+              required
+              value={fullName}
+              onChange={(event) => setFullName(event.target.value)}
+              placeholder={t('fullNamePlaceholder')}
+              aria-invalid={Boolean(fieldErrors.fullName)}
+              disabled={submitting}
+              className="ps-9"
+            />
+          </div>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="register-email">{t('emailLabel')}</Label>
-          <Input
-            id="register-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder={t('emailPlaceholder')}
-            aria-invalid={Boolean(fieldErrors.email)}
-            disabled={submitting}
-          />
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground">
+              <Mail aria-hidden="true" className="size-4" />
+            </span>
+            <Input
+              id="register-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder={t('emailPlaceholder')}
+              aria-invalid={Boolean(fieldErrors.email)}
+              disabled={submitting}
+              className="ps-9"
+            />
+          </div>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="register-password">{t('passwordLabel')}</Label>
-          <Input
+          <SecretInput
             id="register-password"
             name="password"
-            type="password"
             autoComplete="new-password"
             required
             value={password}
@@ -171,33 +184,48 @@ export function RegisterPage() {
         </div>
 
         <div className="border-t border-border pt-4">
+          <p className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {t('workspaceSectionHeading')}
+          </p>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="register-workspace-name">{t('workspaceNameLabel')}</Label>
-              <Input
-                id="register-workspace-name"
-                name="workspaceName"
-                required
-                value={workspaceName}
-                onChange={(event) => setWorkspaceName(event.target.value)}
-                placeholder={t('workspaceNamePlaceholder')}
-                aria-invalid={Boolean(fieldErrors['workspace.name'])}
-                disabled={submitting}
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground">
+                  <Building2 aria-hidden="true" className="size-4" />
+                </span>
+                <Input
+                  id="register-workspace-name"
+                  name="workspaceName"
+                  required
+                  value={workspaceName}
+                  onChange={(event) => setWorkspaceName(event.target.value)}
+                  placeholder={t('workspaceNamePlaceholder')}
+                  aria-invalid={Boolean(fieldErrors['workspace.name'])}
+                  disabled={submitting}
+                  className="ps-9"
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="register-workspace-slug">{t('workspaceSlugLabel')}</Label>
-              <Input
-                id="register-workspace-slug"
-                name="workspaceSlug"
-                dir="ltr"
-                value={workspaceSlug}
-                onChange={(event) => setWorkspaceSlug(event.target.value)}
-                placeholder={t('workspaceSlugPlaceholder')}
-                aria-invalid={Boolean(fieldErrors['workspace.slug'])}
-                disabled={submitting}
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground">
+                  <Link2 aria-hidden="true" className="size-4" />
+                </span>
+                <Input
+                  id="register-workspace-slug"
+                  name="workspaceSlug"
+                  dir="ltr"
+                  value={workspaceSlug}
+                  onChange={(event) => setWorkspaceSlug(event.target.value)}
+                  placeholder={t('workspaceSlugPlaceholder')}
+                  aria-invalid={Boolean(fieldErrors['workspace.slug'])}
+                  disabled={submitting}
+                  className="ps-9"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -233,8 +261,13 @@ export function RegisterPage() {
           </div>
         </div>
 
-        <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? t('registerSubmitting') : t('registerButton')}
+        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+          <span>{submitting ? t('registerSubmitting') : t('registerButton')}</span>
+          {submitting ? (
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          ) : (
+            <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+          )}
         </Button>
       </form>
     </AuthCardLayout>

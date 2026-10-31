@@ -8,7 +8,7 @@ Tracks Execution Plan v2 §21. Do **not** assume `TBD` items inside code; resolv
 | Frontend framework (React + Vite vs Next.js)  | **Resolved**             | Bootstrap                 | React 19 + Vite 8 SPA (`ADR-0002`)                                                        |
 | Coding Agent for Spec Kit                     | **Resolved**             | Bootstrap                 | Initialized with `agy` (Antigravity skills in `.agents/skills/`) + universal `AGENTS.md`  |
 | First target vertical (Egypt Pilot)           | **TBD**                  | Pilot onboarding          | Discovery across beauty centers, apparel, clinics, restaurants (Ashmoun / Menoufia pilot) |
-| Final Pixel-R logo SVG geometry               | **Provisional**          | Public brand launch       | Provisional geometric SVG in `apps/web/src/components/brand/repix-logo.tsx`               |
+| Final Pixel-R logo SVG geometry               | **Resolved**             | Public brand launch       | Animatable vector SVG mark & wordmark in `apps/web/src/components/brand/repix-logo.tsx`   |
 | Final color contrast audit (Light & Dark)     | **Pending**              | Production UI             | Validate WCAG AA contrast on `#F5F1EF`, `#E9E4E0`, and dark surfaces                      |
 | Inbox realtime transport (Polling / SSE / WS) | **TBD**                  | `009` Inbox plan          | Start with simplest reliable option; document in F09 plan                                 |
 | File attachments in MVP                       | **TBD (Default: Defer)** | `004`–`006` Channel specs | Text-first MVP unless Pilot discovery proves blocking                                     |

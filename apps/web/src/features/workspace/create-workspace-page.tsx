@@ -1,4 +1,5 @@
 import { AuthErrorCode, LanguageCode } from '@repix/contracts';
+import { ArrowRight, Building2, Link2, Loader2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -85,28 +86,40 @@ export function CreateWorkspacePage() {
 
         <div className="space-y-1.5">
           <Label htmlFor="onboard-workspace-name">{t('workspaceNameLabel')}</Label>
-          <Input
-            id="onboard-workspace-name"
-            name="name"
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t('workspaceNamePlaceholder')}
-            disabled={submitting}
-          />
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground">
+              <Building2 aria-hidden="true" className="size-4" />
+            </span>
+            <Input
+              id="onboard-workspace-name"
+              name="name"
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t('workspaceNamePlaceholder')}
+              disabled={submitting}
+              className="ps-9"
+            />
+          </div>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="onboard-workspace-slug">{t('workspaceSlugLabel')}</Label>
-          <Input
-            id="onboard-workspace-slug"
-            name="slug"
-            dir="ltr"
-            value={slug}
-            onChange={(event) => setSlug(event.target.value)}
-            placeholder={t('workspaceSlugPlaceholder')}
-            disabled={submitting}
-          />
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground">
+              <Link2 aria-hidden="true" className="size-4" />
+            </span>
+            <Input
+              id="onboard-workspace-slug"
+              name="slug"
+              dir="ltr"
+              value={slug}
+              onChange={(event) => setSlug(event.target.value)}
+              placeholder={t('workspaceSlugPlaceholder')}
+              disabled={submitting}
+              className="ps-9"
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -140,8 +153,13 @@ export function CreateWorkspacePage() {
           </div>
         </div>
 
-        <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? t('createWorkspaceSubmitting') : t('createWorkspaceButton')}
+        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+          <span>{submitting ? t('createWorkspaceSubmitting') : t('createWorkspaceButton')}</span>
+          {submitting ? (
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          ) : (
+            <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+          )}
         </Button>
       </form>
     </AuthCardLayout>
