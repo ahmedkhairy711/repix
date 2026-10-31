@@ -1,0 +1,20 @@
+# Open & Resolved Product/Engineering Decisions
+
+Tracks Execution Plan v2 §21. Do **not** assume `TBD` items inside code; resolve them in the relevant feature spec (`/speckit-clarify`) or an ADR (`docs/adr/`).
+
+| Decision                                      | Status                   | Gate / Needed Before      | Notes                                                                                     |
+| :-------------------------------------------- | :----------------------- | :------------------------ | :---------------------------------------------------------------------------------------- |
+| Repository topology (Monorepo vs Split FE/BE) | **Resolved**             | Bootstrap                 | pnpm + Turborepo monorepo (`ADR-0001`), split-ready boundaries                            |
+| Frontend framework (React + Vite vs Next.js)  | **Resolved**             | Bootstrap                 | React 19 + Vite 8 SPA (`ADR-0002`)                                                        |
+| Coding Agent for Spec Kit                     | **Resolved**             | Bootstrap                 | Initialized with `agy` (Antigravity skills in `.agents/skills/`) + universal `AGENTS.md`  |
+| First target vertical (Egypt Pilot)           | **TBD**                  | Pilot onboarding          | Discovery across beauty centers, apparel, clinics, restaurants (Ashmoun / Menoufia pilot) |
+| Final Pixel-R logo SVG geometry               | **Provisional**          | Public brand launch       | Provisional geometric SVG in `apps/web/src/components/brand/repix-logo.tsx`               |
+| Final color contrast audit (Light & Dark)     | **Pending**              | Production UI             | Validate WCAG AA contrast on `#F5F1EF`, `#E9E4E0`, and dark surfaces                      |
+| Inbox realtime transport (Polling / SSE / WS) | **TBD**                  | `009` Inbox plan          | Start with simplest reliable option; document in F09 plan                                 |
+| File attachments in MVP                       | **TBD (Default: Defer)** | `004`–`006` Channel specs | Text-first MVP unless Pilot discovery proves blocking                                     |
+| Self-serve Meta onboarding                    | **Not assumed**          | Channel release           | Assisted onboarding acceptable for Pilot pending Meta App Review                          |
+| AI model / vendor                             | **TBD**                  | `011` AI implementation   | Behind provider abstraction in `src/modules/ai/`                                          |
+| Payment provider                              | **TBD**                  | `017` Paid launch         | Manual / Pilot billing acceptable in MVP                                                  |
+| Hosting vendor & region                       | **TBD**                  | Production deploy         | Dockerized modular monolith + managed PostgreSQL & Redis                                  |
+| Egyptian PDPL (Law 151/2020) legal review     | **Pending**              | Commercial Pilot with PII | Mandatory legal review before commercial personal data processing                         |
+| Domain & trademark clearance ("Repix")        | **Pending**              | Public launch             | Working brand name until legal/domain check completes                                     |

@@ -1,0 +1,165 @@
+/*
+ * Repix design tokens — single source of truth for the web UI.
+ * Spec: docs/brand/design-tokens.md (values are provisional until the
+ * contrast audit; change them HERE, never hard-code hex/radius in components).
+ */
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ───────────── Raw brand palette ───────────── */
+@theme {
+  /* Reset Tailwind defaults so only brand tokens are available. */
+  --color-*: initial;
+  --radius-*: initial;
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Brand */
+  --color-navy-950: #20203f;
+  --color-purple-500: #7c3aed;
+  --color-purple-300: #a78bfa;
+  --color-lavender-100: #ede9fe;
+
+  /* Warm neutrals */
+  --color-warm-50: #faf9f7;
+  --color-warm-100: #f5f1ef;
+  --color-warm-200: #e9e4e0;
+  --color-warm-300: #d6d2ce;
+
+  /* Cool neutrals */
+  --color-slate-950: #0f1220;
+  --color-slate-800: #1e293b;
+  --color-slate-600: #475569;
+  --color-slate-300: #cbd5e1;
+  --color-ink: #171717;
+
+  /* Dark surfaces */
+  --color-night-950: #0f1020;
+  --color-night-900: #17182b;
+  --color-night-700: #34354d;
+  --color-night-300: #a7a8ba;
+  --color-night-50: #f8fafc;
+
+  /* Semantic status — state only, never branding */
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-error: #ef4444;
+  --color-info: #3b82f6;
+
+  /* Radius system (2027 direction) */
+  --radius-2xs: 4px; /* small labels, tight controls */
+  --radius-xs: 8px; /* inputs, compact controls */
+  --radius-sm: 12px; /* buttons, small cards */
+  --radius-md: 16px; /* standard cards, menus */
+  --radius-lg: 20px; /* large cards, dialogs */
+  --radius-xl: 24px; /* hero panels, onboarding */
+  --radius-2xl: 32px; /* marketing panels only */
+  --radius-pill: 999px; /* chips, avatars, segmented pills only */
+
+  /* Typography */
+  --font-sans: 'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: 'IBM Plex Sans Arabic', 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ───────────── Semantic tokens (shadcn/ui contract) ───────────── */
+:root {
+  --background: var(--color-warm-100);
+  --foreground: var(--color-ink);
+  --card: var(--color-white);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-white);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-purple-500);
+  --primary-foreground: var(--color-white);
+  --secondary: var(--color-lavender-100);
+  --secondary-foreground: var(--color-navy-950);
+  --muted: var(--color-warm-200);
+  --muted-foreground: var(--color-slate-600);
+  --accent: var(--color-lavender-100);
+  --accent-foreground: var(--color-navy-950);
+  --destructive: var(--color-error);
+  --destructive-foreground: var(--color-white);
+  --border: var(--color-warm-300);
+  --input: var(--color-warm-300);
+  --ring: var(--color-purple-500);
+  --sidebar: var(--color-navy-950);
+  --sidebar-foreground: var(--color-white);
+}
+
+.dark {
+  --background: var(--color-night-950);
+  --foreground: var(--color-night-50);
+  --card: var(--color-night-900);
+  --card-foreground: var(--color-night-50);
+  --popover: var(--color-navy-950);
+  --popover-foreground: var(--color-night-50);
+  --primary: var(--color-purple-300);
+  --primary-foreground: var(--color-night-950);
+  --secondary: var(--color-navy-950);
+  --secondary-foreground: var(--color-night-50);
+  --muted: var(--color-night-900);
+  --muted-foreground: var(--color-night-300);
+  --accent: var(--color-navy-950);
+  --accent-foreground: var(--color-night-50);
+  --border: var(--color-night-700);
+  --input: var(--color-night-700);
+  --ring: var(--color-purple-300);
+  --sidebar: var(--color-night-900);
+  --sidebar-foreground: var(--color-night-50);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  html[dir='rtl'],
+  :lang(ar) {
+    font-family: var(--font-arabic);
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

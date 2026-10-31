@@ -1,0 +1,64 @@
+# Repix — Design Tokens Reference
+
+Canonical implementation lives in [`apps/web/src/styles/globals.css`](../../apps/web/src/styles/globals.css). Update tokens in `globals.css` — never hard-code hex values or pixel radii inside components.
+
+> **Note:** Light/dark surface pairs require final WCAG contrast sign-off before commercial release (`docs/product/decisions.md`).
+
+## 1. Color Palette
+
+### Brand & Neutrals (Light Mode)
+
+| Token                              | CSS Variable           | Hex                                           | Usage                                             |
+| :--------------------------------- | :--------------------- | :-------------------------------------------- | :------------------------------------------------ |
+| Navy 950 (Brand Primary)           | `--color-navy-950`     | `#20203F`                                     | Sidebar, dark surfaces, primary headings on light |
+| Purple (Brand Accent)              | `--color-purple-500`   | `#7C3AED`                                     | Primary buttons, AI indicators, active focus ring |
+| Lavender (Accent Soft)             | `--color-lavender-100` | `#EDE9FE`                                     | Selected rows, subtle AI/active emphasis          |
+| Warm 50                            | `--color-warm-50`      | `#FAF9F7`                                     | Subtle elevated warm tint                         |
+| Warm Background (100)              | `--color-warm-100`     | `#F5F1EF`                                     | Main light app canvas (`--background`)            |
+| Warm Surface (200)                 | `--color-warm-200`     | `#E9E4E0`                                     | Secondary muted surface (`--muted`)               |
+| Warm Border (300)                  | `--color-warm-300`     | `#D6D2CE`                                     | Dividers, card & input borders (`--border`)       |
+| Cool Neutral 950 / 800 / 600 / 300 | `--color-slate-*`      | `#0F1220` / `#1E293B` / `#475569` / `#CBD5E1` | Muted copy, secondary icons, subtle chrome        |
+| Ink (Primary Text)                 | `--color-ink`          | `#171717`                                     | Body text on light surfaces (`--foreground`)      |
+| White                              | `--color-white`        | `#FFFFFF`                                     | Cards, popovers, text on primary buttons          |
+
+### Dark Mode Surfaces
+
+| Token         | CSS Variable         | Hex       | Usage                                   |
+| :------------ | :------------------- | :-------- | :-------------------------------------- |
+| Night 950     | `--color-night-950`  | `#0F1020` | Main dark app canvas (`--background`)   |
+| Night 900     | `--color-night-900`  | `#17182B` | Cards & sidebar (`--card`, `--sidebar`) |
+| Elevated Navy | `--color-navy-950`   | `#20203F` | Popovers, dialogs, hover surfaces       |
+| Night Border  | `--color-night-700`  | `#34354D` | Dark dividers & input borders           |
+| Night Text    | `--color-night-50`   | `#F8FAFC` | Primary dark-mode text                  |
+| Night Muted   | `--color-night-300`  | `#A7A8BA` | Secondary dark-mode text                |
+| Purple 300    | `--color-purple-300` | `#A78BFA` | High-contrast primary accent on dark    |
+
+### Semantic Status Colors (State Only — Never Branding)
+
+| State               | CSS Variable      | Hex       |
+| :------------------ | :---------------- | :-------- |
+| Success             | `--color-success` | `#22C55E` |
+| Warning             | `--color-warning` | `#F59E0B` |
+| Error / Destructive | `--color-error`   | `#EF4444` |
+| Info                | `--color-info`    | `#3B82F6` |
+
+## 2. Corner Radius System (2027 Scale)
+
+| Token  | Tailwind Class | Value   | Target Components                                   |
+| :----- | :------------- | :------ | :-------------------------------------------------- |
+| `2XS`  | `rounded-2xs`  | `4px`   | Compact status tags, inline code/labels             |
+| `XS`   | `rounded-xs`   | `8px`   | Compact inputs, dense controls                      |
+| `SM`   | `rounded-sm`   | `12px`  | **Buttons (default)**, standard inputs, small cards |
+| `MD`   | `rounded-md`   | `16px`  | Standard dashboard cards, menus, popovers           |
+| `LG`   | `rounded-lg`   | `20px`  | Large cards, modals, drawers                        |
+| `XL`   | `rounded-xl`   | `24px`  | Hero / onboarding panels                            |
+| `2XL`  | `rounded-2xl`  | `32px`  | Marketing showcase panels only                      |
+| `Pill` | `rounded-pill` | `999px` | Chips, avatars, segmented pills **only**            |
+
+## 3. Spacing & Typography
+
+- **8pt Spacing Scale:** `4px`, `8px`, `12px`, `16px`, `24px`, `32px`, `40px`, `48px`, `64px`.
+- **Fonts:**
+  - `--font-sans`: `'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif`
+  - `--font-arabic`: `'IBM Plex Sans Arabic', 'Inter', ui-sans-serif, system-ui, sans-serif`
+  - Weights: `400` (Regular), `500` (Medium), `600` (Semibold), `700` (Bold).

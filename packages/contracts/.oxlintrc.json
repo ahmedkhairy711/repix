@@ -1,0 +1,16 @@
+{
+  "extends": ["../../.oxlintrc.json"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@repix/api*", "@repix/web*", "@nestjs/*", "@prisma/*", "react", "react-*"],
+            "message": "@repix/contracts must stay pure TypeScript with zero runtime/framework dependencies."
+          }
+        ]
+      }
+    ]
+  }
+}

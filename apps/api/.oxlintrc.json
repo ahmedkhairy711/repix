@@ -1,0 +1,21 @@
+{
+  "extends": ["../../.oxlintrc.json"],
+  "env": {
+    "node": true
+  },
+  "rules": {
+    "typescript/no-extraneous-class": "off",
+    "typescript/consistent-type-imports": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@repix/web*", "**/apps/web/**"],
+            "message": "@repix/api must never import frontend code. Share types via @repix/contracts."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+# Generated / vendored
+node_modules
+dist
+build
+coverage
+.turbo
+.husky/_
+.ruby-lsp
+pnpm-lock.yaml
+*.tsbuildinfo
+
+# Spec Kit managed assets (keep upstream formatting)
+.specify/scripts
+.specify/templates
+.specify/workflows
+.specify/integrations
+.agents/skills/speckit-*
+
+# Prisma
+**/prisma/migrations/**/*.sql
+
+# Verbatim Arabic master plan (Pandoc grid tables)
+docs/product/execution-plan.md
+
