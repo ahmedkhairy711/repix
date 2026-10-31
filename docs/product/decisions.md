@@ -7,6 +7,7 @@ Tracks Execution Plan v2 §21. Do **not** assume `TBD` items inside code; resolv
 | Repository topology (Monorepo vs Split FE/BE) | **Resolved**             | Bootstrap                 | pnpm + Turborepo monorepo (`ADR-0001`), split-ready boundaries                            |
 | Frontend framework (React + Vite vs Next.js)  | **Resolved**             | Bootstrap                 | React 19 + Vite 8 SPA (`ADR-0002`)                                                        |
 | Coding Agent for Spec Kit                     | **Resolved**             | Bootstrap                 | Initialized with `agy` (Antigravity skills in `.agents/skills/`) + universal `AGENTS.md`  |
+| Primary user authentication method            | **Resolved**             | `002-google-oauth`        | Google OAuth 2.0 + PKCE (`S256`) only; legacy Email/Password forms & endpoints retired    |
 | First target vertical (Egypt Pilot)           | **TBD**                  | Pilot onboarding          | Discovery across beauty centers, apparel, clinics, restaurants (Ashmoun / Menoufia pilot) |
 | Final Pixel-R logo SVG geometry               | **Resolved**             | Public brand launch       | Animatable vector SVG mark & wordmark in `apps/web/src/components/brand/repix-logo.tsx`   |
 | Final color contrast audit (Light & Dark)     | **Pending**              | Production UI             | Validate WCAG AA contrast on `#F5F1EF`, `#E9E4E0`, and dark surfaces                      |
