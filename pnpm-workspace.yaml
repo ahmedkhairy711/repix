@@ -14,10 +14,13 @@ catalog:
   vite: ^8.3.5
   vitest: ^5.0.5
 
-# Only these packages may run install scripts (supply-chain hardening).
 minimumReleaseAgeExclude:
   - lucide-react@1.66.0
 
-onlyBuiltDependencies:
-  - '@nestjs/core'
-  - esbuild
+# Explicit build-script policy (pnpm v12 supply-chain hardening).
+allowBuilds:
+  '@nestjs/core': true
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  esbuild: true
+  prisma: true

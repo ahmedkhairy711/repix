@@ -17,6 +17,22 @@ jobs:
     name: Lint · Typecheck · Test · Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: repix
+          POSTGRES_PASSWORD: repix
+          POSTGRES_DB: repix
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U repix -d repix"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://repix:repix@localhost:5432/repix?schema=public
     steps:
       - uses: actions/checkout@v4
 
@@ -41,6 +57,9 @@ jobs:
 
       - name: Unit tests
         run: pnpm test
+
+      - name: Apply database migrations
+        run: pnpm --filter @repix/api prisma:deploy
 
       - name: E2E tests (API)
         run: pnpm test:e2e

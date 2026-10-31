@@ -9,7 +9,13 @@
   "env": {
     "es2024": true
   },
-  "ignorePatterns": ["**/dist/**", "**/coverage/**", "**/node_modules/**", "**/*.d.ts"],
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/coverage/**",
+    "**/node_modules/**",
+    "**/generated/**",
+    "**/*.d.ts"
+  ],
   "rules": {
     "eqeqeq": ["error", "always"],
     "no-console": "error",

@@ -18,6 +18,8 @@ pnpm-lock.yaml
 
 # Prisma
 **/prisma/migrations/**/*.sql
+**/prisma/migrations/migration_lock.toml
+apps/api/src/generated
 
 # Verbatim Arabic master plan (Pandoc grid tables)
 docs/product/execution-plan.md

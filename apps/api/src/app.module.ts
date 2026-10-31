@@ -1,7 +1,18 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { validateEnv } from './config/env.validation.js';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
+import { CsrfHeaderGuard } from './common/guards/csrf-header.guard.js';
+import { createPinoLoggerParams } from './common/logging/pino-config.js';
+import { PrismaModule } from './common/prisma/prisma.module.js';
+import { NodeEnv, validateEnv } from './config/env.validation.js';
+import type { Env } from './config/env.validation.js';
+import { AuditModule } from './modules/audit/audit.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { SessionsModule } from './modules/auth/sessions.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { TenantsModule } from './modules/tenants/tenants.module.js';
 
 @Module({
   imports: [
@@ -10,7 +21,38 @@ import { HealthModule } from './modules/health/health.module.js';
       cache: true,
       validate: validateEnv,
     }),
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService<Env, true>) => {
+        const nodeEnv = configService.get('NODE_ENV', { infer: true });
+        return createPinoLoggerParams({
+          level: nodeEnv === NodeEnv.Test ? 'silent' : 'info',
+        });
+      },
+    }),
+    ThrottlerModule.forRoot([
+      {
+        name: 'default',
+        ttl: 60_000,
+        limit: 120,
+      },
+    ]),
+    PrismaModule,
+    AuditModule,
+    SessionsModule,
     HealthModule,
+    TenantsModule,
+    AuthModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: CsrfHeaderGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
   ],
 })
 export class AppModule {}

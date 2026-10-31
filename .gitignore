@@ -17,6 +17,7 @@
 node_modules/
 dist/
 build/
+apps/api/src/generated/
 .turbo/
 .next/
 .nuxt/
