@@ -77,11 +77,16 @@ export class AuthController {
   @Public()
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiQuery({ name: 'lang', required: false, enum: ['ar', 'en'] })
+  @ApiQuery({ name: 'returnTo', required: false, type: String })
   @ApiOperation({ summary: 'Initiate Google OAuth 2.0 + PKCE sign-in redirect' })
   @ApiResponse({ status: 302, description: 'Redirects to Google consent screen or /login?error=' })
-  googleStart(@Query('lang') lang: string | undefined, @Res() res: Response): void {
+  googleStart(
+    @Query('lang') lang: string | undefined,
+    @Query('returnTo') returnTo: string | undefined,
+    @Res() res: Response,
+  ): void {
     const preferredLanguage = parsePreferredLanguage(lang);
-    const result = this.authService.startGoogleOAuth(preferredLanguage);
+    const result = this.authService.startGoogleOAuth(preferredLanguage, returnTo);
 
     if (result.stateCookieValue) {
       res.cookie(OAUTH_STATE_COOKIE_NAME, result.stateCookieValue, {

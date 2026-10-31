@@ -7,12 +7,16 @@ import type {
 import { apiRequest, apiRequestVoid, resolveApiUrl } from '@/lib/api-client';
 
 export const authApi = {
-  getGoogleStartUrl(locale: LanguageCode): string {
-    return resolveApiUrl(`/api/v1/auth/google/start?lang=${encodeURIComponent(locale)}`);
+  getGoogleStartUrl(locale: LanguageCode, returnTo?: string): string {
+    const params = new URLSearchParams({ lang: locale });
+    if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+      params.set('returnTo', returnTo);
+    }
+    return resolveApiUrl(`/api/v1/auth/google/start?${params.toString()}`);
   },
 
-  startGoogleSignIn(locale: LanguageCode): void {
-    window.location.assign(authApi.getGoogleStartUrl(locale));
+  startGoogleSignIn(locale: LanguageCode, returnTo?: string): void {
+    window.location.assign(authApi.getGoogleStartUrl(locale, returnTo));
   },
 
   getSession(signal?: AbortSignal): Promise<SessionStateDto> {

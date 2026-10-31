@@ -144,6 +144,26 @@ export class SessionsService {
     });
   }
 
+  async descopeActiveWorkspaceForUser(
+    userId: string,
+    revokedTenantId: string,
+    fallbackTenantId: string | null,
+    tx?: Prisma.TransactionClient,
+  ): Promise<number> {
+    const client = tx ?? this.prisma;
+    const result = await client.session.updateMany({
+      where: {
+        userId,
+        activeTenantId: revokedTenantId,
+        revokedAt: null,
+      },
+      data: {
+        activeTenantId: fallbackTenantId,
+      },
+    });
+    return result.count;
+  }
+
   async revokeSession(sessionId: string, tx?: Prisma.TransactionClient): Promise<void> {
     const client = tx ?? this.prisma;
     await client.session.updateMany({

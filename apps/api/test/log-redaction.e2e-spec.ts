@@ -74,6 +74,7 @@ describe('Structured Log Redaction (e2e - Google OAuth & Session)', () => {
 
     prisma = app.get(PrismaService);
     await prisma.auditLog.deleteMany();
+    await prisma.workspaceInvitation.deleteMany();
     await prisma.oAuthAccount.deleteMany();
     await prisma.session.deleteMany();
     await prisma.tenantMember.deleteMany();
@@ -116,6 +117,30 @@ describe('Structured Log Redaction (e2e - Google OAuth & Session)', () => {
       .set('Authorization', `Bearer ${secretBearerToken}`)
       .expect(200);
 
+    const wsRes = await request(app.getHttpServer())
+      .post('/api/v1/workspaces')
+      .set('Cookie', sessionCookiePair)
+      .set('X-Repix-Client', 'web')
+      .send({ name: 'Redaction Workspace', defaultLanguage: 'en', timezone: 'Africa/Cairo' })
+      .expect(201);
+    const workspaceId = String(wsRes.body.id);
+
+    const inviteRes = await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${workspaceId}/invitations`)
+      .set('Cookie', sessionCookiePair)
+      .set('X-Repix-Client', 'web')
+      .send({ email: 'staff@repix.ai', role: 'agent' })
+      .expect(201);
+    const inviteUrl = new URL(String(inviteRes.body.inviteUrl));
+    const rawInviteToken = inviteUrl.searchParams.get('token') ?? '';
+    expect(rawInviteToken.length).toBeGreaterThan(20);
+
+    await request(app.getHttpServer())
+      .get(
+        `/api/v1/auth/google/start?lang=en&returnTo=${encodeURIComponent(`/invitations/accept?token=${rawInviteToken}`)}`,
+      )
+      .expect(302);
+
     const fullLogOutput = logChunks.join('');
     expect(fullLogOutput.length).toBeGreaterThan(0);
     expect(fullLogOutput).toContain('[REDACTED]');
@@ -126,5 +151,7 @@ describe('Structured Log Redaction (e2e - Google OAuth & Session)', () => {
     expect(fullLogOutput).not.toContain(rawStateCookieVal);
     expect(fullLogOutput).not.toContain(rawSessionToken);
     expect(fullLogOutput).not.toContain(secretBearerToken);
+    expect(fullLogOutput).not.toContain(rawInviteToken);
+    expect(fullLogOutput).not.toContain(encodeURIComponent(rawInviteToken));
   });
 });

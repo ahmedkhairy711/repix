@@ -7,13 +7,20 @@ export const LanguageCode = {
 } as const;
 export type LanguageCode = (typeof LanguageCode)[keyof typeof LanguageCode];
 
-/** Machine-readable error codes returned by `/api/v1/auth/*` and `/api/v1/workspaces/*`. */
+/** Machine-readable error codes returned by `/api/v1/auth/*`, `/api/v1/workspaces/*`, and `/api/v1/invitations/*`. */
 export const AuthErrorCode = {
   ValidationError: 'VALIDATION_ERROR',
   Unauthenticated: 'UNAUTHENTICATED',
   CsrfHeaderMissing: 'CSRF_HEADER_MISSING',
   TenantAccessDenied: 'TENANT_ACCESS_DENIED',
+  InsufficientRole: 'INSUFFICIENT_ROLE',
   WorkspaceSlugTaken: 'WORKSPACE_SLUG_TAKEN',
+  MemberAlreadyActive: 'MEMBER_ALREADY_ACTIVE',
+  LastWorkspaceOwner: 'LAST_WORKSPACE_OWNER',
+  MemberNotFound: 'MEMBER_NOT_FOUND',
+  InvitationNotFound: 'INVITATION_NOT_FOUND',
+  InvitationExpiredOrInactive: 'INVITATION_EXPIRED_OR_INACTIVE',
+  InvitationEmailMismatch: 'INVITATION_EMAIL_MISMATCH',
   RateLimited: 'RATE_LIMITED',
   InternalError: 'INTERNAL_ERROR',
 } as const;

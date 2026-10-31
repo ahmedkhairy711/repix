@@ -9,6 +9,7 @@ import type {
 import {
   generateOpaqueToken,
   generatePkcePair,
+  sanitizeRelativeReturnTo,
   signOAuthStateCookie,
   verifyOAuthStateCookie,
 } from '../../common/crypto/crypto.util.js';
@@ -81,7 +82,10 @@ export class AuthService {
     this.oauthStateSecret = configService.get('OAUTH_STATE_SECRET', { infer: true });
   }
 
-  startGoogleOAuth(preferredLanguage: LanguageCodeType): GoogleOAuthStartResult {
+  startGoogleOAuth(
+    preferredLanguage: LanguageCodeType,
+    rawReturnTo?: string,
+  ): GoogleOAuthStartResult {
     if (!this.googleOAuthClient.isConfigured()) {
       return {
         redirectUrl: buildLoginErrorUrl(this.webAppUrl, OAuthLoginErrorCode.NotConfigured),
@@ -96,6 +100,7 @@ export class AuthService {
         state,
         codeVerifier,
         preferredLanguage,
+        returnTo: sanitizeRelativeReturnTo(rawReturnTo),
         expiresAtMs: Date.now() + OAUTH_STATE_TTL_MS,
       },
       this.oauthStateSecret,
@@ -266,7 +271,8 @@ export class AuthService {
         tx,
       );
 
-      const destinationPath = activeWorkspace ? '/app' : '/onboarding/workspace';
+      const defaultDestination = activeWorkspace ? '/app' : '/onboarding/workspace';
+      const destinationPath = verifiedState.returnTo ?? defaultDestination;
       return {
         redirectUrl: buildWebRedirectUrl(this.webAppUrl, destinationPath),
         rawSessionToken: createdSession.rawToken,

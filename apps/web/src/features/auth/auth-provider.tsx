@@ -21,10 +21,11 @@ export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 export interface AuthContextValue {
   status: AuthStatus;
   session: SessionStateDto | null;
-  startGoogleSignIn: (locale: LanguageCode) => void;
+  startGoogleSignIn: (locale: LanguageCode, returnTo?: string) => void;
   logout: () => Promise<void>;
   createWorkspace: (input: CreateWorkspaceInput) => Promise<WorkspaceSummaryDto>;
   switchWorkspace: (workspaceId: string) => Promise<SessionStateDto>;
+  applySession: (nextSession: SessionStateDto) => void;
   refreshSession: () => Promise<void>;
 }
 
@@ -97,7 +98,11 @@ export function AuthProvider({
     };
   }, [applyAuthenticatedSession, initialSession, skipInitialFetch]);
 
-  const startGoogleSignIn = useCallback((locale: LanguageCode): void => {
+  const startGoogleSignIn = useCallback((locale: LanguageCode, returnTo?: string): void => {
+    if (returnTo !== undefined) {
+      authApi.startGoogleSignIn(locale, returnTo);
+      return;
+    }
     authApi.startGoogleSignIn(locale);
   }, []);
 
@@ -147,9 +152,19 @@ export function AuthProvider({
       logout,
       createWorkspace,
       switchWorkspace,
+      applySession: applyAuthenticatedSession,
       refreshSession,
     }),
-    [status, session, startGoogleSignIn, logout, createWorkspace, switchWorkspace, refreshSession],
+    [
+      status,
+      session,
+      startGoogleSignIn,
+      logout,
+      createWorkspace,
+      switchWorkspace,
+      applyAuthenticatedSession,
+      refreshSession,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

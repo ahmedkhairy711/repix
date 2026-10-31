@@ -12,6 +12,7 @@ import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { SessionsModule } from './modules/auth/sessions.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { MembershipsModule } from './modules/memberships/memberships.module.js';
 import { TenantsModule } from './modules/tenants/tenants.module.js';
 
 @Module({
@@ -41,6 +42,7 @@ import { TenantsModule } from './modules/tenants/tenants.module.js';
     AuditModule,
     SessionsModule,
     HealthModule,
+    MembershipsModule,
     TenantsModule,
     AuthModule,
   ],

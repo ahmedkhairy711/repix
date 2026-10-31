@@ -1,5 +1,5 @@
 import { OAuthLoginErrorCode } from '@repix/contracts';
-import { ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Building2, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -8,9 +8,9 @@ import { useLocale } from '@/lib/i18n/locale-provider';
 import { AuthCardLayout } from './auth-card-layout';
 import { useAuth } from './auth-provider';
 
-function GoogleMark(): ReactElement {
+export function GoogleMark(): ReactElement {
   return (
-    <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-2xs bg-white p-1 shadow-2xs">
+    <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-xs bg-white p-1 shadow-2xs">
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
         <path
           fill="var(--google-blue)"
@@ -70,6 +70,8 @@ export function LoginPage(): ReactElement {
     <AuthCardLayout
       title={t('loginTitle')}
       subtitle={t('loginSubtitle')}
+      eyebrow={t('authEyebrowLogin')}
+      step={1}
       footer={
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
@@ -83,7 +85,7 @@ export function LoginPage(): ReactElement {
         <Button
           type="button"
           size="lg"
-          className="w-full justify-between px-4"
+          className="h-12 w-full justify-between px-4 shadow-xs"
           disabled={redirecting}
           onClick={handleGoogleSignIn}
         >
@@ -98,8 +100,27 @@ export function LoginPage(): ReactElement {
           )}
         </Button>
 
-        <div className="rounded-sm border border-border bg-background/70 px-3.5 py-3 text-start text-xs leading-relaxed text-muted-foreground">
-          {t('googleOnboardingHint')}
+        {/* Soft Bento Onboarding Preview Cards */}
+        <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+          <div className="rounded-md border border-border/60 bg-secondary/55 p-3.5 text-start">
+            <div className="flex items-center gap-2 text-xs font-semibold text-secondary-foreground">
+              <Sparkles aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+              <span>{t('stepGoogleIdentity')}</span>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              {t('authCardBadge')}
+            </p>
+          </div>
+
+          <div className="rounded-md border border-border/60 bg-background/80 p-3.5 text-start">
+            <div className="flex items-center gap-2 text-xs font-semibold text-secondary-foreground">
+              <Building2 aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+              <span>{t('stepBusinessWorkspace')}</span>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              {t('googleOnboardingHint')}
+            </p>
+          </div>
         </div>
       </div>
     </AuthCardLayout>

@@ -1,16 +1,18 @@
-import type { LanguageCode } from '@repix/contracts';
+import type { LanguageCode, TenantRole } from '@repix/contracts';
 
 export const MAIL_SENDER = Symbol('MAIL_SENDER');
 
-export interface PasswordResetMailPayload {
+export interface WorkspaceInvitationMailPayload {
   toEmail: string;
-  fullName: string;
-  resetUrl: string;
+  workspaceName: string;
+  invitedByName: string;
+  role: TenantRole;
+  inviteUrl: string;
   rawToken: string;
-  expiresInMinutes: number;
+  expiresInDays: number;
   preferredLanguage: LanguageCode;
 }
 
 export interface MailSender {
-  sendPasswordResetEmail(payload: PasswordResetMailPayload): Promise<void>;
+  sendWorkspaceInvitationEmail(payload: WorkspaceInvitationMailPayload): Promise<void>;
 }

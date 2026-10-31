@@ -11,6 +11,8 @@ export const REDACTED_LOG_PATHS: string[] = [
   '*.password',
   '*.newPassword',
   '*.token',
+  '*.rawToken',
+  '*.inviteUrl',
   '*.code',
   '*.state',
   '*.codeVerifier',
@@ -19,9 +21,19 @@ export const REDACTED_LOG_PATHS: string[] = [
   'req.query.code',
   'req.query.state',
   'req.query.token',
+  'req.query.returnTo',
+  'req.query.return_to',
 ];
 
-const SENSITIVE_QUERY_KEYS = new Set(['code', 'state', 'token', 'access_token', 'id_token']);
+const SENSITIVE_QUERY_KEYS = new Set([
+  'code',
+  'state',
+  'token',
+  'access_token',
+  'id_token',
+  'returnto',
+  'return_to',
+]);
 
 export function sanitizeLoggedUrl(rawUrl: string | undefined): string {
   if (!rawUrl) {

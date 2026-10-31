@@ -162,6 +162,13 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
 
+  html,
+  body,
+  #root {
+    min-height: 100dvh;
+    width: 100%;
+  }
+
   html[dir='rtl'],
   :lang(ar) {
     font-family: var(--font-arabic);

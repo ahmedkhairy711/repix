@@ -13,6 +13,13 @@ export const AuditAction = {
   WorkspaceCreated: 'workspace.created',
   WorkspaceSwitched: 'workspace.switched',
   WorkspaceAccessDenied: 'workspace.access_denied',
+  WorkspaceRoleDenied: 'workspace.role_denied',
+  MemberInvited: 'member.invited',
+  MemberInvitationRevoked: 'member.invitation_revoked',
+  MemberInvitationAccepted: 'member.invitation_accepted',
+  MemberInvitationRejected: 'member.invitation_rejected',
+  MemberRoleUpdated: 'member.role_updated',
+  MemberRevoked: 'member.revoked',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

@@ -3,8 +3,10 @@ import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { RepixLogo } from '@/components/brand/repix-logo';
 import { LoginPage } from '@/features/auth/login-page';
 import { useAuth } from '@/features/auth/auth-provider';
+import { AcceptInvitationPage } from '@/features/team/accept-invitation-page';
+import { TeamPage } from '@/features/team/team-page';
 import { CreateWorkspacePage } from '@/features/workspace/create-workspace-page';
-import { WorkspaceShellPage } from '@/features/workspace/workspace-shell-page';
+import { WorkspaceLayout, WorkspaceOverviewPage } from '@/features/workspace/workspace-shell-page';
 import { useLocale } from '@/lib/i18n/locale-provider';
 
 function SessionBootstrapScreen(): ReactElement {
@@ -62,6 +64,9 @@ export function AppRoutes(): ReactElement {
         <Route path="/login" element={<LoginPage />} />
       </Route>
 
+      {/* Public / session-aware team invitation acceptance route */}
+      <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
+
       {/* Legacy password auth routes redirect cleanly to Google Sign-In */}
       <Route path="/register" element={<Navigate to="/login" replace />} />
       <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
@@ -72,7 +77,10 @@ export function AppRoutes(): ReactElement {
       </Route>
 
       <Route element={<WorkspaceRequiredRoute />}>
-        <Route path="/app" element={<WorkspaceShellPage />} />
+        <Route path="/app" element={<WorkspaceLayout />}>
+          <Route index element={<WorkspaceOverviewPage />} />
+          <Route path="team" element={<TeamPage />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/app" replace />} />

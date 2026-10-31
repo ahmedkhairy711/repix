@@ -118,12 +118,38 @@ export interface OAuthStateCookieInput {
   state: string;
   codeVerifier: string;
   preferredLanguage: LanguageCodeType;
+  returnTo?: string | null;
   expiresAtMs: number;
 }
 
 export interface VerifiedOAuthState {
   codeVerifier: string;
   preferredLanguage: LanguageCodeType;
+  returnTo: string | null;
+}
+
+/**
+ * Validate a post-authentication `returnTo` path so only safe same-origin relative
+ * paths are accepted (blocks `https://evil`, `//evil`, `/\evil`, and header injection).
+ */
+export function sanitizeRelativeReturnTo(raw: unknown): string | null {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.length > 512 ||
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/\\') ||
+    trimmed.includes('://') ||
+    trimmed.includes('\r') ||
+    trimmed.includes('\n')
+  ) {
+    return null;
+  }
+  return trimmed;
 }
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
@@ -135,11 +161,13 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
  * Stores only `stateHash` (not raw `state`) inside the cookie payload.
  */
 export function signOAuthStateCookie(input: OAuthStateCookieInput, secret: string): string {
+  const safeReturnTo = sanitizeRelativeReturnTo(input.returnTo);
   const body = Buffer.from(
     JSON.stringify({
       sh: hashOpaqueToken(input.state),
       cv: input.codeVerifier,
       lang: input.preferredLanguage,
+      ...(safeReturnTo ? { rt: safeReturnTo } : {}),
       exp: input.expiresAtMs,
     }),
     'utf8',
@@ -190,6 +218,7 @@ export function verifyOAuthStateCookie(
   const stateHash = typeof parsed.sh === 'string' ? parsed.sh : '';
   const codeVerifier = typeof parsed.cv === 'string' ? parsed.cv : '';
   const lang = parsed.lang;
+  const returnTo = sanitizeRelativeReturnTo(parsed.rt);
   const exp = typeof parsed.exp === 'number' ? parsed.exp : 0;
 
   if (!stateHash || !codeVerifier || !Number.isFinite(exp) || exp <= nowMs) {
@@ -211,5 +240,6 @@ export function verifyOAuthStateCookie(
   return {
     codeVerifier,
     preferredLanguage,
+    returnTo,
   };
 }

@@ -4,6 +4,7 @@ import {
   generatePkcePair,
   hashOpaqueToken,
   hashPassword,
+  sanitizeRelativeReturnTo,
   signOAuthStateCookie,
   verifyOAuthStateCookie,
   verifyPassword,
@@ -64,7 +65,31 @@ describe('crypto.util', () => {
     expect(verifyOAuthStateCookie(signed, state, secret, now)).toEqual({
       codeVerifier,
       preferredLanguage: 'en',
+      returnTo: null,
     });
+
+    const signedWithReturnTo = signOAuthStateCookie(
+      {
+        state,
+        codeVerifier,
+        preferredLanguage: 'ar',
+        returnTo: '/invitations/accept?token=abc',
+        expiresAtMs: now + 600_000,
+      },
+      secret,
+    );
+    expect(verifyOAuthStateCookie(signedWithReturnTo, state, secret, now)).toEqual({
+      codeVerifier,
+      preferredLanguage: 'ar',
+      returnTo: '/invitations/accept?token=abc',
+    });
+
+    expect(sanitizeRelativeReturnTo('https://evil.example/steal')).toBeNull();
+    expect(sanitizeRelativeReturnTo('//evil.example/steal')).toBeNull();
+    expect(sanitizeRelativeReturnTo('/\\evil.example')).toBeNull();
+    expect(sanitizeRelativeReturnTo('/invitations/accept?token=ok')).toBe(
+      '/invitations/accept?token=ok',
+    );
 
     // Wrong callback state rejected
     expect(verifyOAuthStateCookie(signed, 'wrong-state', secret, now)).toBeNull();
