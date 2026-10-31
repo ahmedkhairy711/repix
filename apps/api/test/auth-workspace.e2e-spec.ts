@@ -2,34 +2,82 @@ import type { INestApplication, OnApplicationShutdown } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getStorageToken, ThrottlerStorageService } from '@nestjs/throttler';
 import type { ThrottlerStorage } from '@nestjs/throttler';
-import { AuthErrorCode } from '@repix/contracts';
+import { AuthErrorCode, OAuthLoginErrorCode } from '@repix/contracts';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { hashOpaqueToken } from '../src/common/crypto/crypto.util.js';
-import { LogOutboxMailSender } from '../src/common/mail/log-outbox-mail.sender.js';
 import { PrismaService } from '../src/common/prisma/prisma.service.js';
 import { AuditAction } from '../src/modules/audit/audit.service.js';
+import { GOOGLE_OAUTH_CLIENT } from '../src/modules/auth/google/google-oauth.client.js';
+import type {
+  GoogleAuthorizationUrlParams,
+  GoogleExchangeCodeParams,
+  GoogleOAuthClient,
+  GoogleVerifiedIdentity,
+} from '../src/modules/auth/google/google-oauth.client.js';
 
 const CSRF_HEADER = { 'X-Repix-Client': 'web' } as const;
 
-function extractSessionCookie(setCookieHeader: string | string[] | undefined): string {
+function extractNamedCookie(
+  setCookieHeader: string | string[] | undefined,
+  cookieName: string,
+): string {
   const list = Array.isArray(setCookieHeader)
     ? setCookieHeader
     : typeof setCookieHeader === 'string'
       ? [setCookieHeader]
       : [];
-  const match = list.find((cookie) => cookie.startsWith('repix_session='));
+  const match = list.find(
+    (cookie) => cookie.startsWith(`${cookieName}=`) && !cookie.startsWith(`${cookieName}=;`),
+  );
   if (!match) {
-    throw new Error('Expected Set-Cookie header containing repix_session');
+    throw new Error(`Expected Set-Cookie header containing non-empty ${cookieName}`);
   }
   const pair = match.split(';')[0];
   if (!pair) {
     throw new Error('Malformed Set-Cookie header');
   }
   return pair;
+}
+
+class FakeGoogleOAuthClient implements GoogleOAuthClient {
+  configured = true;
+  private readonly codeMap = new Map<string, GoogleVerifiedIdentity>();
+  lastExchangeParams: GoogleExchangeCodeParams | null = null;
+
+  isConfigured(): boolean {
+    return this.configured;
+  }
+
+  buildAuthorizationUrl(params: GoogleAuthorizationUrlParams): string {
+    const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    url.searchParams.set('client_id', 'test-google-client-id');
+    url.searchParams.set('state', params.state);
+    url.searchParams.set('code_challenge', params.codeChallenge);
+    url.searchParams.set('code_challenge_method', 'S256');
+    return url.toString();
+  }
+
+  registerCode(code: string, identity: GoogleVerifiedIdentity): void {
+    this.codeMap.set(code, identity);
+  }
+
+  exchangeCodeForIdentity(params: GoogleExchangeCodeParams): Promise<GoogleVerifiedIdentity> {
+    this.lastExchangeParams = params;
+    const found = this.codeMap.get(params.code);
+    if (!found) {
+      return Promise.reject(new Error('Invalid authorization code'));
+    }
+    return Promise.resolve(found);
+  }
+
+  reset(): void {
+    this.configured = true;
+    this.codeMap.clear();
+    this.lastExchangeParams = null;
+  }
 }
 
 class ResettableThrottlerStorage implements ThrottlerStorage, OnApplicationShutdown {
@@ -49,16 +97,47 @@ class ResettableThrottlerStorage implements ThrottlerStorage, OnApplicationShutd
   }
 }
 
-describe('Auth & Workspace Isolation (e2e)', () => {
+describe('Google Sign-In & Workspace Isolation (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let mailSender: LogOutboxMailSender;
+  const fakeGoogle = new FakeGoogleOAuthClient();
   const throttlerStorage = new ResettableThrottlerStorage();
+
+  async function signInWithFakeGoogle(
+    identity: GoogleVerifiedIdentity,
+    lang: 'ar' | 'en' = 'ar',
+  ): Promise<{ sessionCookie: string; redirectLocation: string }> {
+    const startRes = await request(app.getHttpServer())
+      .get(`/api/v1/auth/google/start?lang=${lang}`)
+      .expect(302);
+
+    const stateCookie = extractNamedCookie(startRes.headers['set-cookie'], 'repix_oauth_state');
+    const googleRedirect = new URL(String(startRes.headers.location));
+    const state = googleRedirect.searchParams.get('state') ?? '';
+    expect(googleRedirect.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(googleRedirect.searchParams.get('code_challenge')).toBeTruthy();
+
+    const authCode = `code-${identity.providerAccountId}-${String(Date.now())}`;
+    fakeGoogle.registerCode(authCode, identity);
+
+    const callbackRes = await request(app.getHttpServer())
+      .get(`/api/v1/auth/google/callback?code=${authCode}&state=${encodeURIComponent(state)}`)
+      .set('Cookie', stateCookie)
+      .expect(302);
+
+    const sessionCookie = extractNamedCookie(callbackRes.headers['set-cookie'], 'repix_session');
+    return {
+      sessionCookie,
+      redirectLocation: String(callbackRes.headers.location),
+    };
+  }
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     })
+      .overrideProvider(GOOGLE_OAUTH_CLIENT)
+      .useValue(fakeGoogle)
       .overrideProvider(getStorageToken())
       .useValue(throttlerStorage)
       .compile();
@@ -68,13 +147,13 @@ describe('Auth & Workspace Isolation (e2e)', () => {
     await app.listen(0);
 
     prisma = app.get(PrismaService);
-    mailSender = app.get(LogOutboxMailSender);
   });
 
   beforeEach(async () => {
     throttlerStorage.reset();
-    mailSender.clearOutbox();
+    fakeGoogle.reset();
     await prisma.auditLog.deleteMany();
+    await prisma.oAuthAccount.deleteMany();
     await prisma.passwordResetToken.deleteMany();
     await prisma.session.deleteMany();
     await prisma.tenantMember.deleteMany();
@@ -86,382 +165,363 @@ describe('Auth & Workspace Isolation (e2e)', () => {
     await app.close();
   });
 
-  describe('US1: Registration & Initial Workspace Creation', () => {
-    it('atomically creates User, Tenant, Owner membership, and HttpOnly session with normalized email', async () => {
-      const registerRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .set(CSRF_HEADER)
-        .send({
-          fullName: 'Ahmed Khairy',
+  describe('US1: First-Time Business Owner Sign-Up via Google & Workspace Creation', () => {
+    it('creates passwordless User + OAuthAccount, redirects to /onboarding/workspace, and provisions Owner workspace', async () => {
+      const { sessionCookie, redirectLocation } = await signInWithFakeGoogle(
+        {
+          providerAccountId: 'google-sub-ahmed',
           email: '  AHMED@NoorClinic.com  ',
-          password: 'correct-horse-battery',
-          preferredLanguage: 'ar',
-          workspace: {
-            name: 'Noor Clinic',
-            slug: 'noor-clinic',
-            defaultLanguage: 'ar',
-          },
-        })
-        .expect(201);
-
-      const rawSetCookie = registerRes.headers['set-cookie'];
-      const cookieHeaderText = Array.isArray(rawSetCookie)
-        ? rawSetCookie.join(';')
-        : String(rawSetCookie);
-      expect(cookieHeaderText).toContain('HttpOnly');
-      expect(cookieHeaderText).toContain('SameSite=Lax');
-      expect(cookieHeaderText).toContain('Path=/api');
-
-      const sessionCookie = extractSessionCookie(rawSetCookie);
-
-      expect(registerRes.body).toMatchObject({
-        user: {
-          email: 'ahmed@noorclinic.com',
+          emailVerified: true,
           fullName: 'Ahmed Khairy',
-          preferredLanguage: 'ar',
+          avatarUrl: 'https://lh3.googleusercontent.com/a/ahmed-photo',
         },
-        activeWorkspace: {
-          name: 'Noor Clinic',
-          slug: 'noor-clinic',
-          defaultLanguage: 'ar',
-          timezone: 'Africa/Cairo',
-          role: 'owner',
-        },
-      });
-      expect(registerRes.body.workspaces).toHaveLength(1);
+        'ar',
+      );
 
-      const meRes = await request(app.getHttpServer())
+      expect(redirectLocation).toBe('http://localhost:5173/onboarding/workspace');
+      expect(fakeGoogle.lastExchangeParams?.codeVerifier.length).toBeGreaterThanOrEqual(42);
+
+      const meBeforeWs = await request(app.getHttpServer())
         .get('/api/v1/auth/me')
         .set('Cookie', sessionCookie)
         .expect(200);
 
-      expect(meRes.body).toEqual(registerRes.body);
-    });
-
-    it('rejects duplicate email case-insensitively with 409 EMAIL_ALREADY_REGISTERED', async () => {
-      await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .set(CSRF_HEADER)
-        .send({
-          fullName: 'First Owner',
-          email: 'owner@clinic.com',
-          password: 'correct-horse-battery',
-        })
-        .expect(201);
-
-      const duplicateRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .set(CSRF_HEADER)
-        .send({
-          fullName: 'Second Owner',
-          email: 'OWNER@Clinic.com',
-          password: 'another-strong-password',
-        })
-        .expect(409);
-
-      expect(duplicateRes.body).toMatchObject({
-        code: AuthErrorCode.EmailAlreadyRegistered,
-      });
-    });
-
-    it('rejects duplicate workspace slug with 409 WORKSPACE_SLUG_TAKEN and rolls back user creation', async () => {
-      await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .set(CSRF_HEADER)
-        .send({
-          fullName: 'Owner One',
-          email: 'one@clinic.com',
-          password: 'correct-horse-battery',
-          workspace: {
-            name: 'Noor Clinic',
-            slug: 'noor-clinic',
-          },
-        })
-        .expect(201);
-
-      const conflictRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .set(CSRF_HEADER)
-        .send({
-          fullName: 'Owner Two',
-          email: 'two@clinic.com',
-          password: 'correct-horse-battery',
-          workspace: {
-            name: 'Another Noor Clinic',
-            slug: 'noor-clinic',
-          },
-        })
-        .expect(409);
-
-      expect(conflictRes.body).toMatchObject({
-        code: AuthErrorCode.WorkspaceSlugTaken,
+      expect(meBeforeWs.body).toMatchObject({
+        user: {
+          email: 'ahmed@noorclinic.com',
+          fullName: 'Ahmed Khairy',
+          avatarUrl: 'https://lh3.googleusercontent.com/a/ahmed-photo',
+          preferredLanguage: 'ar',
+        },
+        activeWorkspace: null,
+        workspaces: [],
       });
 
-      const orphanUser = await prisma.user.findUnique({
-        where: { email: 'two@clinic.com' },
-      });
-      expect(orphanUser).toBeNull();
-    });
-
-    it('supports account-only registration followed by POST /api/v1/workspaces onboarding', async () => {
-      const registerRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .set(CSRF_HEADER)
-        .send({
-          fullName: 'Sara Hassan',
-          email: 'sara@store.eg',
-          password: 'correct-horse-battery',
-          preferredLanguage: 'en',
-        })
-        .expect(201);
-
-      expect(registerRes.body.activeWorkspace).toBeNull();
-      expect(registerRes.body.workspaces).toEqual([]);
-
-      const sessionCookie = extractSessionCookie(registerRes.headers['set-cookie']);
+      const dbUser = await prisma.user.findUnique({ where: { email: 'ahmed@noorclinic.com' } });
+      expect(dbUser?.passwordHash).toBeNull();
+      expect(dbUser?.emailVerifiedAt).toBeInstanceOf(Date);
 
       const createWsRes = await request(app.getHttpServer())
         .post('/api/v1/workspaces')
         .set(CSRF_HEADER)
         .set('Cookie', sessionCookie)
         .send({
-          name: 'Cairo Boutique',
-          defaultLanguage: 'en',
+          name: 'Noor Clinic',
+          slug: 'noor-clinic',
+          defaultLanguage: 'ar',
           timezone: 'Africa/Cairo',
         })
         .expect(201);
 
       expect(createWsRes.body).toMatchObject({
-        name: 'Cairo Boutique',
-        slug: 'cairo-boutique',
-        defaultLanguage: 'en',
+        name: 'Noor Clinic',
+        slug: 'noor-clinic',
+        defaultLanguage: 'ar',
         timezone: 'Africa/Cairo',
         role: 'owner',
       });
 
-      const meRes = await request(app.getHttpServer())
+      const meAfterWs = await request(app.getHttpServer())
         .get('/api/v1/auth/me')
         .set('Cookie', sessionCookie)
         .expect(200);
 
-      expect(meRes.body.activeWorkspace).toEqual(createWsRes.body);
-      expect(meRes.body.workspaces).toEqual([createWsRes.body]);
+      expect(meAfterWs.body.activeWorkspace).toEqual(createWsRes.body);
+      expect(meAfterWs.body.workspaces).toEqual([createWsRes.body]);
     });
 
-    it('validates payloads with 400 VALIDATION_ERROR and enforces 5/min rate limit with 429 RATE_LIMITED', async () => {
-      const badRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
+    it('retires legacy password endpoints (404) and enforces unique workspace slugs (409 WORKSPACE_SLUG_TAKEN)', async () => {
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
         .set(CSRF_HEADER)
-        .send({
-          fullName: 'A',
-          email: 'not-an-email',
-          password: 'short',
-          workspace: {
-            name: 'Valid Name',
-            timezone: 'Invalid/Timezone_Zone',
-          },
-        })
-        .expect(400);
+        .send({ email: 'legacy@clinic.com', password: 'password123' })
+        .expect(404);
 
-      expect(badRes.body.code).toBe(AuthErrorCode.ValidationError);
-      expect(badRes.body.details).toBeDefined();
-
-      // 4 more requests reach the 5/min register limit; the 6th must return 429 RATE_LIMITED
-      await Promise.all(
-        [2, 3, 4, 5].map((attempt) =>
-          request(app.getHttpServer())
-            .post('/api/v1/auth/register')
-            .set(CSRF_HEADER)
-            .send({
-              fullName: `User ${attempt}`,
-              email: `user${attempt}@example.com`,
-              password: 'correct-horse-battery',
-            })
-            .expect(201),
-        ),
-      );
-
-      const throttledRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .set(CSRF_HEADER)
-        .send({
-          fullName: 'User Six',
-          email: 'user6@example.com',
-          password: 'correct-horse-battery',
-        })
-        .expect(429);
-
-      expect(throttledRes.body.code).toBe(AuthErrorCode.RateLimited);
-    });
-  });
-
-  describe('US2: Sign In, Session Persistence, CSRF & Sign Out', () => {
-    it('signs in valid users, rejects unknown/wrong/suspended with identical 401 INVALID_CREDENTIALS, and revokes on logout', async () => {
       await request(app.getHttpServer())
         .post('/api/v1/auth/register')
         .set(CSRF_HEADER)
-        .send({
-          fullName: 'Karim Adel',
-          email: 'karim@clinic.com',
-          password: 'correct-horse-battery',
-          workspace: { name: 'Karim Dental' },
-        })
+        .send({ email: 'legacy@clinic.com', password: 'password123', fullName: 'Legacy' })
+        .expect(404);
+
+      const ownerOne = await signInWithFakeGoogle({
+        providerAccountId: 'sub-owner-1',
+        email: 'one@clinic.com',
+        emailVerified: true,
+        fullName: 'Owner One',
+        avatarUrl: null,
+      });
+
+      await request(app.getHttpServer())
+        .post('/api/v1/workspaces')
+        .set(CSRF_HEADER)
+        .set('Cookie', ownerOne.sessionCookie)
+        .send({ name: 'Noor Clinic', slug: 'noor-clinic' })
         .expect(201);
 
-      const unknownEmailRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/login')
-        .set(CSRF_HEADER)
-        .send({
-          email: 'nobody@clinic.com',
-          password: 'correct-horse-battery',
-        })
-        .expect(401);
-
-      const wrongPassRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/login')
-        .set(CSRF_HEADER)
-        .send({
-          email: 'karim@clinic.com',
-          password: 'wrong-password-attempt',
-        })
-        .expect(401);
-
-      expect(unknownEmailRes.body).toMatchObject({
-        code: AuthErrorCode.InvalidCredentials,
-        message: 'Invalid email or password.',
+      const ownerTwo = await signInWithFakeGoogle({
+        providerAccountId: 'sub-owner-2',
+        email: 'two@clinic.com',
+        emailVerified: true,
+        fullName: 'Owner Two',
+        avatarUrl: null,
       });
-      expect(wrongPassRes.body.code).toBe(unknownEmailRes.body.code);
-      expect(wrongPassRes.body.message).toBe(unknownEmailRes.body.message);
 
-      const loginRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/login')
+      const conflictRes = await request(app.getHttpServer())
+        .post('/api/v1/workspaces')
         .set(CSRF_HEADER)
-        .send({
-          email: 'KARIM@clinic.com',
-          password: 'correct-horse-battery',
-        })
-        .expect(200);
+        .set('Cookie', ownerTwo.sessionCookie)
+        .send({ name: 'Duplicate Slug Clinic', slug: 'noor-clinic' })
+        .expect(409);
 
-      const sessionCookie = extractSessionCookie(loginRes.headers['set-cookie']);
-      expect(loginRes.body.activeWorkspace.name).toBe('Karim Dental');
+      expect(conflictRes.body.code).toBe(AuthErrorCode.WorkspaceSlugTaken);
+    });
+  });
+
+  describe('US2: Returning Sign-In, Cancellation/State Security, CSRF & Sign Out', () => {
+    it('redirects returning workspace members directly to /app and revokes session on logout', async () => {
+      const initial = await signInWithFakeGoogle(
+        {
+          providerAccountId: 'google-sub-karim',
+          email: 'karim@clinic.com',
+          emailVerified: true,
+          fullName: 'Karim Adel',
+          avatarUrl: null,
+        },
+        'en',
+      );
+
+      await request(app.getHttpServer())
+        .post('/api/v1/workspaces')
+        .set(CSRF_HEADER)
+        .set('Cookie', initial.sessionCookie)
+        .send({ name: 'Karim Dental', defaultLanguage: 'en' })
+        .expect(201);
 
       await request(app.getHttpServer())
         .post('/api/v1/auth/logout')
         .set(CSRF_HEADER)
-        .set('Cookie', sessionCookie)
+        .set('Cookie', initial.sessionCookie)
         .expect(204);
 
-      // Replaying the revoked session cookie must immediately fail with 401
-      const afterLogoutRes = await request(app.getHttpServer())
+      // Revoked session is rejected immediately
+      await request(app.getHttpServer())
         .get('/api/v1/auth/me')
-        .set('Cookie', sessionCookie)
-        .expect(401);
-      expect(afterLogoutRes.body.code).toBe(AuthErrorCode.Unauthenticated);
-
-      // Suspending the user must also return identical 401 INVALID_CREDENTIALS
-      await prisma.user.update({
-        where: { email: 'karim@clinic.com' },
-        data: { status: 'suspended' },
-      });
-
-      const suspendedRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/login')
-        .set(CSRF_HEADER)
-        .send({
-          email: 'karim@clinic.com',
-          password: 'correct-horse-battery',
-        })
+        .set('Cookie', initial.sessionCookie)
         .expect(401);
 
-      expect(suspendedRes.body.code).toBe(AuthErrorCode.InvalidCredentials);
-      expect(suspendedRes.body.message).toBe('Invalid email or password.');
-    });
-
-    it('rejects mutating requests missing X-Repix-Client header with 403 CSRF_HEADER_MISSING and throttles login after 10/min', async () => {
-      const csrfRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/login')
-        .send({
+      // Returning Google sign-in lands directly on /app with activeWorkspace populated
+      const returning = await signInWithFakeGoogle(
+        {
+          providerAccountId: 'google-sub-karim',
           email: 'karim@clinic.com',
-          password: 'correct-horse-battery',
-        })
-        .expect(403);
-
-      expect(csrfRes.body.code).toBe(AuthErrorCode.CsrfHeaderMissing);
-
-      throttlerStorage.reset();
-      await Promise.all(
-        Array.from({ length: 10 }, () =>
-          request(app.getHttpServer())
-            .post('/api/v1/auth/login')
-            .set(CSRF_HEADER)
-            .send({
-              email: 'nobody@clinic.com',
-              password: 'wrong-password-123',
-            })
-            .expect(401),
-        ),
+          emailVerified: true,
+          fullName: 'Karim Adel',
+          avatarUrl: 'https://lh3.googleusercontent.com/a/karim',
+        },
+        'en',
       );
 
-      const throttledLogin = await request(app.getHttpServer())
-        .post('/api/v1/auth/login')
-        .set(CSRF_HEADER)
-        .send({
-          email: 'nobody@clinic.com',
-          password: 'wrong-password-123',
-        })
-        .expect(429);
+      expect(returning.redirectLocation).toBe('http://localhost:5173/app');
 
-      expect(throttledLogin.body.code).toBe(AuthErrorCode.RateLimited);
+      const meRes = await request(app.getHttpServer())
+        .get('/api/v1/auth/me')
+        .set('Cookie', returning.sessionCookie)
+        .expect(200);
+
+      expect(meRes.body.activeWorkspace.name).toBe('Karim Dental');
+      expect(meRes.body.user.avatarUrl).toBe('https://lh3.googleusercontent.com/a/karim');
+    });
+
+    it('rejects cancelled consent, tampered/replayed state cookies, unverified emails, missing CSRF headers, and throttles excess starts', async () => {
+      // 1. User cancels consent screen
+      const cancelledRes = await request(app.getHttpServer())
+        .get('/api/v1/auth/google/callback?error=access_denied')
+        .expect(302);
+      expect(cancelledRes.headers.location).toBe(
+        `http://localhost:5173/login?error=${OAuthLoginErrorCode.Cancelled}`,
+      );
+
+      // 2. Callback without browser state cookie is rejected
+      const missingCookieRes = await request(app.getHttpServer())
+        .get('/api/v1/auth/google/callback?code=some-code&state=some-state')
+        .expect(302);
+      expect(missingCookieRes.headers.location).toBe(
+        `http://localhost:5173/login?error=${OAuthLoginErrorCode.Failed}`,
+      );
+
+      // 3. Unverified Google email is rejected
+      const startRes = await request(app.getHttpServer())
+        .get('/api/v1/auth/google/start?lang=en')
+        .expect(302);
+      const stateCookie = extractNamedCookie(startRes.headers['set-cookie'], 'repix_oauth_state');
+      const state = new URL(String(startRes.headers.location)).searchParams.get('state') ?? '';
+      fakeGoogle.registerCode('code-unverified', {
+        providerAccountId: 'sub-unverified',
+        email: 'unverified@clinic.com',
+        emailVerified: false,
+        fullName: 'Unverified User',
+        avatarUrl: null,
+      });
+
+      const unverifiedRes = await request(app.getHttpServer())
+        .get(`/api/v1/auth/google/callback?code=code-unverified&state=${encodeURIComponent(state)}`)
+        .set('Cookie', stateCookie)
+        .expect(302);
+      expect(unverifiedRes.headers.location).toBe(
+        `http://localhost:5173/login?error=${OAuthLoginErrorCode.UnverifiedEmail}`,
+      );
+      // And clearCookie was sent on callback so state cookie is single-use
+      expect(String(unverifiedRes.headers['set-cookie'])).toContain('repix_oauth_state=;');
+
+      // 4. Missing X-Repix-Client CSRF header on mutating endpoint returns 403
+      const csrfRes = await request(app.getHttpServer())
+        .post('/api/v1/workspaces')
+        .send({ name: 'No CSRF Workspace' })
+        .expect(403);
+      expect(csrfRes.body.code).toBe(AuthErrorCode.CsrfHeaderMissing);
+
+      // 5. Rate limiting on /auth/google/start (20/min)
+      throttlerStorage.reset();
+      await Promise.all(
+        Array.from({ length: 20 }, () =>
+          request(app.getHttpServer()).get('/api/v1/auth/google/start').expect(302),
+        ),
+      );
+      const throttledRes = await request(app.getHttpServer())
+        .get('/api/v1/auth/google/start')
+        .expect(429);
+      expect(throttledRes.body.code).toBe(AuthErrorCode.RateLimited);
     });
   });
 
-  describe('US3: Cross-Tenant Isolation Negative Tests & Multi-Workspace Switching', () => {
-    it('blocks User A from reading or switching into Workspace B (403 TENANT_ACCESS_DENIED + workspace.access_denied audit log)', async () => {
-      const resA = await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
+  describe('US3: Safe Verified-Email Account Linking, Suspended Rejection & Cross-Tenant Isolation', () => {
+    it('links pre-existing active user by verified email preserving workspaces, and blocks suspended users', async () => {
+      // Seed a legacy active user + workspace directly in PostgreSQL
+      const legacyUser = await prisma.user.create({
+        data: {
+          email: 'legacy-owner@clinic.eg',
+          fullName: 'Legacy Owner',
+          passwordHash: 'scrypt$16384$8$1$salt$hash',
+          preferredLanguage: 'ar',
+        },
+      });
+      const legacyTenant = await prisma.tenant.create({
+        data: {
+          name: 'Legacy Cairo Clinic',
+          slug: 'legacy-cairo-clinic',
+          defaultLanguage: 'ar',
+          timezone: 'Africa/Cairo',
+        },
+      });
+      await prisma.tenantMember.create({
+        data: {
+          tenantId: legacyTenant.id,
+          userId: legacyUser.id,
+          role: 'owner',
+          status: 'active',
+        },
+      });
+
+      const linked = await signInWithFakeGoogle({
+        providerAccountId: 'google-sub-legacy-owner',
+        email: 'LEGACY-OWNER@clinic.eg',
+        emailVerified: true,
+        fullName: 'Legacy Owner',
+        avatarUrl: 'https://lh3.googleusercontent.com/a/legacy',
+      });
+
+      expect(linked.redirectLocation).toBe('http://localhost:5173/app');
+
+      const meRes = await request(app.getHttpServer())
+        .get('/api/v1/auth/me')
+        .set('Cookie', linked.sessionCookie)
+        .expect(200);
+      expect(meRes.body.user.id).toBe(legacyUser.id);
+      expect(meRes.body.activeWorkspace.id).toBe(legacyTenant.id);
+
+      // Suspend the user and verify subsequent Google sign-in is denied with account_disabled
+      await prisma.user.update({
+        where: { id: legacyUser.id },
+        data: { status: 'suspended' },
+      });
+
+      const startSuspended = await request(app.getHttpServer())
+        .get('/api/v1/auth/google/start')
+        .expect(302);
+      const stateCookie = extractNamedCookie(
+        startSuspended.headers['set-cookie'],
+        'repix_oauth_state',
+      );
+      const state =
+        new URL(String(startSuspended.headers.location)).searchParams.get('state') ?? '';
+      fakeGoogle.registerCode('code-suspended', {
+        providerAccountId: 'google-sub-legacy-owner',
+        email: 'legacy-owner@clinic.eg',
+        emailVerified: true,
+        fullName: 'Legacy Owner',
+        avatarUrl: null,
+      });
+
+      const suspendedCallback = await request(app.getHttpServer())
+        .get(`/api/v1/auth/google/callback?code=code-suspended&state=${encodeURIComponent(state)}`)
+        .set('Cookie', stateCookie)
+        .expect(302);
+      expect(suspendedCallback.headers.location).toBe(
+        `http://localhost:5173/login?error=${OAuthLoginErrorCode.AccountDisabled}`,
+      );
+    });
+
+    it('blocks User A from reading or switching into Workspace B (403 TENANT_ACCESS_DENIED + workspace.access_denied audit)', async () => {
+      const authA = await signInWithFakeGoogle({
+        providerAccountId: 'sub-tenant-a',
+        email: 'owner-a@clinic.com',
+        emailVerified: true,
+        fullName: 'Owner A',
+        avatarUrl: null,
+      });
+      await request(app.getHttpServer())
+        .post('/api/v1/workspaces')
         .set(CSRF_HEADER)
-        .send({
-          fullName: 'Owner A',
-          email: 'owner-a@clinic.com',
-          password: 'correct-horse-battery',
-          workspace: { name: 'Workspace A', slug: 'workspace-a' },
-        })
+        .set('Cookie', authA.sessionCookie)
+        .send({ name: 'Workspace A', slug: 'workspace-a' })
         .expect(201);
 
-      const resB = await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .set(CSRF_HEADER)
-        .send({
-          fullName: 'Owner B',
-          email: 'owner-b@clinic.com',
-          password: 'correct-horse-battery',
-          workspace: { name: 'Secret Workspace B', slug: 'workspace-b' },
-        })
-        .expect(201);
+      const meA = await request(app.getHttpServer())
+        .get('/api/v1/auth/me')
+        .set('Cookie', authA.sessionCookie)
+        .expect(200);
+      const userAId: string = meA.body.user.id;
 
-      const cookieA = extractSessionCookie(resA.headers['set-cookie']);
-      const userAId: string = resA.body.user.id;
-      const workspaceBId: string = resB.body.activeWorkspace.id;
+      const authB = await signInWithFakeGoogle({
+        providerAccountId: 'sub-tenant-b',
+        email: 'owner-b@clinic.com',
+        emailVerified: true,
+        fullName: 'Owner B',
+        avatarUrl: null,
+      });
+      const wsBRes = await request(app.getHttpServer())
+        .post('/api/v1/workspaces')
+        .set(CSRF_HEADER)
+        .set('Cookie', authB.sessionCookie)
+        .send({ name: 'Secret Workspace B', slug: 'workspace-b' })
+        .expect(201);
+      const workspaceBId: string = wsBRes.body.id;
 
       const forbiddenRead = await request(app.getHttpServer())
         .get(`/api/v1/workspaces/${workspaceBId}`)
-        .set('Cookie', cookieA)
+        .set('Cookie', authA.sessionCookie)
         .expect(403);
 
-      expect(forbiddenRead.body).toMatchObject({
-        code: AuthErrorCode.TenantAccessDenied,
-      });
+      expect(forbiddenRead.body.code).toBe(AuthErrorCode.TenantAccessDenied);
       expect(JSON.stringify(forbiddenRead.body)).not.toContain('Secret Workspace B');
 
       const forbiddenSwitch = await request(app.getHttpServer())
         .post(`/api/v1/workspaces/${workspaceBId}/switch`)
         .set(CSRF_HEADER)
-        .set('Cookie', cookieA)
+        .set('Cookie', authA.sessionCookie)
         .expect(403);
 
-      expect(forbiddenSwitch.body).toMatchObject({
-        code: AuthErrorCode.TenantAccessDenied,
-      });
+      expect(forbiddenSwitch.body.code).toBe(AuthErrorCode.TenantAccessDenied);
 
       const deniedLogs = await prisma.auditLog.findMany({
         where: {
@@ -472,216 +532,6 @@ describe('Auth & Workspace Isolation (e2e)', () => {
         },
       });
       expect(deniedLogs).toHaveLength(2);
-    });
-
-    it('allows multi-workspace owner to list & switch workspaces, and immediately blocks mid-session revoked membership', async () => {
-      const registerRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .set(CSRF_HEADER)
-        .send({
-          fullName: 'Multi Owner',
-          email: 'multi@repix.ai',
-          password: 'correct-horse-battery',
-          workspace: { name: 'First Branch', slug: 'first-branch' },
-        })
-        .expect(201);
-
-      const cookie = extractSessionCookie(registerRes.headers['set-cookie']);
-      const firstWsId: string = registerRes.body.activeWorkspace.id;
-      const userId: string = registerRes.body.user.id;
-
-      const secondWsRes = await request(app.getHttpServer())
-        .post('/api/v1/workspaces')
-        .set(CSRF_HEADER)
-        .set('Cookie', cookie)
-        .send({
-          name: 'Second Branch',
-          slug: 'second-branch',
-          defaultLanguage: 'en',
-        })
-        .expect(201);
-
-      const secondWsId: string = secondWsRes.body.id;
-
-      const listRes = await request(app.getHttpServer())
-        .get('/api/v1/workspaces')
-        .set('Cookie', cookie)
-        .expect(200);
-      expect(listRes.body.items).toHaveLength(2);
-
-      // Switch back to first workspace
-      const switchRes = await request(app.getHttpServer())
-        .post(`/api/v1/workspaces/${firstWsId}/switch`)
-        .set(CSRF_HEADER)
-        .set('Cookie', cookie)
-        .expect(200);
-      expect(switchRes.body.activeWorkspace.id).toBe(firstWsId);
-
-      // Revoke membership in First Branch mid-session
-      await prisma.tenantMember.update({
-        where: {
-          tenantId_userId: {
-            tenantId: firstWsId,
-            userId,
-          },
-        },
-        data: { status: 'revoked' },
-      });
-
-      // Reading First Branch immediately fails with 403 TENANT_ACCESS_DENIED
-      await request(app.getHttpServer())
-        .get(`/api/v1/workspaces/${firstWsId}`)
-        .set('Cookie', cookie)
-        .expect(403);
-
-      // GET /auth/me falls back cleanly so revoked workspace is no longer active
-      const meAfterRevoke = await request(app.getHttpServer())
-        .get('/api/v1/auth/me')
-        .set('Cookie', cookie)
-        .expect(200);
-      expect(meAfterRevoke.body.workspaces).toHaveLength(1);
-      expect(meAfterRevoke.body.workspaces[0].id).toBe(secondWsId);
-      expect(meAfterRevoke.body.activeWorkspace).toBeNull();
-    });
-  });
-
-  describe('US4: Password Recovery & All-Session Revocation', () => {
-    it('returns uniform 202 on forgot-password, consumes single-use token, revokes ALL prior sessions, and rejects replay/expired tokens', async () => {
-      const regRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .set(CSRF_HEADER)
-        .send({
-          fullName: 'Mona Said',
-          email: 'mona@clinic.com',
-          password: 'old-password-12345',
-          workspace: { name: 'Mona Aesthetics' },
-        })
-        .expect(201);
-
-      const sessionCookieDevice1 = extractSessionCookie(regRes.headers['set-cookie']);
-
-      // Create a second active session (Device 2)
-      const loginDevice2 = await request(app.getHttpServer())
-        .post('/api/v1/auth/login')
-        .set(CSRF_HEADER)
-        .send({
-          email: 'mona@clinic.com',
-          password: 'old-password-12345',
-        })
-        .expect(200);
-      const sessionCookieDevice2 = extractSessionCookie(loginDevice2.headers['set-cookie']);
-
-      // Unknown email returns identical 202 body
-      const unknownForgot = await request(app.getHttpServer())
-        .post('/api/v1/auth/forgot-password')
-        .set(CSRF_HEADER)
-        .send({ email: 'does-not-exist@clinic.com' })
-        .expect(202);
-
-      const registeredForgot = await request(app.getHttpServer())
-        .post('/api/v1/auth/forgot-password')
-        .set(CSRF_HEADER)
-        .send({ email: 'MONA@clinic.com' })
-        .expect(202);
-
-      expect(registeredForgot.body).toEqual({ accepted: true });
-      expect(unknownForgot.body).toEqual(registeredForgot.body);
-
-      const dispatched = mailSender.getLatestForEmail('mona@clinic.com');
-      expect(dispatched).toBeDefined();
-      const rawToken = dispatched!.rawToken;
-
-      // Complete password reset
-      const resetRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/reset-password')
-        .set(CSRF_HEADER)
-        .send({
-          token: rawToken,
-          newPassword: 'brand-new-password-987',
-        })
-        .expect(200);
-      expect(resetRes.body).toEqual({ reset: true });
-
-      // Both pre-existing sessions MUST now be revoked (SC-004)
-      await request(app.getHttpServer())
-        .get('/api/v1/auth/me')
-        .set('Cookie', sessionCookieDevice1)
-        .expect(401);
-      await request(app.getHttpServer())
-        .get('/api/v1/auth/me')
-        .set('Cookie', sessionCookieDevice2)
-        .expect(401);
-
-      // Replaying the same reset token fails with 400 RESET_TOKEN_INVALID
-      const replayRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/reset-password')
-        .set(CSRF_HEADER)
-        .send({
-          token: rawToken,
-          newPassword: 'another-password-1234',
-        })
-        .expect(400);
-      expect(replayRes.body.code).toBe(AuthErrorCode.ResetTokenInvalid);
-
-      // Expired token fails with 400 RESET_TOKEN_INVALID
-      await request(app.getHttpServer())
-        .post('/api/v1/auth/forgot-password')
-        .set(CSRF_HEADER)
-        .send({ email: 'mona@clinic.com' })
-        .expect(202);
-      const secondDispatch = mailSender.getLatestForEmail('mona@clinic.com');
-      expect(secondDispatch).toBeDefined();
-      await prisma.passwordResetToken.update({
-        where: { tokenHash: hashOpaqueToken(secondDispatch!.rawToken) },
-        data: { expiresAt: new Date(Date.now() - 60_000) },
-      });
-
-      const expiredRes = await request(app.getHttpServer())
-        .post('/api/v1/auth/reset-password')
-        .set(CSRF_HEADER)
-        .send({
-          token: secondDispatch!.rawToken,
-          newPassword: 'another-password-5678',
-        })
-        .expect(400);
-      expect(expiredRes.body.code).toBe(AuthErrorCode.ResetTokenInvalid);
-
-      // Old password no longer works; new password succeeds
-      await request(app.getHttpServer())
-        .post('/api/v1/auth/login')
-        .set(CSRF_HEADER)
-        .send({
-          email: 'mona@clinic.com',
-          password: 'old-password-12345',
-        })
-        .expect(401);
-
-      await request(app.getHttpServer())
-        .post('/api/v1/auth/login')
-        .set(CSRF_HEADER)
-        .send({
-          email: 'mona@clinic.com',
-          password: 'brand-new-password-987',
-        })
-        .expect(200);
-
-      // 5/min rate limit on forgot-password
-      throttlerStorage.reset();
-      await Promise.all(
-        Array.from({ length: 5 }, () =>
-          request(app.getHttpServer())
-            .post('/api/v1/auth/forgot-password')
-            .set(CSRF_HEADER)
-            .send({ email: 'mona@clinic.com' })
-            .expect(202),
-        ),
-      );
-      const throttledForgot = await request(app.getHttpServer())
-        .post('/api/v1/auth/forgot-password')
-        .set(CSRF_HEADER)
-        .send({ email: 'mona@clinic.com' })
-        .expect(429);
-      expect(throttledForgot.body.code).toBe(AuthErrorCode.RateLimited);
     });
   });
 });

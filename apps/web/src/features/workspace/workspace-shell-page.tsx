@@ -134,9 +134,18 @@ export function WorkspaceShellPage(): ReactElement | null {
 
             <div className="flex items-center gap-2">
               <div className="hidden items-center gap-2 rounded-pill border border-border bg-background py-1 ps-1.5 pe-3 sm:inline-flex">
-                <span className="inline-flex size-6 items-center justify-center rounded-pill bg-secondary text-xs font-semibold text-secondary-foreground">
-                  {getInitials(session.user.fullName)}
-                </span>
+                {session.user.avatarUrl ? (
+                  <img
+                    src={session.user.avatarUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="size-6 rounded-pill object-cover"
+                  />
+                ) : (
+                  <span className="inline-flex size-6 items-center justify-center rounded-pill bg-secondary text-xs font-semibold text-secondary-foreground">
+                    {getInitials(session.user.fullName)}
+                  </span>
+                )}
                 <span className="max-w-36 truncate text-xs font-medium text-foreground">
                   {session.user.fullName}
                 </span>

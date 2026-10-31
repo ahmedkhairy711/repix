@@ -1,20 +1,29 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { AuthErrorCode } from '@repix/contracts';
-import type { SessionStateDto, WorkspaceSummaryDto } from '@repix/contracts';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { LanguageCode, OAuthLoginErrorCode } from '@repix/contracts';
+import type {
+  LanguageCode as LanguageCodeType,
+  OAuthLoginErrorCode as OAuthLoginErrorCodeType,
+  SessionStateDto,
+} from '@repix/contracts';
 import {
-  hashPassword,
-  verifyAgainstDummyPassword,
-  verifyPassword,
+  generateOpaqueToken,
+  generatePkcePair,
+  signOAuthStateCookie,
+  verifyOAuthStateCookie,
 } from '../../common/crypto/crypto.util.js';
 import type { AuthenticatedSessionContext } from '../../common/decorators/auth.decorators.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
+import type { Env } from '../../config/env.validation.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
-import { TenantsService } from '../tenants/tenants.service.js';
 import { UsersService } from '../users/users.service.js';
-import type { LoginDto } from './dto/login.dto.js';
-import type { RegisterDto } from './dto/register.dto.js';
+import { GOOGLE_OAUTH_CLIENT } from './google/google-oauth.client.js';
+import type { GoogleOAuthClient, GoogleVerifiedIdentity } from './google/google-oauth.client.js';
 import { SessionsService } from './sessions.service.js';
+
+export const OAUTH_STATE_COOKIE_NAME = 'repix_oauth_state';
+export const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 
 export interface RequestClientMeta {
   ipAddress: string | null;
@@ -22,167 +31,247 @@ export interface RequestClientMeta {
   requestId: string | null;
 }
 
-export interface AuthSessionResult {
-  state: SessionStateDto;
-  rawSessionToken: string;
+export interface GoogleOAuthStartResult {
+  redirectUrl: string;
+  stateCookieValue: string | null;
 }
 
-const INVALID_CREDENTIALS_PAYLOAD = {
-  code: AuthErrorCode.InvalidCredentials,
-  message: 'Invalid email or password.',
-} as const;
+export interface GoogleOAuthCallbackInput {
+  code?: string | undefined;
+  state?: string | undefined;
+  error?: string | undefined;
+  signedStateCookie?: string | null | undefined;
+}
+
+export interface GoogleOAuthCallbackResult {
+  redirectUrl: string;
+  rawSessionToken: string | null;
+}
+
+function buildLoginErrorUrl(webAppUrl: string, errorCode: OAuthLoginErrorCodeType): string {
+  const url = new URL('/login', webAppUrl);
+  url.searchParams.set('error', errorCode);
+  return url.toString();
+}
+
+function buildWebRedirectUrl(webAppUrl: string, pathname: string): string {
+  return new URL(pathname, webAppUrl).toString();
+}
+
+export function parsePreferredLanguage(raw: unknown): LanguageCodeType {
+  return raw === LanguageCode.English ? LanguageCode.English : LanguageCode.Arabic;
+}
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+  private readonly webAppUrl: string;
+  private readonly oauthStateSecret: string;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly membershipsService: MembershipsService,
-    private readonly tenantsService: TenantsService,
     private readonly sessionsService: SessionsService,
     private readonly auditService: AuditService,
-  ) {}
-
-  async register(dto: RegisterDto, meta: RequestClientMeta): Promise<AuthSessionResult> {
-    const preferredLanguage = dto.preferredLanguage ?? 'ar';
-    const passwordHash = await hashPassword(dto.password);
-
-    return this.prisma.$transaction(async (tx) => {
-      const user = await this.usersService.createUser(
-        {
-          email: dto.email,
-          fullName: dto.fullName,
-          passwordHash,
-          preferredLanguage,
-        },
-        tx,
-      );
-
-      let activeWorkspace: WorkspaceSummaryDto | null = null;
-      if (dto.workspace) {
-        activeWorkspace = await this.tenantsService.createWorkspaceInTx(tx, {
-          userId: user.id,
-          dto: dto.workspace,
-          fallbackLanguage: preferredLanguage,
-          requestId: meta.requestId,
-        });
-      }
-
-      await this.auditService.record(
-        {
-          action: AuditAction.AuthRegistered,
-          outcome: 'success',
-          tenantId: activeWorkspace ? activeWorkspace.id : null,
-          actorUserId: user.id,
-          targetType: 'user',
-          targetId: user.id,
-          requestId: meta.requestId,
-        },
-        tx,
-      );
-
-      const createdSession = await this.sessionsService.createSession(
-        {
-          userId: user.id,
-          activeTenantId: activeWorkspace ? activeWorkspace.id : null,
-          ipAddress: meta.ipAddress,
-          userAgent: meta.userAgent,
-        },
-        tx,
-      );
-
-      return {
-        rawSessionToken: createdSession.rawToken,
-        state: {
-          user: {
-            id: user.id,
-            email: user.email,
-            fullName: user.fullName,
-            preferredLanguage: user.preferredLanguage,
-          },
-          activeWorkspace,
-          workspaces: activeWorkspace ? [activeWorkspace] : [],
-        },
-      };
-    });
+    @Inject(GOOGLE_OAUTH_CLIENT) private readonly googleOAuthClient: GoogleOAuthClient,
+    configService: ConfigService<Env, true>,
+  ) {
+    this.webAppUrl = configService.get('WEB_APP_URL', { infer: true });
+    this.oauthStateSecret = configService.get('OAUTH_STATE_SECRET', { infer: true });
   }
 
-  async login(dto: LoginDto, meta: RequestClientMeta): Promise<AuthSessionResult> {
-    const user = await this.usersService.findByEmail(dto.email);
-
-    if (!user || user.status !== 'active') {
-      await verifyAgainstDummyPassword(dto.password);
-      await this.auditService.record({
-        action: AuditAction.AuthLoginFailed,
-        outcome: 'denied',
-        actorUserId: user ? user.id : null,
-        targetType: 'user',
-        targetId: user ? user.id : null,
-        requestId: meta.requestId,
-        metadata: { reason: user ? 'account_suspended' : 'unknown_account' },
-      });
-      throw new UnauthorizedException(INVALID_CREDENTIALS_PAYLOAD);
+  startGoogleOAuth(preferredLanguage: LanguageCodeType): GoogleOAuthStartResult {
+    if (!this.googleOAuthClient.isConfigured()) {
+      return {
+        redirectUrl: buildLoginErrorUrl(this.webAppUrl, OAuthLoginErrorCode.NotConfigured),
+        stateCookieValue: null,
+      };
     }
 
-    const passwordMatches = await verifyPassword(dto.password, user.passwordHash);
-    if (!passwordMatches) {
-      await this.auditService.record({
-        action: AuditAction.AuthLoginFailed,
-        outcome: 'denied',
-        actorUserId: user.id,
-        targetType: 'user',
-        targetId: user.id,
-        requestId: meta.requestId,
-        metadata: { reason: 'password_mismatch' },
-      });
-      throw new UnauthorizedException(INVALID_CREDENTIALS_PAYLOAD);
-    }
+    const state = generateOpaqueToken();
+    const { codeVerifier, codeChallenge } = generatePkcePair();
+    const stateCookieValue = signOAuthStateCookie(
+      {
+        state,
+        codeVerifier,
+        preferredLanguage,
+        expiresAtMs: Date.now() + OAUTH_STATE_TTL_MS,
+      },
+      this.oauthStateSecret,
+    );
 
-    const workspaces = await this.membershipsService.listActiveWorkspaceSummariesForUser(user.id);
-    const activeWorkspace = workspaces[0] ?? null;
-
-    const createdSession = await this.prisma.$transaction(async (tx) => {
-      await this.usersService.updateLastSignedInAt(user.id, tx);
-
-      const session = await this.sessionsService.createSession(
-        {
-          userId: user.id,
-          activeTenantId: activeWorkspace ? activeWorkspace.id : null,
-          ipAddress: meta.ipAddress,
-          userAgent: meta.userAgent,
-        },
-        tx,
-      );
-
-      await this.auditService.record(
-        {
-          action: AuditAction.AuthLoginSucceeded,
-          outcome: 'success',
-          tenantId: activeWorkspace ? activeWorkspace.id : null,
-          actorUserId: user.id,
-          targetType: 'session',
-          targetId: session.session.id,
-          requestId: meta.requestId,
-        },
-        tx,
-      );
-
-      return session;
+    const redirectUrl = this.googleOAuthClient.buildAuthorizationUrl({
+      state,
+      codeChallenge,
     });
 
     return {
-      rawSessionToken: createdSession.rawToken,
-      state: {
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.fullName,
-          preferredLanguage: user.preferredLanguage,
-        },
-        activeWorkspace,
-        workspaces,
-      },
+      redirectUrl,
+      stateCookieValue,
     };
+  }
+
+  async completeGoogleOAuthCallback(
+    input: GoogleOAuthCallbackInput,
+    meta: RequestClientMeta,
+  ): Promise<GoogleOAuthCallbackResult> {
+    if (typeof input.error === 'string' && input.error.trim().length > 0) {
+      return {
+        redirectUrl: buildLoginErrorUrl(this.webAppUrl, OAuthLoginErrorCode.Cancelled),
+        rawSessionToken: null,
+      };
+    }
+
+    if (!this.googleOAuthClient.isConfigured()) {
+      return {
+        redirectUrl: buildLoginErrorUrl(this.webAppUrl, OAuthLoginErrorCode.NotConfigured),
+        rawSessionToken: null,
+      };
+    }
+
+    const code = typeof input.code === 'string' ? input.code.trim() : '';
+    const state = typeof input.state === 'string' ? input.state.trim() : '';
+    const signedCookie =
+      typeof input.signedStateCookie === 'string' ? input.signedStateCookie.trim() : '';
+
+    if (!code || !state || !signedCookie) {
+      await this.auditService.record({
+        action: AuditAction.AuthGoogleCallbackRejected,
+        outcome: 'denied',
+        requestId: meta.requestId,
+        metadata: { reason: 'missing_callback_parameters' },
+      });
+      return {
+        redirectUrl: buildLoginErrorUrl(this.webAppUrl, OAuthLoginErrorCode.Failed),
+        rawSessionToken: null,
+      };
+    }
+
+    const verifiedState = verifyOAuthStateCookie(signedCookie, state, this.oauthStateSecret);
+    if (!verifiedState) {
+      await this.auditService.record({
+        action: AuditAction.AuthGoogleCallbackRejected,
+        outcome: 'denied',
+        requestId: meta.requestId,
+        metadata: { reason: 'invalid_or_expired_state' },
+      });
+      return {
+        redirectUrl: buildLoginErrorUrl(this.webAppUrl, OAuthLoginErrorCode.Failed),
+        rawSessionToken: null,
+      };
+    }
+
+    let identity: GoogleVerifiedIdentity;
+    try {
+      identity = await this.googleOAuthClient.exchangeCodeForIdentity({
+        code,
+        codeVerifier: verifiedState.codeVerifier,
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        {
+          requestId: meta.requestId,
+          errMessage: error instanceof Error ? error.message : 'unknown_oauth_exchange_error',
+        },
+        'Google OAuth code exchange failed',
+      );
+      await this.auditService.record({
+        action: AuditAction.AuthGoogleCallbackRejected,
+        outcome: 'failure',
+        requestId: meta.requestId,
+        metadata: { reason: 'provider_exchange_failed' },
+      });
+      return {
+        redirectUrl: buildLoginErrorUrl(this.webAppUrl, OAuthLoginErrorCode.Failed),
+        rawSessionToken: null,
+      };
+    }
+
+    if (!identity.emailVerified) {
+      await this.auditService.record({
+        action: AuditAction.AuthGoogleCallbackRejected,
+        outcome: 'denied',
+        requestId: meta.requestId,
+        metadata: { reason: 'unverified_email' },
+      });
+      return {
+        redirectUrl: buildLoginErrorUrl(this.webAppUrl, OAuthLoginErrorCode.UnverifiedEmail),
+        rawSessionToken: null,
+      };
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const resolved = await this.usersService.resolveOrCreateGoogleUser(
+        {
+          providerAccountId: identity.providerAccountId,
+          email: identity.email,
+          fullName: identity.fullName,
+          avatarUrl: identity.avatarUrl,
+          preferredLanguage: verifiedState.preferredLanguage,
+        },
+        tx,
+      );
+
+      if (resolved.user.status !== 'active') {
+        await this.auditService.record(
+          {
+            action: AuditAction.AuthGoogleCallbackRejected,
+            outcome: 'denied',
+            actorUserId: resolved.user.id,
+            targetType: 'user',
+            targetId: resolved.user.id,
+            requestId: meta.requestId,
+            metadata: { reason: 'account_disabled' },
+          },
+          tx,
+        );
+        return {
+          redirectUrl: buildLoginErrorUrl(this.webAppUrl, OAuthLoginErrorCode.AccountDisabled),
+          rawSessionToken: null,
+        };
+      }
+
+      const workspaces = await this.membershipsService.listActiveWorkspaceSummariesForUser(
+        resolved.user.id,
+        tx,
+      );
+      const activeWorkspace = workspaces[0] ?? null;
+
+      const createdSession = await this.sessionsService.createSession(
+        {
+          userId: resolved.user.id,
+          activeTenantId: activeWorkspace ? activeWorkspace.id : null,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        },
+        tx,
+      );
+
+      await this.auditService.record(
+        {
+          action: resolved.isNewUser
+            ? AuditAction.AuthGoogleRegistered
+            : AuditAction.AuthGoogleLoginSucceeded,
+          outcome: 'success',
+          tenantId: activeWorkspace ? activeWorkspace.id : null,
+          actorUserId: resolved.user.id,
+          targetType: 'session',
+          targetId: createdSession.session.id,
+          requestId: meta.requestId,
+          metadata: {
+            linkedExistingAccount: resolved.linkedExistingAccount,
+          },
+        },
+        tx,
+      );
+
+      const destinationPath = activeWorkspace ? '/app' : '/onboarding/workspace';
+      return {
+        redirectUrl: buildWebRedirectUrl(this.webAppUrl, destinationPath),
+        rawSessionToken: createdSession.rawToken,
+      };
+    });
   }
 
   async logout(session: AuthenticatedSessionContext, requestId: string | null): Promise<void> {

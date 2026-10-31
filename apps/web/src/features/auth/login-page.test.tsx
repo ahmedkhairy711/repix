@@ -1,36 +1,41 @@
-import { AuthErrorCode } from '@repix/contracts';
+import { OAuthLoginErrorCode } from '@repix/contracts';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '@/app/router';
-import { ApiClientError } from '@/lib/api-client';
 import { LocaleProvider } from '@/lib/i18n/locale-provider';
 import { authApi } from './auth-api';
 import { AuthProvider } from './auth-provider';
 
-describe('LoginPage & Sign Out Flow (US2)', () => {
+describe('LoginPage & Google OAuth UX (US1 + US2)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     window.localStorage.clear();
   });
 
-  it('shows non-enumerating invalid credentials alert and rate-limit alert', async () => {
+  it('starts Google Sign-In with the active locale (English LTR and Arabic RTL)', async () => {
     const user = userEvent.setup();
-    const loginSpy = vi
-      .spyOn(authApi, 'login')
-      .mockRejectedValueOnce(
-        new ApiClientError(401, {
-          code: AuthErrorCode.InvalidCredentials,
-          message: 'Invalid email or password.',
-        }),
-      )
-      .mockRejectedValueOnce(
-        new ApiClientError(429, {
-          code: AuthErrorCode.RateLimited,
-          message: 'Too many requests.',
-        }),
-      );
+    const startSpy = vi.spyOn(authApi, 'startGoogleSignIn').mockImplementation(() => {});
+
+    const { unmount } = render(
+      <LocaleProvider initialLocale="en">
+        <AuthProvider skipInitialFetch>
+          <MemoryRouter initialEntries={['/login']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </LocaleProvider>,
+    );
+
+    const englishButton = screen.getByRole('button', { name: /continue with google/i });
+    await user.click(englishButton);
+
+    expect(startSpy).toHaveBeenCalledWith('en');
+    expect(screen.getByRole('button', { name: /redirecting to google/i })).toBeDisabled();
+
+    unmount();
+    startSpy.mockClear();
 
     render(
       <LocaleProvider initialLocale="en">
@@ -42,68 +47,101 @@ describe('LoginPage & Sign Out Flow (US2)', () => {
       </LocaleProvider>,
     );
 
-    await user.type(screen.getByLabelText(/email address/i), 'nobody@clinic.com');
-    await user.type(screen.getByLabelText(/password/i), 'wrong-password');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await user.click(screen.getByRole('button', { name: 'العربية' }));
+    expect(document.documentElement.dir).toBe('rtl');
 
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password.');
-    });
-
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/too many attempts/i);
-    });
-    expect(loginSpy).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole('button', { name: /المتابعة باستخدام Google/i }));
+    expect(startSpy).toHaveBeenCalledWith('ar');
   });
 
-  it('signs in to /app and revokes session on Sign Out, returning to /login', async () => {
-    const user = userEvent.setup();
-    vi.spyOn(authApi, 'login').mockResolvedValue({
-      user: {
-        id: 'u-1',
-        email: 'karim@clinic.com',
-        fullName: 'Karim Adel',
-        preferredLanguage: 'en',
-      },
-      activeWorkspace: {
-        id: 'ws-1',
-        name: 'Karim Dental',
-        slug: 'karim-dental',
-        defaultLanguage: 'en',
-        timezone: 'Africa/Cairo',
-        role: 'owner',
-      },
-      workspaces: [
-        {
-          id: 'ws-1',
-          name: 'Karim Dental',
-          slug: 'karim-dental',
-          defaultLanguage: 'en',
-          timezone: 'Africa/Cairo',
-          role: 'owner',
-        },
-      ],
-    });
-    const logoutSpy = vi.spyOn(authApi, 'logout').mockResolvedValue(undefined);
+  it.each([
+    {
+      code: OAuthLoginErrorCode.Cancelled,
+      role: 'status',
+      expectedText: /google sign-in was cancelled/i,
+    },
+    {
+      code: OAuthLoginErrorCode.UnverifiedEmail,
+      role: 'alert',
+      expectedText: /does not have a verified email address/i,
+    },
+    {
+      code: OAuthLoginErrorCode.AccountDisabled,
+      role: 'alert',
+      expectedText: /this account has been disabled/i,
+    },
+    {
+      code: OAuthLoginErrorCode.NotConfigured,
+      role: 'alert',
+      expectedText: /google sign-in is not configured on this server yet/i,
+    },
+    {
+      code: OAuthLoginErrorCode.Failed,
+      role: 'alert',
+      expectedText: /could not verify your google sign-in session/i,
+    },
+  ])(
+    'renders accessible feedback banner for /login?error=$code',
+    ({ code, role, expectedText }) => {
+      render(
+        <LocaleProvider initialLocale="en">
+          <AuthProvider skipInitialFetch>
+            <MemoryRouter initialEntries={[`/login?error=${code}`]}>
+              <AppRoutes />
+            </MemoryRouter>
+          </AuthProvider>
+        </LocaleProvider>,
+      );
 
-    render(
+      expect(screen.getByRole(role)).toHaveTextContent(expectedText);
+    },
+  );
+
+  it('renders Google profile avatar in /app and revokes session on Sign Out, returning to /login', async () => {
+    const user = userEvent.setup();
+    const logoutSpy = vi.spyOn(authApi, 'logout').mockResolvedValue(undefined);
+    const avatarUrl = 'https://lh3.googleusercontent.com/a/karim-avatar';
+
+    const { container } = render(
       <LocaleProvider initialLocale="en">
-        <AuthProvider skipInitialFetch>
-          <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider
+          initialSession={{
+            user: {
+              id: 'u-1',
+              email: 'karim@clinic.com',
+              fullName: 'Karim Adel',
+              avatarUrl,
+              preferredLanguage: 'en',
+            },
+            activeWorkspace: {
+              id: 'ws-1',
+              name: 'Karim Dental',
+              slug: 'karim-dental',
+              defaultLanguage: 'en',
+              timezone: 'Africa/Cairo',
+              role: 'owner',
+            },
+            workspaces: [
+              {
+                id: 'ws-1',
+                name: 'Karim Dental',
+                slug: 'karim-dental',
+                defaultLanguage: 'en',
+                timezone: 'Africa/Cairo',
+                role: 'owner',
+              },
+            ],
+          }}
+        >
+          <MemoryRouter initialEntries={['/app']}>
             <AppRoutes />
           </MemoryRouter>
         </AuthProvider>
       </LocaleProvider>,
     );
 
-    await user.type(screen.getByLabelText(/email address/i), 'karim@clinic.com');
-    await user.type(screen.getByLabelText(/password/i), 'correct-horse-battery');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /your workspace is ready/i })).toBeInTheDocument();
-    });
+    expect(screen.getByRole('heading', { name: /your workspace is ready/i })).toBeInTheDocument();
+    expect(container.querySelector(`img[src="${avatarUrl}"]`)).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: /sign out/i }));
 

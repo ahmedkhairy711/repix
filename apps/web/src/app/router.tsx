@@ -1,10 +1,7 @@
 import type { ReactElement } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { RepixLogo } from '@/components/brand/repix-logo';
-import { ForgotPasswordPage } from '@/features/auth/forgot-password-page';
 import { LoginPage } from '@/features/auth/login-page';
-import { RegisterPage } from '@/features/auth/register-page';
-import { ResetPasswordPage } from '@/features/auth/reset-password-page';
 import { useAuth } from '@/features/auth/auth-provider';
 import { CreateWorkspacePage } from '@/features/workspace/create-workspace-page';
 import { WorkspaceShellPage } from '@/features/workspace/workspace-shell-page';
@@ -63,11 +60,12 @@ export function AppRoutes(): ReactElement {
     <Routes>
       <Route element={<GuestRoute />}>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       </Route>
 
-      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      {/* Legacy password auth routes redirect cleanly to Google Sign-In */}
+      <Route path="/register" element={<Navigate to="/login" replace />} />
+      <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
+      <Route path="/reset-password" element={<Navigate to="/login" replace />} />
 
       <Route element={<ProtectedRoute />}>
         <Route path="/onboarding/workspace" element={<CreateWorkspacePage />} />

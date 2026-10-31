@@ -51,22 +51,47 @@ enum AuditOutcome {
   @@map("audit_outcome")
 }
 
+enum OAuthProvider {
+  google
+
+  @@map("oauth_provider")
+}
+
 model User {
   id                  String               @id @default(uuid()) @db.Uuid
   email               String               @unique @db.VarChar(255)
   fullName            String               @map("full_name") @db.VarChar(120)
-  passwordHash        String               @map("password_hash") @db.VarChar(255)
+  passwordHash        String?              @map("password_hash") @db.VarChar(255)
+  avatarUrl           String?              @map("avatar_url") @db.VarChar(2048)
+  emailVerifiedAt     DateTime?            @map("email_verified_at") @db.Timestamptz(6)
   preferredLanguage   LanguageCode         @default(ar) @map("preferred_language")
   status              AccountStatus        @default(active)
   lastSignedInAt      DateTime?            @map("last_signed_in_at") @db.Timestamptz(6)
   createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  oauthAccounts       OAuthAccount[]
   memberships         TenantMember[]
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
   auditLogs           AuditLog[]
 
   @@map("users")
+}
+
+model OAuthAccount {
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @map("user_id") @db.Uuid
+  provider          OAuthProvider
+  providerAccountId String        @map("provider_account_id") @db.VarChar(255)
+  email             String        @db.VarChar(320)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+  @@index([userId])
+  @@map("oauth_accounts")
 }
 
 model Tenant {

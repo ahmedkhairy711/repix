@@ -1,16 +1,21 @@
 import { Module } from '@nestjs/common';
-import { MailModule } from '../../common/mail/mail.module.js';
 import { MembershipsModule } from '../memberships/memberships.module.js';
-import { TenantsModule } from '../tenants/tenants.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
-import { PasswordResetService } from './password-reset.service.js';
+import { GOOGLE_OAUTH_CLIENT, HttpGoogleOAuthClient } from './google/google-oauth.client.js';
 
 @Module({
-  imports: [UsersModule, MembershipsModule, TenantsModule, MailModule],
+  imports: [UsersModule, MembershipsModule],
   controllers: [AuthController],
-  providers: [AuthService, PasswordResetService],
-  exports: [AuthService, PasswordResetService],
+  providers: [
+    AuthService,
+    HttpGoogleOAuthClient,
+    {
+      provide: GOOGLE_OAUTH_CLIENT,
+      useExisting: HttpGoogleOAuthClient,
+    },
+  ],
+  exports: [AuthService],
 })
 export class AuthModule {}

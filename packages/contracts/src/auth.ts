@@ -10,22 +10,30 @@ export type LanguageCode = (typeof LanguageCode)[keyof typeof LanguageCode];
 /** Machine-readable error codes returned by `/api/v1/auth/*` and `/api/v1/workspaces/*`. */
 export const AuthErrorCode = {
   ValidationError: 'VALIDATION_ERROR',
-  InvalidCredentials: 'INVALID_CREDENTIALS',
   Unauthenticated: 'UNAUTHENTICATED',
   CsrfHeaderMissing: 'CSRF_HEADER_MISSING',
   TenantAccessDenied: 'TENANT_ACCESS_DENIED',
   WorkspaceSlugTaken: 'WORKSPACE_SLUG_TAKEN',
-  EmailAlreadyRegistered: 'EMAIL_ALREADY_REGISTERED',
-  ResetTokenInvalid: 'RESET_TOKEN_INVALID',
   RateLimited: 'RATE_LIMITED',
   InternalError: 'INTERNAL_ERROR',
 } as const;
 export type AuthErrorCode = (typeof AuthErrorCode)[keyof typeof AuthErrorCode];
 
+/** Redirect query error codes appended to `/login?error=...` during Google OAuth callbacks (`002`). */
+export const OAuthLoginErrorCode = {
+  Cancelled: 'oauth_cancelled',
+  Failed: 'oauth_failed',
+  UnverifiedEmail: 'unverified_email',
+  AccountDisabled: 'account_disabled',
+  NotConfigured: 'oauth_not_configured',
+} as const;
+export type OAuthLoginErrorCode = (typeof OAuthLoginErrorCode)[keyof typeof OAuthLoginErrorCode];
+
 export interface AuthUserDto {
   id: string;
   email: string;
   fullName: string;
+  avatarUrl?: string | null;
   preferredLanguage: LanguageCode;
 }
 
@@ -49,36 +57,6 @@ export interface CreateWorkspaceInput {
   slug?: string;
   defaultLanguage?: LanguageCode;
   timezone?: string;
-}
-
-export interface RegisterInput {
-  fullName: string;
-  email: string;
-  password: string;
-  preferredLanguage?: LanguageCode;
-  workspace?: CreateWorkspaceInput;
-}
-
-export interface LoginInput {
-  email: string;
-  password: string;
-}
-
-export interface ForgotPasswordInput {
-  email: string;
-}
-
-export interface ForgotPasswordResponseDto {
-  accepted: true;
-}
-
-export interface ResetPasswordInput {
-  token: string;
-  newPassword: string;
-}
-
-export interface ResetPasswordResponseDto {
-  reset: true;
 }
 
 export interface WorkspaceListResponseDto {

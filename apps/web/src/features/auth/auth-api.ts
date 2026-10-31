@@ -1,51 +1,26 @@
 import type {
   CreateWorkspaceInput,
-  ForgotPasswordInput,
-  ForgotPasswordResponseDto,
-  LoginInput,
-  RegisterInput,
-  ResetPasswordInput,
-  ResetPasswordResponseDto,
+  LanguageCode,
   SessionStateDto,
   WorkspaceSummaryDto,
 } from '@repix/contracts';
-import { apiRequest, apiRequestVoid } from '@/lib/api-client';
+import { apiRequest, apiRequestVoid, resolveApiUrl } from '@/lib/api-client';
 
 export const authApi = {
+  getGoogleStartUrl(locale: LanguageCode): string {
+    return resolveApiUrl(`/api/v1/auth/google/start?lang=${encodeURIComponent(locale)}`);
+  },
+
+  startGoogleSignIn(locale: LanguageCode): void {
+    window.location.assign(authApi.getGoogleStartUrl(locale));
+  },
+
   getSession(signal?: AbortSignal): Promise<SessionStateDto> {
     return apiRequest<SessionStateDto>('/api/v1/auth/me', { method: 'GET', signal });
   },
 
-  register(input: RegisterInput): Promise<SessionStateDto> {
-    return apiRequest<SessionStateDto>('/api/v1/auth/register', {
-      method: 'POST',
-      body: input,
-    });
-  },
-
-  login(input: LoginInput): Promise<SessionStateDto> {
-    return apiRequest<SessionStateDto>('/api/v1/auth/login', {
-      method: 'POST',
-      body: input,
-    });
-  },
-
   logout(): Promise<void> {
     return apiRequestVoid('/api/v1/auth/logout', { method: 'POST' });
-  },
-
-  forgotPassword(input: ForgotPasswordInput): Promise<ForgotPasswordResponseDto> {
-    return apiRequest<ForgotPasswordResponseDto>('/api/v1/auth/forgot-password', {
-      method: 'POST',
-      body: input,
-    });
-  },
-
-  resetPassword(input: ResetPasswordInput): Promise<ResetPasswordResponseDto> {
-    return apiRequest<ResetPasswordResponseDto>('/api/v1/auth/reset-password', {
-      method: 'POST',
-      body: input,
-    });
   },
 
   createWorkspace(input: CreateWorkspaceInput): Promise<WorkspaceSummaryDto> {

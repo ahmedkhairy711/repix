@@ -126,6 +126,7 @@ export class SessionsService {
         id: session.user.id,
         email: session.user.email,
         fullName: session.user.fullName,
+        avatarUrl: session.user.avatarUrl,
         preferredLanguage: session.user.preferredLanguage,
       },
     };

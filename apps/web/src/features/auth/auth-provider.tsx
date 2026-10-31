@@ -1,7 +1,6 @@
 import type {
   CreateWorkspaceInput,
-  LoginInput,
-  RegisterInput,
+  LanguageCode,
   SessionStateDto,
   WorkspaceSummaryDto,
 } from '@repix/contracts';
@@ -22,8 +21,7 @@ export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 export interface AuthContextValue {
   status: AuthStatus;
   session: SessionStateDto | null;
-  register: (input: RegisterInput) => Promise<SessionStateDto>;
-  login: (input: LoginInput) => Promise<SessionStateDto>;
+  startGoogleSignIn: (locale: LanguageCode) => void;
   logout: () => Promise<void>;
   createWorkspace: (input: CreateWorkspaceInput) => Promise<WorkspaceSummaryDto>;
   switchWorkspace: (workspaceId: string) => Promise<SessionStateDto>;
@@ -66,13 +64,12 @@ export function AuthProvider({
   const refreshSession = useCallback(async () => {
     try {
       const current = await authApi.getSession();
-      setSession(current);
-      setStatus('authenticated');
+      applyAuthenticatedSession(current);
     } catch {
       setSession(null);
       setStatus('unauthenticated');
     }
-  }, []);
+  }, [applyAuthenticatedSession]);
 
   useEffect(() => {
     if (skipInitialFetch || initialSession) {
@@ -84,8 +81,7 @@ export function AuthProvider({
       try {
         const loaded = await authApi.getSession(controller.signal);
         if (!controller.signal.aborted) {
-          setSession(loaded);
-          setStatus('authenticated');
+          applyAuthenticatedSession(loaded);
         }
       } catch {
         if (!controller.signal.aborted) {
@@ -99,25 +95,11 @@ export function AuthProvider({
     return () => {
       controller.abort();
     };
-  }, [initialSession, skipInitialFetch]);
+  }, [applyAuthenticatedSession, initialSession, skipInitialFetch]);
 
-  const register = useCallback(
-    async (input: RegisterInput): Promise<SessionStateDto> => {
-      const created = await authApi.register(input);
-      applyAuthenticatedSession(created);
-      return created;
-    },
-    [applyAuthenticatedSession],
-  );
-
-  const login = useCallback(
-    async (input: LoginInput): Promise<SessionStateDto> => {
-      const signedIn = await authApi.login(input);
-      applyAuthenticatedSession(signedIn);
-      return signedIn;
-    },
-    [applyAuthenticatedSession],
-  );
+  const startGoogleSignIn = useCallback((locale: LanguageCode): void => {
+    authApi.startGoogleSignIn(locale);
+  }, []);
 
   const logout = useCallback(async (): Promise<void> => {
     try {
@@ -161,14 +143,13 @@ export function AuthProvider({
     () => ({
       status,
       session,
-      register,
-      login,
+      startGoogleSignIn,
       logout,
       createWorkspace,
       switchWorkspace,
       refreshSession,
     }),
-    [status, session, register, login, logout, createWorkspace, switchWorkspace, refreshSession],
+    [status, session, startGoogleSignIn, logout, createWorkspace, switchWorkspace, refreshSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

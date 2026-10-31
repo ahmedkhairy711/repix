@@ -26,6 +26,7 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /sign in to repix/i })).toBeInTheDocument();
     });
+    expect(screen.getByRole('button', { name: /continue with google/i })).toBeInTheDocument();
     expect(screen.getByText(/conversations into customers/i)).toBeInTheDocument();
   });
 

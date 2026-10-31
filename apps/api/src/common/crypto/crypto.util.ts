@@ -1,4 +1,12 @@
-import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  scrypt as scryptCallback,
+  timingSafeEqual,
+} from 'node:crypto';
+import { LanguageCode } from '@repix/contracts';
+import type { LanguageCode as LanguageCodeType } from '@repix/contracts';
 
 const SCRYPT_N = 16_384;
 const SCRYPT_R = 8;
@@ -84,21 +92,7 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   return timingSafeEqual(actualKey, expectedKey);
 }
 
-let cachedDummyHashPromise: Promise<string> | null = null;
-
-/**
- * Perform equivalent `scrypt` work when a sign-in targets a non-existent or
- * suspended email so response latency does not leak account existence (`FR-004`).
- */
-export async function verifyAgainstDummyPassword(password: string): Promise<void> {
-  if (!cachedDummyHashPromise) {
-    cachedDummyHashPromise = hashPassword('repix-dummy-password-baseline-not-valid');
-  }
-  const dummyHash = await cachedDummyHashPromise;
-  await verifyPassword(password, dummyHash);
-}
-
-/** Generate a 32-byte cryptographically random URL-safe token (`session` / `reset`). */
+/** Generate a 32-byte cryptographically random URL-safe token (`session` / `oauth state`). */
 export function generateOpaqueToken(): string {
   return randomBytes(TOKEN_BYTES).toString('base64url');
 }
@@ -106,4 +100,116 @@ export function generateOpaqueToken(): string {
 /** Compute hex-encoded SHA-256 digest (64 chars) of an opaque token for DB storage. */
 export function hashOpaqueToken(rawToken: string): string {
   return createHash('sha256').update(rawToken, 'utf8').digest('hex');
+}
+
+export interface PkcePair {
+  codeVerifier: string;
+  codeChallenge: string;
+}
+
+/** Generate RFC 7636 PKCE `S256` code verifier and base64url SHA-256 challenge. */
+export function generatePkcePair(): PkcePair {
+  const codeVerifier = randomBytes(TOKEN_BYTES).toString('base64url');
+  const codeChallenge = createHash('sha256').update(codeVerifier, 'utf8').digest('base64url');
+  return { codeVerifier, codeChallenge };
+}
+
+export interface OAuthStateCookieInput {
+  state: string;
+  codeVerifier: string;
+  preferredLanguage: LanguageCodeType;
+  expiresAtMs: number;
+}
+
+export interface VerifiedOAuthState {
+  codeVerifier: string;
+  preferredLanguage: LanguageCodeType;
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/**
+ * Sign an OAuth state + PKCE verifier payload with HMAC-SHA256 for storage in an `HttpOnly` cookie.
+ * Stores only `stateHash` (not raw `state`) inside the cookie payload.
+ */
+export function signOAuthStateCookie(input: OAuthStateCookieInput, secret: string): string {
+  const body = Buffer.from(
+    JSON.stringify({
+      sh: hashOpaqueToken(input.state),
+      cv: input.codeVerifier,
+      lang: input.preferredLanguage,
+      exp: input.expiresAtMs,
+    }),
+    'utf8',
+  ).toString('base64url');
+
+  const sig = createHmac('sha256', secret).update(body, 'utf8').digest('base64url');
+  return `${body}.${sig}`;
+}
+
+/**
+ * Verify an HMAC-signed OAuth state cookie against the callback `state` query parameter
+ * in constant time and check expiration.
+ */
+export function verifyOAuthStateCookie(
+  signedCookie: string,
+  callbackState: string,
+  secret: string,
+  nowMs: number = Date.now(),
+): VerifiedOAuthState | null {
+  const dotIndex = signedCookie.indexOf('.');
+  if (dotIndex <= 0 || dotIndex !== signedCookie.lastIndexOf('.')) {
+    return null;
+  }
+
+  const body = signedCookie.slice(0, dotIndex);
+  const providedSigPart = signedCookie.slice(dotIndex + 1);
+  if (!body || !providedSigPart) {
+    return null;
+  }
+
+  const expectedSig = createHmac('sha256', secret).update(body, 'utf8').digest();
+  const providedSig = Buffer.from(providedSigPart, 'base64url');
+  if (providedSig.length !== expectedSig.length || !timingSafeEqual(providedSig, expectedSig)) {
+    return null;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+
+  if (!isObjectRecord(parsed)) {
+    return null;
+  }
+
+  const stateHash = typeof parsed.sh === 'string' ? parsed.sh : '';
+  const codeVerifier = typeof parsed.cv === 'string' ? parsed.cv : '';
+  const lang = parsed.lang;
+  const exp = typeof parsed.exp === 'number' ? parsed.exp : 0;
+
+  if (!stateHash || !codeVerifier || !Number.isFinite(exp) || exp <= nowMs) {
+    return null;
+  }
+
+  const callbackStateHash = Buffer.from(hashOpaqueToken(callbackState), 'utf8');
+  const expectedStateHash = Buffer.from(stateHash, 'utf8');
+  if (
+    callbackStateHash.length !== expectedStateHash.length ||
+    !timingSafeEqual(callbackStateHash, expectedStateHash)
+  ) {
+    return null;
+  }
+
+  const preferredLanguage: LanguageCodeType =
+    lang === LanguageCode.English ? LanguageCode.English : LanguageCode.Arabic;
+
+  return {
+    codeVerifier,
+    preferredLanguage,
+  };
 }

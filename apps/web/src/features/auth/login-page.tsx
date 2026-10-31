@@ -1,76 +1,69 @@
-import { AuthErrorCode } from '@repix/contracts';
-import { ArrowRight, Loader2, Mail } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { OAuthLoginErrorCode } from '@repix/contracts';
+import { ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
+import { useState, type ReactElement } from 'react';
+import { useSearchParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { SecretInput } from '@/components/ui/secret-input';
-import { ApiClientError } from '@/lib/api-client';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { AuthCardLayout } from './auth-card-layout';
 import { useAuth } from './auth-provider';
 
-function hasPasswordResetSuccess(state: unknown): boolean {
+function GoogleMark(): ReactElement {
   return (
-    typeof state === 'object' &&
-    state !== null &&
-    'passwordResetSuccess' in state &&
-    state.passwordResetSuccess === true
+    <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-2xs bg-white p-1 shadow-2xs">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
+        <path
+          fill="var(--google-blue)"
+          d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z"
+        />
+        <path
+          fill="var(--google-green)"
+          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24Z"
+        />
+        <path
+          fill="var(--google-yellow)"
+          d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09Z"
+        />
+        <path
+          fill="var(--google-red)"
+          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96Z"
+        />
+      </svg>
+    </span>
   );
 }
 
-export function LoginPage() {
-  const { login } = useAuth();
-  const { t } = useLocale();
-  const navigate = useNavigate();
-  const location = useLocation();
+export function LoginPage(): ReactElement {
+  const { startGoogleSignIn } = useAuth();
+  const { locale, t } = useLocale();
+  const [searchParams] = useSearchParams();
+  const [redirecting, setRedirecting] = useState(false);
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const errorCode = searchParams.get('error');
 
-  const showResetBanner = hasPasswordResetSuccess(location.state);
-
-  async function submitLogin(): Promise<void> {
-    setErrorMessage(null);
-
-    if (email.trim().length === 0 || password.length === 0) {
-      setErrorMessage(t('requiredFieldsError'));
-      return;
+  function resolveOAuthAlert(): { variant: 'info' | 'error'; message: string } | null {
+    if (!errorCode) {
+      return null;
     }
-
-    setSubmitting(true);
-    try {
-      const signedIn = await login({
-        email: email.trim(),
-        password,
-      });
-      await navigate(signedIn.activeWorkspace ? '/app' : '/onboarding/workspace');
-    } catch (error: unknown) {
-      if (error instanceof ApiClientError) {
-        if (error.code === AuthErrorCode.InvalidCredentials) {
-          setErrorMessage(t('invalidCredentialsError'));
-          return;
-        }
-        if (error.code === AuthErrorCode.RateLimited) {
-          setErrorMessage(t('rateLimitedError'));
-          return;
-        }
-        setErrorMessage(error.message);
-        return;
-      }
-      setErrorMessage(t('genericError'));
-    } finally {
-      setSubmitting(false);
+    switch (errorCode) {
+      case OAuthLoginErrorCode.Cancelled:
+        return { variant: 'info', message: t('oauthCancelledAlert') };
+      case OAuthLoginErrorCode.UnverifiedEmail:
+        return { variant: 'error', message: t('oauthUnverifiedAlert') };
+      case OAuthLoginErrorCode.AccountDisabled:
+        return { variant: 'error', message: t('oauthDisabledAlert') };
+      case OAuthLoginErrorCode.NotConfigured:
+        return { variant: 'error', message: t('oauthNotConfiguredAlert') };
+      default:
+        return { variant: 'error', message: t('oauthFailedAlert') };
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    void submitLogin();
+  const oauthAlert = resolveOAuthAlert();
+
+  function handleGoogleSignIn(): void {
+    setRedirecting(true);
+    startGoogleSignIn(locale);
   }
 
   return (
@@ -78,73 +71,37 @@ export function LoginPage() {
       title={t('loginTitle')}
       subtitle={t('loginSubtitle')}
       footer={
-        <span>
-          {t('noAccountPrompt')}{' '}
-          <Link to="/register" className="font-medium text-primary hover:underline">
-            {t('createAccountLink')}
-          </Link>
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+          <span>{t('googleVerifiedBadge')}</span>
         </span>
       }
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {showResetBanner && !errorMessage ? (
-          <Alert variant="success">{t('resetSuccess')}</Alert>
-        ) : null}
+      <div className="space-y-4">
+        {oauthAlert ? <Alert variant={oauthAlert.variant}>{oauthAlert.message}</Alert> : null}
 
-        {errorMessage ? <Alert variant="error">{errorMessage}</Alert> : null}
-
-        <div className="space-y-1.5">
-          <Label htmlFor="login-email">{t('emailLabel')}</Label>
-          <div className="relative">
-            <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground">
-              <Mail aria-hidden="true" className="size-4" />
-            </span>
-            <Input
-              id="login-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder={t('emailPlaceholder')}
-              disabled={submitting}
-              className="ps-9"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="login-password">{t('passwordLabel')}</Label>
-            <Link
-              to="/forgot-password"
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              {t('forgotPasswordLink')}
-            </Link>
-          </div>
-          <SecretInput
-            id="login-password"
-            name="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder={t('passwordPlaceholder')}
-            disabled={submitting}
-          />
-        </div>
-
-        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-          <span>{submitting ? t('loginSubmitting') : t('loginButton')}</span>
-          {submitting ? (
-            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+        <Button
+          type="button"
+          size="lg"
+          className="w-full justify-between px-4"
+          disabled={redirecting}
+          onClick={handleGoogleSignIn}
+        >
+          <span className="inline-flex items-center gap-3">
+            <GoogleMark />
+            <span>{redirecting ? t('redirectingToGoogle') : t('continueWithGoogle')}</span>
+          </span>
+          {redirecting ? (
+            <Loader2 aria-hidden="true" className="size-4 shrink-0 animate-spin" />
           ) : (
-            <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+            <ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:-scale-x-100" />
           )}
         </Button>
-      </form>
+
+        <div className="rounded-sm border border-border bg-background/70 px-3.5 py-3 text-start text-xs leading-relaxed text-muted-foreground">
+          {t('googleOnboardingHint')}
+        </div>
+      </div>
     </AuthCardLayout>
   );
 }

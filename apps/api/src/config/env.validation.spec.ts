@@ -9,30 +9,39 @@ describe('validateEnv', () => {
       DATABASE_URL: 'postgresql://repix:repix@localhost:5433/repix?schema=public',
       SESSION_COOKIE_NAME: 'repix_session',
       SESSION_TTL_DAYS: 30,
-      PASSWORD_RESET_TTL_MINUTES: 60,
       WEB_APP_URL: 'http://localhost:5173',
+      OAUTH_STATE_SECRET: 'repix-local-dev-oauth-state-secret-key-2026',
+      GOOGLE_CLIENT_ID: '',
+      GOOGLE_CLIENT_SECRET: '',
+      GOOGLE_CALLBACK_URL: 'http://localhost:3000/api/v1/auth/google/callback',
     });
   });
 
-  it('parses a comma-separated CORS origin list and custom session settings', () => {
+  it('parses a comma-separated CORS origin list and custom Google OAuth settings', () => {
     const env = validateEnv({
       CORS_ORIGINS: 'http://localhost:5173, https://app.repix.ai ',
       DATABASE_URL: 'postgres://user:pass@db.example.com:5432/repix',
       SESSION_COOKIE_NAME: 'custom_session',
       SESSION_TTL_DAYS: '14',
-      PASSWORD_RESET_TTL_MINUTES: '30',
       WEB_APP_URL: 'https://app.repix.ai',
+      OAUTH_STATE_SECRET: '0123456789abcdef0123456789abcdef',
+      GOOGLE_CLIENT_ID: 'client-id.apps.googleusercontent.com',
+      GOOGLE_CLIENT_SECRET: 'client-secret-xyz',
+      GOOGLE_CALLBACK_URL: 'https://api.repix.ai/api/v1/auth/google/callback',
     });
     expect(env.CORS_ORIGINS).toEqual(['http://localhost:5173', 'https://app.repix.ai']);
     expect(env.DATABASE_URL).toBe('postgres://user:pass@db.example.com:5432/repix');
     expect(env.SESSION_COOKIE_NAME).toBe('custom_session');
     expect(env.SESSION_TTL_DAYS).toBe(14);
-    expect(env.PASSWORD_RESET_TTL_MINUTES).toBe(30);
     expect(env.WEB_APP_URL).toBe('https://app.repix.ai');
+    expect(env.GOOGLE_CLIENT_ID).toBe('client-id.apps.googleusercontent.com');
+    expect(env.GOOGLE_CALLBACK_URL).toBe('https://api.repix.ai/api/v1/auth/google/callback');
   });
 
-  it('requires explicit DATABASE_URL in production', () => {
-    expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(/DATABASE_URL must be a valid/);
+  it('requires explicit DATABASE_URL, OAUTH_STATE_SECRET, and Google credentials in production', () => {
+    expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(
+      /DATABASE_URL[\s\S]*OAUTH_STATE_SECRET[\s\S]*GOOGLE_CLIENT_ID[\s\S]*GOOGLE_CLIENT_SECRET[\s\S]*GOOGLE_CALLBACK_URL/,
+    );
   });
 
   it('fails fast on invalid values', () => {
@@ -42,10 +51,11 @@ describe('validateEnv', () => {
         PORT: 'abc',
         DATABASE_URL: 'mysql://localhost/db',
         SESSION_TTL_DAYS: '0',
-        PASSWORD_RESET_TTL_MINUTES: '500',
+        OAUTH_STATE_SECRET: 'too-short',
+        GOOGLE_CALLBACK_URL: 'ftp://invalid',
       }),
     ).toThrow(
-      /NODE_ENV must be one of[\s\S]*PORT must be an integer[\s\S]*DATABASE_URL[\s\S]*SESSION_TTL_DAYS[\s\S]*PASSWORD_RESET_TTL_MINUTES/,
+      /NODE_ENV must be one of[\s\S]*PORT must be an integer[\s\S]*DATABASE_URL[\s\S]*SESSION_TTL_DAYS[\s\S]*OAUTH_STATE_SECRET[\s\S]*GOOGLE_CALLBACK_URL/,
     );
   });
 });
