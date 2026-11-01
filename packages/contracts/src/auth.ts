@@ -22,6 +22,13 @@ export const AuthErrorCode = {
   InvitationExpiredOrInactive: 'INVITATION_EXPIRED_OR_INACTIVE',
   InvitationEmailMismatch: 'INVITATION_EMAIL_MISMATCH',
   BusinessProfileVersionConflict: 'BUSINESS_PROFILE_VERSION_CONFLICT',
+  ChannelNotFound: 'CHANNEL_NOT_FOUND',
+  ChannelAccountAlreadyLinked: 'CHANNEL_ACCOUNT_ALREADY_LINKED',
+  WebhookProviderNotFound: 'WEBHOOK_PROVIDER_NOT_FOUND',
+  WebhookSignatureInvalid: 'WEBHOOK_SIGNATURE_INVALID',
+  WebhookSubscriptionRejected: 'WEBHOOK_SUBSCRIPTION_REJECTED',
+  WebhookEventNotFound: 'WEBHOOK_EVENT_NOT_FOUND',
+  WebhookEventNotReplayable: 'WEBHOOK_EVENT_NOT_REPLAYABLE',
   RateLimited: 'RATE_LIMITED',
   InternalError: 'INTERNAL_ERROR',
 } as const;
