@@ -38,6 +38,12 @@ export const AuthErrorCode = {
   MediaUnavailable: 'MEDIA_UNAVAILABLE',
   LeadNotFound: 'LEAD_NOT_FOUND',
   LeadVersionConflict: 'LEAD_VERSION_CONFLICT',
+  KnowledgeEntryNotFound: 'KNOWLEDGE_ENTRY_NOT_FOUND',
+  KnowledgeVersionConflict: 'KNOWLEDGE_VERSION_CONFLICT',
+  KnowledgeInvalidTransition: 'KNOWLEDGE_INVALID_TRANSITION',
+  KnowledgeEntryArchived: 'KNOWLEDGE_ENTRY_ARCHIVED',
+  KnowledgeLimitReached: 'KNOWLEDGE_LIMIT_REACHED',
+  KnowledgeBranchInvalid: 'KNOWLEDGE_BRANCH_INVALID',
   RateLimited: 'RATE_LIMITED',
   InternalError: 'INTERNAL_ERROR',
 } as const;

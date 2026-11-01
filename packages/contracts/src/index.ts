@@ -3,6 +3,7 @@ export * from './business.js';
 export * from './channels.js';
 export * from './enums.js';
 export * from './inbox.js';
+export * from './knowledge.js';
 export * from './leads.js';
 export * from './memberships.js';
 export * from './webhook-events.js';
