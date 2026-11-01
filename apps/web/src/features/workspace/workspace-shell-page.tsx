@@ -1,68 +1,213 @@
-import { ChannelProvider } from '@repix/contracts';
-import {
-  ArrowRight,
-  CheckCircle2,
-  Globe,
-  Home,
-  Layers,
-  LogOut,
-  MessageSquare,
-  Plus,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  UserCog,
-  Users,
-} from 'lucide-react';
-import { useState, type ReactElement } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router';
-import { RepixLogo } from '@/components/brand/repix-logo';
-import { UserAvatar } from '@/components/ui/avatar';
+import { TenantRole } from '@repix/contracts';
+import type { OnboardingStepKey, WorkspaceSummaryDto } from '@repix/contracts';
+import { useEffect, useId, useState, type ReactElement } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { ConversationFlowFigure } from '@/components/brand/conversation-flow-figure';
+import { RepixLogo, RepixMark } from '@/components/brand/repix-logo';
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { UserAvatar } from '@/components/ui/avatar';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
+import { CountBadge } from '@/components/ui/count-badge';
+import { LtrLine } from '@/components/ui/ltr-line';
+import { Drawer } from '@/components/ui/drawer';
+import { ProgressBar } from '@/components/ui/progress-bar';
+import {
+  AltArrowDownIcon,
+  ArrowRightIcon,
+  BuildingsIcon,
+  ChatRoundDotsIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  ClockCircleIcon,
+  CloseCircleIcon,
+  GlobalIcon,
+  HamburgerMenuIcon,
+  HomeSmileIcon,
+  Logout2Icon,
+  RestartIcon,
+  StarsMinimalisticIcon,
+  TargetIcon,
+  UsersGroupRoundedIcon,
+} from '@/components/ui/icons';
+import { Spinner } from '@/components/ui/spinner';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle';
 import { useAuth } from '@/features/auth/auth-provider';
+import { OpenStatusLabel } from '@/features/business/open-status-label';
+import { useOnboardingStatus } from '@/features/business/use-onboarding-status';
+import {
+  useUnreadAttention,
+  useUnreadConversations,
+} from '@/features/inbox/use-unread-conversations';
+import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
-const CHANNEL_LABELS: Record<ChannelProvider, string> = {
-  [ChannelProvider.WhatsApp]: 'WhatsApp',
-  [ChannelProvider.Messenger]: 'Messenger',
+const NAV_ITEMS = [
+  { to: '/app', end: true, labelKey: 'navOverview', icon: HomeSmileIcon },
+  { to: '/app/inbox', end: false, labelKey: 'navInbox', icon: ChatRoundDotsIcon },
+  { to: '/app/leads', end: false, labelKey: 'navLeads', icon: TargetIcon },
+  { to: '/app/team', end: false, labelKey: 'navTeam', icon: UsersGroupRoundedIcon },
+  { to: '/app/settings/business', end: false, labelKey: 'navBusiness', icon: BuildingsIcon },
+] as const;
+
+const DESKTOP_NAV_QUERY = '(min-width: 64rem)';
+
+const ROLE_LABEL_KEYS: Record<TenantRole, MessageKey> = {
+  owner: 'roleOwner',
+  admin: 'roleAdmin',
+  agent: 'roleAgent',
 };
 
-interface ActiveNavItem {
-  to: string;
-  end?: boolean;
-  labelKey: MessageKey;
-  icon: typeof Home;
+function SideNavContent({
+  fullName,
+  email,
+  avatarUrl,
+  onNavigate,
+  closeAction,
+  footerActions,
+  unreadCount,
+  roleLabel,
+  workspaceName,
+}: {
+  unreadCount: number;
+  roleLabel: string;
+  workspaceName: string;
+  fullName: string;
+  email: string;
+  avatarUrl?: string | null;
+  onNavigate?: () => void;
+  closeAction?: ReactElement;
+  footerActions?: ReactElement;
+}): ReactElement {
+  const { t } = useLocale();
+  const accountId = useId();
+  const [accountOpen, setAccountOpen] = useState(false);
+
+  return (
+    <div className="flex h-full flex-col justify-between p-4 text-start">
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            to="/app"
+            aria-label={t('navOverview')}
+            onClick={onNavigate}
+            className="inline-block rounded-xs p-2"
+          >
+            <RepixLogo variant="inverted" animate="entrance" className="h-9" decorative />
+          </Link>
+          {closeAction}
+        </div>
+
+        <nav aria-label={t('workspaceNavLabel')} className="mt-6 space-y-1">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={() => {
+                  haptic('selection');
+                  onNavigate?.();
+                }}
+                className={({ isActive }) =>
+                  cn(
+                    'repix-press flex min-h-11 items-center gap-3 rounded-sm px-3 py-2.5 text-sm font-medium transition-colors duration-(--duration-base)',
+                    isActive
+                      ? 'bg-white/12 text-white'
+                      : 'text-slate-300 hover:bg-white/8 hover:text-white',
+                  )
+                }
+              >
+                <Icon aria-hidden="true" className="repix-icon-pop size-5 shrink-0" />
+                <span className="truncate">{t(item.labelKey)}</span>
+                {item.to === '/app/inbox' && unreadCount > 0 ? (
+                  <CountBadge
+                    count={unreadCount}
+                    label={t('unreadConversationsLabel')}
+                    className="ms-auto"
+                  />
+                ) : null}
+              </NavLink>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="space-y-3 border-t border-white/10 px-1 pt-4">
+        {accountOpen ? (
+          <dl id={accountId} className="repix-pop space-y-2 rounded-sm bg-white/8 p-3 text-xs">
+            <div>
+              <dt className="text-slate-300">{t('accountEmailLabel')}</dt>
+              <dd className="mt-0.5 font-medium text-white">
+                <LtrLine>{email}</LtrLine>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-300">{t('accountWorkspaceLabel')}</dt>
+              <dd className="mt-0.5 truncate font-medium text-white">{workspaceName}</dd>
+            </div>
+          </dl>
+        ) : null}
+        <button
+          type="button"
+          aria-expanded={accountOpen}
+          aria-controls={accountId}
+          onClick={() => {
+            haptic('tap');
+            setAccountOpen((open) => !open);
+          }}
+          className="repix-press flex w-full items-center gap-2.5 rounded-sm p-1 text-start transition-colors duration-(--duration-base) hover:bg-white/8"
+        >
+          <UserAvatar fullName={fullName} avatarUrl={avatarUrl} size="md" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-white">{fullName}</span>
+            <span className="block truncate text-xs text-slate-300">{roleLabel}</span>
+          </span>
+          <AltArrowDownIcon
+            aria-hidden="true"
+            className={cn(
+              'size-4 shrink-0 text-slate-300 transition-transform duration-(--duration-base)',
+              accountOpen ? 'rotate-0' : 'rotate-180',
+            )}
+          />
+        </button>
+        {footerActions}
+      </div>
+    </div>
+  );
 }
-
-interface UpcomingNavItem {
-  labelKey: MessageKey;
-  icon: typeof MessageSquare;
-}
-
-const ACTIVE_NAV_ITEMS: ActiveNavItem[] = [
-  { to: '/app', end: true, labelKey: 'navOverview', icon: Home },
-  { to: '/app/team', labelKey: 'navTeam', icon: UserCog },
-];
-
-const UPCOMING_NAV_ITEMS: UpcomingNavItem[] = [
-  { labelKey: 'navConversations', icon: MessageSquare },
-  { labelKey: 'navLeads', icon: Users },
-  { labelKey: 'navKnowledge', icon: Sparkles },
-  { labelKey: 'navChannels', icon: Layers },
-  { labelKey: 'navSettings', icon: Settings },
-];
 
 export function WorkspaceLayout(): ReactElement | null {
   const { session, logout, switchWorkspace } = useAuth();
   const { toggleLocale, t } = useLocale();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [signingOut, setSigningOut] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const unreadCount = useUnreadConversations(session?.activeWorkspace?.id ?? '');
+  useUnreadAttention(unreadCount, t('notifyNewMessageTitle'), t('notifyNewMessageBody'));
+
+  // The drawer only exists below the desktop layout, so widening the window closes it.
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const query = window.matchMedia(DESKTOP_NAV_QUERY);
+    function handleChange(event: MediaQueryListEvent): void {
+      if (event.matches) {
+        setMenuOpen(false);
+      }
+    }
+    query.addEventListener('change', handleChange);
+    return () => {
+      query.removeEventListener('change', handleChange);
+    };
+  }, []);
 
   const activeWorkspace = session?.activeWorkspace;
   if (!session || !activeWorkspace) {
@@ -80,136 +225,43 @@ export function WorkspaceLayout(): ReactElement | null {
   }
 
   return (
-    <div className="flex min-h-dvh w-full gap-3 bg-background p-2.5 text-foreground sm:gap-4 sm:p-3.5 lg:gap-5 lg:p-4">
-      {/* Full-Height Floating Rounded Deep Navy Sidebar Island (Desktop) */}
-      <aside className="sticky top-4 hidden h-[calc(100dvh-2rem)] w-64 shrink-0 flex-col justify-between rounded-2xl border border-night-700/60 bg-sidebar p-5 text-start text-sidebar-foreground shadow-xs lg:flex xl:w-72">
-        <div>
-          <div className="px-1.5 py-1">
-            <RepixLogo variant="inverted" animate="entrance" className="h-8" />
-          </div>
-
-          <nav aria-label={t('workspaceNavLabel')} className="mt-8 space-y-1.5">
-            {ACTIVE_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-3 rounded-md px-3.5 py-2.5 text-sm font-medium transition-colors',
-                      isActive
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-slate-300 hover:bg-night-700/60 hover:text-white',
-                    )
-                  }
-                >
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  <span className="truncate">{t(item.labelKey)}</span>
-                </NavLink>
-              );
-            })}
-
-            <div className="my-3 border-t border-night-700/60" />
-
-            {UPCOMING_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.labelKey}
-                  aria-disabled="true"
-                  className="flex items-center justify-between gap-2 rounded-md px-3.5 py-2 text-sm text-slate-300/75"
-                >
-                  <span className="flex items-center gap-3 truncate">
-                    <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    <span className="truncate">{t(item.labelKey)}</span>
-                  </span>
-                  <span className="rounded-pill bg-night-700/80 px-2 py-0.5 text-xs font-medium text-slate-300">
-                    {t('comingSoonBadge')}
-                  </span>
-                </div>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="rounded-xl border border-night-700/80 bg-night-900/75 p-3.5 text-xs text-slate-300">
-          <div className="flex items-center gap-2 font-medium text-white">
-            <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-purple-300" />
-            <span>{t('tenantShieldCaption')}</span>
-          </div>
-          <p className="mt-1 truncate text-slate-300/80" dir="ltr">
-            {activeWorkspace.slug}
-          </p>
-        </div>
+    <div className="flex min-h-dvh w-full gap-3 bg-background p-3 text-foreground lg:gap-4">
+      <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-60 shrink-0 rounded-xl bg-sidebar text-sidebar-foreground lg:block">
+        <SideNavContent
+          unreadCount={unreadCount}
+          roleLabel={t(ROLE_LABEL_KEYS[activeWorkspace.role])}
+          workspaceName={activeWorkspace.name}
+          fullName={session.user.fullName}
+          email={session.user.email}
+          avatarUrl={session.user.avatarUrl}
+        />
       </aside>
 
-      {/* Full-Width Main Workspace Bento Column */}
-      <div className="flex min-w-0 flex-1 flex-col gap-4 lg:gap-5">
-        {/* Floating Rounded Top Utility Island */}
-        <header className="w-full rounded-xl border border-border/60 bg-card px-4 py-3 shadow-2xs sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="lg:hidden">
-                <RepixLogo className="h-7" decorative />
-              </div>
-              <WorkspaceSwitcher
-                activeWorkspace={activeWorkspace}
-                workspaces={session.workspaces}
-                onSwitchWorkspace={switchWorkspace}
-              />
-
-              {/* Mobile Segmented Navigation Pills */}
-              <nav
-                aria-label={t('workspaceNavLabel')}
-                className="flex items-center gap-1 rounded-pill bg-background p-1 lg:hidden"
-              >
-                {ACTIVE_NAV_ITEMS.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) =>
-                      cn(
-                        'rounded-pill px-3 py-1 text-xs font-medium transition-colors',
-                        isActive
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )
-                    }
-                  >
-                    {t(item.labelKey)}
-                  </NavLink>
-                ))}
-              </nav>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Clerivo-inspired Grounded AI Operational Status Capsule */}
-              <div className="hidden items-center gap-2 rounded-pill bg-navy-950 py-1 ps-2 pe-3 text-xs text-white xl:inline-flex">
-                <span className="inline-flex size-5 items-center justify-center rounded-pill bg-purple-500/30 text-purple-300">
-                  <Sparkles aria-hidden="true" className="size-3" />
-                </span>
-                <span className="font-medium">{t('aiStatusCapsuleLabel')}</span>
-                <span className="rounded-pill bg-success/20 px-2 py-0.5 text-xs font-semibold text-success">
-                  {t('aiStatusCapsuleBadge')}
-                </span>
-              </div>
-
-              <div className="hidden items-center gap-2 rounded-pill border border-border/70 bg-background/80 py-1 ps-1.5 pe-3 sm:inline-flex">
-                <UserAvatar
-                  fullName={session.user.fullName}
-                  avatarUrl={session.user.avatarUrl}
-                  size="sm"
-                />
-                <span className="max-w-36 truncate text-xs font-medium text-foreground">
-                  {session.user.fullName}
-                </span>
-              </div>
-
+      <Drawer open={menuOpen} label={t('workspaceNavLabel')} onClose={() => setMenuOpen(false)}>
+        <SideNavContent
+          unreadCount={unreadCount}
+          roleLabel={t(ROLE_LABEL_KEYS[activeWorkspace.role])}
+          workspaceName={activeWorkspace.name}
+          fullName={session.user.fullName}
+          email={session.user.email}
+          avatarUrl={session.user.avatarUrl}
+          onNavigate={() => setMenuOpen(false)}
+          closeAction={
+            <button
+              type="button"
+              aria-label={t('closeMenu')}
+              onClick={() => {
+                haptic('tap');
+                setMenuOpen(false);
+              }}
+              className="repix-press inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-slate-300 transition-colors duration-(--duration-base) hover:bg-white/8 hover:text-white"
+            >
+              <CloseCircleIcon aria-hidden="true" className="size-6" />
+            </button>
+          }
+          footerActions={
+            <div className="flex items-center gap-1.5 sm:hidden">
               <ThemeToggleButton />
-
               <Button
                 type="button"
                 variant="outline"
@@ -217,27 +269,94 @@ export function WorkspaceLayout(): ReactElement | null {
                 onClick={toggleLocale}
                 aria-label={t('switchLanguage')}
               >
-                <Globe aria-hidden="true" className="size-4" />
                 <span>{t('switchLanguage')}</span>
               </Button>
-
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={signingOut}
+                aria-label={signingOut ? t('signingOut') : t('signOutButton')}
+                className="ms-auto w-9 px-0"
                 onClick={() => {
                   void handleSignOut();
                 }}
               >
-                <LogOut aria-hidden="true" className="size-4" />
+                {signingOut ? (
+                  <Spinner />
+                ) : (
+                  <Logout2Icon aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+                )}
+              </Button>
+            </div>
+          }
+        />
+      </Drawer>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-3 lg:gap-4">
+        <header className="rounded-lg border border-border/70 bg-card p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                aria-label={t('openMenu')}
+                aria-expanded={menuOpen}
+                onClick={() => {
+                  haptic('tap');
+                  setMenuOpen(true);
+                }}
+                className="repix-press inline-flex size-10 shrink-0 items-center justify-center rounded-sm text-foreground transition-colors duration-(--duration-base) hover:bg-muted lg:hidden"
+              >
+                <HamburgerMenuIcon aria-hidden="true" className="size-6" />
+              </button>
+              <Link
+                to="/app"
+                aria-label={t('navOverview')}
+                className="block shrink-0 rounded-xs lg:hidden"
+              >
+                <RepixMark className="h-7 sm:h-8" decorative />
+              </Link>
+              <WorkspaceSwitcher
+                activeWorkspace={activeWorkspace}
+                workspaces={session.workspaces}
+                onSwitchWorkspace={switchWorkspace}
+              />
+            </div>
+
+            <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
+              <ThemeToggleButton />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={toggleLocale}
+                aria-label={t('switchLanguage')}
+              >
+                <GlobalIcon aria-hidden="true" className="repix-icon-spin size-4" />
+                <span>{t('switchLanguage')}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={signingOut}
+                aria-label={signingOut ? t('signingOut') : t('signOutButton')}
+                onClick={() => {
+                  void handleSignOut();
+                }}
+              >
+                {signingOut ? (
+                  <Spinner />
+                ) : (
+                  <Logout2Icon aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+                )}
                 <span>{signingOut ? t('signingOut') : t('signOutButton')}</span>
               </Button>
             </div>
           </div>
         </header>
 
-        <main className="w-full flex-1 space-y-5 pb-4">
+        <main key={pathname} className="repix-enter w-full max-w-6xl flex-1 pb-4">
           <Outlet />
         </main>
       </div>
@@ -245,232 +364,283 @@ export function WorkspaceLayout(): ReactElement | null {
   );
 }
 
+interface StepMeta {
+  titleKey: MessageKey;
+  descKey: MessageKey;
+  icon: typeof HomeSmileIcon;
+  to: string;
+}
+
+const STEP_META: Record<OnboardingStepKey, StepMeta> = {
+  profile: {
+    titleKey: 'stepProfileTitle',
+    descKey: 'stepProfileDesc',
+    icon: BuildingsIcon,
+    to: '/app/settings/business',
+  },
+  hours: {
+    titleKey: 'stepHoursTitle',
+    descKey: 'stepHoursDesc',
+    icon: ClockCircleIcon,
+    to: '/app/settings/business#hours',
+  },
+  team: {
+    titleKey: 'stepTeamTitle',
+    descKey: 'stepTeamDesc',
+    icon: UsersGroupRoundedIcon,
+    to: '/app/team',
+  },
+  channels: {
+    titleKey: 'stepChannelsTitle',
+    descKey: 'stepChannelsDesc',
+    icon: ChatRoundDotsIcon,
+    to: '',
+  },
+  knowledge: {
+    titleKey: 'stepKnowledgeTitle',
+    descKey: 'stepKnowledgeDesc',
+    icon: StarsMinimalisticIcon,
+    to: '',
+  },
+};
+
 export function WorkspaceOverviewPage(): ReactElement | null {
   const { session } = useAuth();
   const { t } = useLocale();
-
+  const [retrySeed, setRetrySeed] = useState(0);
   const activeWorkspace = session?.activeWorkspace;
+
   if (!session || !activeWorkspace) {
     return null;
   }
 
   return (
-    <>
-      {/* Top Bento Row: Active Workspace Summary + EduWay-style Dual Highlight Cards */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Card className="xl:col-span-7 sm:p-7">
-          <Badge variant="secondary">
-            <ShieldCheck aria-hidden="true" className="size-3.5 text-primary" />
-            <span>
-              {t('activeWorkspaceLabel')}: {activeWorkspace.name}
-            </span>
-          </Badge>
+    <OverviewContent
+      key={`${activeWorkspace.id}:${String(retrySeed)}`}
+      workspace={activeWorkspace}
+      t={t}
+      onRetry={() => setRetrySeed((seed) => seed + 1)}
+    />
+  );
+}
 
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-secondary-foreground">
+function OverviewContent({
+  workspace,
+  t,
+  onRetry,
+}: {
+  workspace: WorkspaceSummaryDto;
+  t: (key: MessageKey) => string;
+  onRetry: () => void;
+}): ReactElement {
+  const { status, failed } = useOnboardingStatus(workspace.id);
+
+  const canEdit = workspace.role === TenantRole.Owner || workspace.role === TenantRole.Admin;
+  const nextStep = status?.steps.find((step) => step.status === 'todo');
+  const isComplete = status !== null && status.doneCount === status.availableCount;
+  const nextMeta = nextStep ? STEP_META[nextStep.key] : null;
+  const progressPercent =
+    status && status.availableCount > 0
+      ? Math.round((status.doneCount / status.availableCount) * 100)
+      : 0;
+
+  return (
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-5 lg:gap-4">
+      <section className="flex flex-col justify-between gap-10 rounded-lg bg-navy-950 p-6 text-start text-white sm:p-8 lg:col-span-2">
+        <div>
+          <p className="truncate text-sm font-medium text-slate-300">{workspace.name}</p>
+          <h1 className="mt-3 text-4xl leading-tight font-semibold tracking-tight text-balance">
             {t('workspaceReadyHeading')}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            {t('workspaceReadyBody')}
+          <p className="mt-4 text-base leading-relaxed text-slate-300">
+            {isComplete ? t('onboardingCompleteBody') : t('workspaceReadyBody')}
           </p>
+          {status?.workingHours ? (
+            <OpenStatusLabel
+              hours={status.workingHours}
+              timezone={workspace.timezone}
+              className="mt-4 text-slate-300"
+            />
+          ) : null}
+        </div>
 
-          <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-md border border-border/60 bg-background/80 p-3.5 text-sm">
-              <dt className="text-xs text-muted-foreground">{t('slugLabelPrefix')}</dt>
-              <dd className="mt-1 font-semibold text-foreground" dir="ltr">
-                {activeWorkspace.slug}
-              </dd>
-            </div>
-            <div className="rounded-md border border-border/60 bg-background/80 p-3.5 text-sm">
-              <dt className="text-xs text-muted-foreground">{t('timezoneLabelPrefix')}</dt>
-              <dd className="mt-1 font-semibold text-foreground" dir="ltr">
-                {activeWorkspace.timezone}
-              </dd>
-            </div>
-          </dl>
+        <ConversationFlowFigure
+          label={t('heroFigureLabel')}
+          markVariant="inverted"
+          className="repix-flow mx-auto max-w-sm"
+        />
 
-          <ul className="mt-5 flex flex-wrap gap-2" aria-label="Supported channels">
-            {Object.values(ChannelProvider).map((channel) => (
-              <li
-                key={channel}
-                className="inline-flex items-center gap-2 rounded-pill bg-accent px-3.5 py-1.5 text-xs font-medium text-accent-foreground"
-              >
-                <MessageSquare aria-hidden="true" className="size-3.5 text-primary" />
-                <span>{CHANNEL_LABELS[channel]}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        {/* EduWay & Financial-Dashboard Inspired Dual Highlight Bento Card */}
-        <Card className="flex flex-col justify-between xl:col-span-5 sm:p-7">
-          <CardHeader>
-            <CardTitle>{t('teamPageTitle')}</CardTitle>
-            <Link
-              to="/app/team"
-              aria-label={t('manageTeamCta')}
-              className="inline-flex size-9 items-center justify-center rounded-pill border border-border bg-background text-secondary-foreground transition-colors hover:border-primary hover:text-primary"
-            >
-              <Plus aria-hidden="true" className="size-4" />
-            </Link>
-          </CardHeader>
-
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-lg bg-secondary p-4 text-secondary-foreground">
-              <Sparkles aria-hidden="true" className="size-5 text-primary" />
-              <p className="mt-3 text-sm font-semibold">{t('showcasePillarGrounded')}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {t('nextStepKnowledgeDesc')}
-              </p>
-            </div>
-
-            <div className="rounded-lg bg-navy-950 p-4 text-white">
-              <Users aria-hidden="true" className="size-5 text-purple-300" />
-              <p className="mt-3 text-sm font-semibold">{t('navTeam')}</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">{t('nextStepTeamDesc')}</p>
-            </div>
-          </div>
-
-          <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/60 pt-4">
-            <div className="flex items-center gap-2">
-              <UserAvatar
-                fullName={session.user.fullName}
-                avatarUrl={session.user.avatarUrl}
-                size="sm"
-              />
-              <span className="truncate text-xs font-medium text-muted-foreground">
-                {session.user.fullName}
-              </span>
-            </div>
-
-            <Link
-              to="/app/team"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-            >
-              <span>{t('manageTeamCta')}</span>
-              <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
-            </Link>
-          </div>
-        </Card>
-      </div>
-
-      {/* Operational Readiness Bento Stat Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex size-10 items-center justify-center rounded-sm bg-secondary text-primary">
-              <MessageSquare aria-hidden="true" className="size-4" />
-            </span>
-            <Badge variant="outline">{t('statConversationsHint')}</Badge>
-          </div>
-          <p className="mt-4 text-2xl font-bold tabular-nums text-secondary-foreground">0</p>
-          <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-            {t('statConversationsLabel')}
-          </p>
-        </Card>
-
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex size-10 items-center justify-center rounded-sm bg-info/15 text-info">
-              <Users aria-hidden="true" className="size-4" />
-            </span>
-            <Badge variant="info">{t('statLeadsHint')}</Badge>
-          </div>
-          <p className="mt-4 text-2xl font-bold tabular-nums text-secondary-foreground">0</p>
-          <p className="mt-0.5 text-xs font-medium text-muted-foreground">{t('statLeadsLabel')}</p>
-        </Card>
-
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex size-10 items-center justify-center rounded-sm bg-secondary text-primary">
-              <Sparkles aria-hidden="true" className="size-4" />
-            </span>
-            <Badge variant="secondary">{t('statKnowledgeHint')}</Badge>
-          </div>
-          <p className="mt-4 text-2xl font-bold tabular-nums text-secondary-foreground">0</p>
-          <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-            {t('statKnowledgeLabel')}
-          </p>
-        </Card>
-
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex size-10 items-center justify-center rounded-sm bg-success/15 text-success">
-              <CheckCircle2 aria-hidden="true" className="size-4" />
-            </span>
-            <Badge variant="success">{t('statHandoffsHint')}</Badge>
-          </div>
-          <p className="mt-4 text-2xl font-bold tabular-nums text-secondary-foreground">0</p>
-          <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-            {t('statHandoffsLabel')}
-          </p>
-        </Card>
+        {canEdit && nextMeta ? (
+          <Link
+            to={nextMeta.to}
+            onClick={() => haptic('tap')}
+            className={cn(
+              buttonVariants({ variant: 'primary', size: 'lg' }),
+              'h-auto min-h-12 self-start bg-white py-2 text-navy-950 dark:bg-white dark:text-navy-950',
+            )}
+          >
+            <span>{t(nextMeta.titleKey)}</span>
+            <ArrowRightIcon
+              aria-hidden="true"
+              className="repix-icon-nudge size-5 shrink-0 rtl:-scale-x-100"
+            />
+          </Link>
+        ) : null}
       </section>
 
-      {/* 3-Step Setup Roadmap Bento Cards */}
-      <Card>
-        <CardTitle>{t('nextStepsHeading')}</CardTitle>
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="flex flex-col justify-between rounded-lg border border-border/60 bg-background/75 p-4">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex size-9 items-center justify-center rounded-sm bg-card text-primary shadow-2xs">
-                  <Layers aria-hidden="true" className="size-4" />
-                </span>
-                <Badge variant="outline">{t('comingSoonBadge')}</Badge>
-              </div>
-              <h3 className="mt-3 text-sm font-semibold text-secondary-foreground">
-                {t('nextStepChannelTitle')}
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {t('nextStepChannelDesc')}
-              </p>
-            </div>
+      <Card className="lg:col-span-3">
+        <CardHeader>
+          <CardTitle>{t('onboardingHeading')}</CardTitle>
+          {status ? (
+            <p className="text-sm font-semibold text-primary tabular-nums">
+              <bdi dir="ltr">{`${String(progressPercent)}%`}</bdi>
+            </p>
+          ) : null}
+        </CardHeader>
+        {status ? (
+          <div className="mt-3 space-y-2">
+            <ProgressBar
+              value={status.doneCount}
+              max={status.availableCount}
+              label={t('onboardingHeading')}
+            />
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {t('onboardingProgress')
+                .replace('{done}', String(status.doneCount))
+                .replace('{total}', String(status.availableCount))}
+            </p>
           </div>
+        ) : null}
 
-          <div className="flex flex-col justify-between rounded-lg border border-border/60 bg-background/75 p-4">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex size-9 items-center justify-center rounded-sm bg-card text-primary shadow-2xs">
-                  <Sparkles aria-hidden="true" className="size-4" />
-                </span>
-                <Badge variant="outline">{t('comingSoonBadge')}</Badge>
-              </div>
-              <h3 className="mt-3 text-sm font-semibold text-secondary-foreground">
-                {t('nextStepKnowledgeTitle')}
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {t('nextStepKnowledgeDesc')}
-              </p>
-            </div>
+        {failed ? (
+          <div className="mt-4 space-y-3">
+            <Alert variant="error">{t('onboardingLoadError')}</Alert>
+            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+              <RestartIcon aria-hidden="true" className="repix-icon-spin size-4" />
+              <span>{t('retryAction')}</span>
+            </Button>
           </div>
-
-          <div className="flex flex-col justify-between rounded-lg border border-primary/25 bg-secondary/45 p-4">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex size-9 items-center justify-center rounded-sm bg-card text-primary shadow-2xs">
-                  <UserCog aria-hidden="true" className="size-4" />
-                </span>
-                <Badge variant="primary">{t('navTeam')}</Badge>
+        ) : !status ? (
+          <div aria-hidden="true" className="mt-4 space-y-5">
+            {[0, 1, 2, 3, 4].map((row) => (
+              <div key={row} className="flex items-center gap-3.5">
+                <div className="repix-skeleton size-10 shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="repix-skeleton h-3.5 w-48 max-w-full" />
+                  <div className="repix-skeleton h-3 w-64 max-w-full" />
+                </div>
               </div>
-              <h3 className="mt-3 text-sm font-semibold text-secondary-foreground">
-                {t('nextStepTeamTitle')}
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {t('nextStepTeamDesc')}
-              </p>
-            </div>
-
-            <Link
-              to="/app/team"
-              className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-            >
-              <span>{t('manageTeamCta')}</span>
-              <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
-            </Link>
+            ))}
           </div>
-        </div>
+        ) : (
+          <ol className="repix-enter-list mt-5">
+            {status.steps.map((step, index) => {
+              const meta = STEP_META[step.key];
+              const isNext = step.key === nextStep?.key;
+              const isLast = index === status.steps.length - 1;
+              const Icon = meta.icon;
+              return (
+                <li key={step.key} className="relative flex gap-4 pb-6 last:pb-0">
+                  {/* The connector runs from this marker to the next; it is filled once this step is done. */}
+                  {isLast ? null : (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'absolute start-[1.1875rem] top-11 bottom-1 w-0.5 rounded-pill',
+                        step.status === 'done' ? 'bg-primary' : 'bg-border',
+                      )}
+                    />
+                  )}
+
+                  <span
+                    className={cn(
+                      'relative inline-flex size-10 shrink-0 items-center justify-center rounded-pill text-sm font-semibold tabular-nums transition-colors duration-(--duration-base)',
+                      step.status === 'done' && 'bg-primary text-primary-foreground',
+                      isNext && 'repix-step-current bg-secondary text-primary ring-2 ring-primary',
+                      step.status === 'todo' &&
+                        !isNext &&
+                        'border-2 border-border text-muted-foreground',
+                      step.status === 'coming_soon' &&
+                        'border-2 border-dashed border-border text-muted-foreground',
+                    )}
+                  >
+                    {step.status === 'done' ? (
+                      <CheckIcon aria-hidden="true" className="repix-icon-success size-5" />
+                    ) : step.status === 'coming_soon' ? (
+                      <Icon aria-hidden="true" className="size-5" />
+                    ) : (
+                      <span aria-hidden="true">{index + 1}</span>
+                    )}
+                  </span>
+
+                  <div
+                    className={cn(
+                      'min-w-0 flex-1 pt-1',
+                      isNext && 'rounded-md border border-primary/20 bg-accent p-4 pt-3',
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p
+                        className={cn(
+                          'text-sm font-semibold',
+                          step.status === 'coming_soon'
+                            ? 'text-muted-foreground'
+                            : 'text-foreground',
+                          step.status === 'done' && 'text-muted-foreground',
+                        )}
+                      >
+                        {t(meta.titleKey)}
+                      </p>
+                      {step.status === 'done' ? (
+                        <Badge variant="success" className="shrink-0">
+                          <CheckCircleIcon aria-hidden="true" className="size-3.5" />
+                          {t('setupDoneLabel')}
+                        </Badge>
+                      ) : step.status === 'coming_soon' ? (
+                        <Badge variant="outline" className="shrink-0">
+                          <ClockCircleIcon aria-hidden="true" className="size-3.5" />
+                          {t('setupLaterLabel')}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{t(meta.descKey)}</p>
+
+                    {isNext && canEdit ? (
+                      <Link
+                        to={meta.to}
+                        onClick={() => haptic('tap')}
+                        className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'mt-3')}
+                      >
+                        <span>{t('onboardingStartStep')}</span>
+                        <ArrowRightIcon
+                          aria-hidden="true"
+                          className="repix-icon-nudge size-4 rtl:-scale-x-100"
+                        />
+                      </Link>
+                    ) : null}
+                    {step.status === 'todo' && !isNext && canEdit ? (
+                      <Link
+                        to={meta.to}
+                        onClick={() => haptic('tap')}
+                        className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span>{t('onboardingStartStep')}</span>
+                        <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                      </Link>
+                    ) : null}
+                    {step.status === 'todo' && !canEdit ? (
+                      <p className="mt-1.5 text-xs font-medium text-muted-foreground">
+                        {t('onboardingNotStarted')}
+                      </p>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </Card>
-    </>
+    </div>
   );
 }
 

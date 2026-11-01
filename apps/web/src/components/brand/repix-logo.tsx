@@ -1,13 +1,14 @@
 import { useId, type ReactElement } from 'react';
 import { cn } from '@/lib/utils';
 
-export type RepixLogoAnimation = 'none' | 'entrance' | 'pulse';
+export type RepixLogoAnimation = 'none' | 'entrance' | 'assemble' | 'idle';
 export type RepixLogoVariant = 'default' | 'inverted';
 
 const ANIMATION_CLASSES: Record<RepixLogoAnimation, string> = {
   none: '',
   entrance: 'repix-animate-entrance',
-  pulse: 'repix-animate-pulse',
+  assemble: 'repix-animate-assemble',
+  idle: 'repix-animate-idle',
 };
 
 const PIXEL_R_GLYPH_PATH =
@@ -25,12 +26,13 @@ const WORDMARK_P_PATH =
 const WORDMARK_X_PATH =
   'M 668 61 H 707 L 724 91 L 741 61 H 780 L 745 113 L 781 168 H 742 L 723.5 136 L 705 168 H 666 L 702 113 L 668 61 Z';
 
-interface MarkGeometryProps {
+export interface MarkGeometryProps {
   idPrefix: string;
   variant: RepixLogoVariant;
 }
 
-function PixelRMarkGeometry({ idPrefix, variant }: MarkGeometryProps): ReactElement {
+/** The mark's vector shapes in its 240 by 208 space, for embedding inside other drawings. */
+export function PixelRMarkGeometry({ idPrefix, variant }: MarkGeometryProps): ReactElement {
   const isInverted = variant === 'inverted';
   const rGradId = `${idPrefix}-r`;
   const bridgeGradId = `${idPrefix}-bridge`;

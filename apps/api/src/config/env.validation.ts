@@ -16,6 +16,13 @@ export type NodeEnv = (typeof NodeEnv)[keyof typeof NodeEnv];
 const DEFAULT_DEV_DATABASE_URL = 'postgresql://repix:repix@localhost:5433/repix?schema=public';
 const DEFAULT_DEV_OAUTH_STATE_SECRET = 'repix-local-dev-oauth-state-secret-key-2026';
 const DEFAULT_DEV_GOOGLE_CALLBACK_URL = 'http://localhost:3000/api/v1/auth/google/callback';
+const DEFAULT_DEV_CREDENTIALS_ENCRYPTION_KEY = Buffer.from(
+  'repix-local-dev-credentials-key!',
+  'utf8',
+).toString('base64');
+const CREDENTIALS_KEY_BYTES = 32;
+const DEFAULT_DEV_REDIS_URL = 'redis://localhost:6379';
+const DEFAULT_META_GRAPH_API_VERSION = 'v25.0';
 
 export interface Env {
   NODE_ENV: NodeEnv;
@@ -30,6 +37,13 @@ export interface Env {
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   GOOGLE_CALLBACK_URL: string;
+  /** Base64-encoded 32-byte AES key for channel credentials. */
+  CREDENTIALS_ENCRYPTION_KEY: string;
+  REDIS_URL: string;
+  /** Empty disables the Meta providers. */
+  META_APP_SECRET: string;
+  META_WEBHOOK_VERIFY_TOKEN: string;
+  META_GRAPH_API_VERSION: string;
 }
 
 function parseNodeEnv(value: unknown): NodeEnv | null {
@@ -50,6 +64,13 @@ function isPostgresUrl(value: string): boolean {
 
 function isHttpUrl(value: string): boolean {
   return value.startsWith('http://') || value.startsWith('https://');
+}
+
+function isBase64Key(value: string): boolean {
+  return (
+    /^[A-Za-z0-9+/]+={0,2}$/.test(value) &&
+    Buffer.from(value, 'base64').length === CREDENTIALS_KEY_BYTES
+  );
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -130,6 +151,39 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push('GOOGLE_CALLBACK_URL must start with http:// or https://');
   }
 
+  const defaultCredentialsKey = isProd ? '' : DEFAULT_DEV_CREDENTIALS_ENCRYPTION_KEY;
+  const credentialsEncryptionKey =
+    typeof raw.CREDENTIALS_ENCRYPTION_KEY === 'string' &&
+    raw.CREDENTIALS_ENCRYPTION_KEY.trim().length > 0
+      ? raw.CREDENTIALS_ENCRYPTION_KEY.trim()
+      : defaultCredentialsKey;
+  if (!isBase64Key(credentialsEncryptionKey)) {
+    errors.push('CREDENTIALS_ENCRYPTION_KEY must be a base64-encoded 32-byte key');
+  }
+
+  const defaultRedisUrl = isProd ? '' : DEFAULT_DEV_REDIS_URL;
+  const redisUrl =
+    typeof raw.REDIS_URL === 'string' && raw.REDIS_URL.trim().length > 0
+      ? raw.REDIS_URL.trim()
+      : defaultRedisUrl;
+  if (!redisUrl.startsWith('redis://') && !redisUrl.startsWith('rediss://')) {
+    errors.push('REDIS_URL must start with redis:// or rediss://');
+  }
+
+  const metaAppSecret = typeof raw.META_APP_SECRET === 'string' ? raw.META_APP_SECRET.trim() : '';
+  const metaVerifyToken =
+    typeof raw.META_WEBHOOK_VERIFY_TOKEN === 'string' ? raw.META_WEBHOOK_VERIFY_TOKEN.trim() : '';
+  if (metaAppSecret.length > 0 !== metaVerifyToken.length > 0) {
+    errors.push('META_APP_SECRET and META_WEBHOOK_VERIFY_TOKEN must be set together');
+  }
+  const metaGraphApiVersion =
+    typeof raw.META_GRAPH_API_VERSION === 'string' && raw.META_GRAPH_API_VERSION.trim().length > 0
+      ? raw.META_GRAPH_API_VERSION.trim()
+      : DEFAULT_META_GRAPH_API_VERSION;
+  if (!/^v\d+\.\d+$/.test(metaGraphApiVersion)) {
+    errors.push('META_GRAPH_API_VERSION must look like v25.0');
+  }
+
   if (errors.length > 0 || nodeEnv === null) {
     throw new Error(`Invalid environment configuration:\n- ${errors.join('\n- ')}`);
   }
@@ -146,5 +200,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     GOOGLE_CLIENT_ID: googleClientId,
     GOOGLE_CLIENT_SECRET: googleClientSecret,
     GOOGLE_CALLBACK_URL: googleCallbackUrl,
+    CREDENTIALS_ENCRYPTION_KEY: credentialsEncryptionKey,
+    REDIS_URL: redisUrl,
+    META_APP_SECRET: metaAppSecret,
+    META_WEBHOOK_VERIFY_TOKEN: metaVerifyToken,
+    META_GRAPH_API_VERSION: metaGraphApiVersion,
   };
 }

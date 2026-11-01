@@ -108,14 +108,15 @@ describe('TeamPage, AcceptInvitationPage & Pending Onboarding Invites (003-team-
     expect(screen.getByLabelText(/role for ahmed khairy/i)).toBeDisabled();
 
     // Update Mona from Agent -> Admin
-    await user.selectOptions(screen.getByLabelText(/role for mona adel/i), 'admin');
+    await user.click(screen.getByLabelText(/role for mona adel/i));
+    await user.click(screen.getByRole('option', { name: 'Admin' }));
     await waitFor(() => {
       expect(updateRoleSpy).toHaveBeenCalledWith('ws-clinic-1', 'mem-agent-2', { role: 'admin' });
     });
 
     // Invite Sara as Agent and verify one-time shareable link appears
     await user.type(screen.getByLabelText(/teammate google email/i), 'Sara@Clinic.eg');
-    await user.click(screen.getByRole('button', { name: /send invitation/i }));
+    await user.click(screen.getByRole('button', { name: /create invitation/i }));
 
     await waitFor(() => {
       expect(createInviteSpy).toHaveBeenCalledWith('ws-clinic-1', {
@@ -134,6 +135,70 @@ describe('TeamPage, AcceptInvitationPage & Pending Onboarding Invites (003-team-
       expect(revokeInviteSpy).toHaveBeenCalledWith('ws-clinic-1', 'inv-new-1');
     });
     expect(screen.getByText(/no pending invitations right now/i)).toBeInTheDocument();
+  });
+
+  it('asks for confirmation before removing a member and keeps them on cancel', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(teamApi, 'listMembers').mockResolvedValue({
+      items: [
+        {
+          id: 'mem-owner-1',
+          userId: 'u-owner-1',
+          email: 'ahmed@clinic.eg',
+          fullName: 'Ahmed Khairy',
+          avatarUrl: null,
+          role: 'owner',
+          joinedAt: '2026-10-31T10:00:00.000Z',
+        },
+        {
+          id: 'mem-agent-2',
+          userId: 'u-agent-2',
+          email: 'mona@clinic.eg',
+          fullName: 'Mona Adel',
+          avatarUrl: null,
+          role: 'agent',
+          joinedAt: '2026-10-31T11:00:00.000Z',
+        },
+      ],
+    });
+    vi.spyOn(teamApi, 'listWorkspaceInvitations').mockResolvedValue({ items: [] });
+    const revokeMemberSpy = vi.spyOn(teamApi, 'revokeMember').mockResolvedValue(undefined);
+    vi.spyOn(authApi, 'getSession').mockResolvedValue({
+      user: {
+        id: 'u-owner-1',
+        email: 'ahmed@clinic.eg',
+        fullName: 'Ahmed Khairy',
+        preferredLanguage: 'en',
+      },
+      activeWorkspace: OWNER_WORKSPACE,
+      workspaces: [OWNER_WORKSPACE],
+    });
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/app/team']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </LocaleProvider>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: /remove mona adel/i }));
+    expect(revokeMemberSpy).not.toHaveBeenCalled();
+
+    await user.click(screen.getByText('Cancel'));
+    expect(revokeMemberSpy).not.toHaveBeenCalled();
+    expect(screen.getByText('Mona Adel')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /remove mona adel/i }));
+    await user.click(screen.getByText('Remove'));
+    await waitFor(() => {
+      expect(revokeMemberSpy).toHaveBeenCalledWith('ws-clinic-1', 'mem-agent-2');
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Mona Adel')).not.toBeInTheDocument();
+    });
   });
 
   it('renders read-only Arabic RTL directory for an Agent without invite or remove controls', async () => {

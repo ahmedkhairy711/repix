@@ -14,7 +14,7 @@ import type { ValidationOptions } from 'class-validator';
 
 const SUPPORTED_IANA_TIMEZONES = new Set<string>(['UTC', ...Intl.supportedValuesOf('timeZone')]);
 
-function IsIanaTimezone(validationOptions?: ValidationOptions) {
+export function IsIanaTimezone(validationOptions?: ValidationOptions) {
   return (object: object, propertyName: string): void => {
     registerDecorator({
       name: 'isIanaTimezone',

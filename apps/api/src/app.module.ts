@@ -11,9 +11,13 @@ import type { Env } from './config/env.validation.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { SessionsModule } from './modules/auth/sessions.module.js';
+import { BusinessesModule } from './modules/businesses/businesses.module.js';
+import { ChannelsModule } from './modules/channels/channels.module.js';
+import { LeadsModule } from './modules/leads/leads.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MembershipsModule } from './modules/memberships/memberships.module.js';
 import { TenantsModule } from './modules/tenants/tenants.module.js';
+import { WebhookEventsModule } from './modules/webhook-events/webhook-events.module.js';
 
 @Module({
   imports: [
@@ -44,6 +48,10 @@ import { TenantsModule } from './modules/tenants/tenants.module.js';
     HealthModule,
     MembershipsModule,
     TenantsModule,
+    BusinessesModule,
+    ChannelsModule,
+    WebhookEventsModule,
+    LeadsModule,
     AuthModule,
   ],
   providers: [

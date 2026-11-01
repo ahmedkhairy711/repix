@@ -60,6 +60,13 @@
   --radius-2xl: 32px; /* marketing panels only */
   --radius-pill: 999px; /* chips, avatars, segmented pills only */
 
+  /* Motion */
+  --duration-fast: 120ms; /* press response */
+  --duration-base: 200ms; /* hover and state changes */
+  --duration-slow: 360ms; /* entrances */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
   /* Typography */
   --font-sans:
     'Inter Variable', 'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
@@ -84,7 +91,7 @@
   --accent: var(--color-lavender-100);
   --accent-foreground: var(--color-navy-950);
   --destructive: var(--color-error);
-  --destructive-foreground: var(--color-white);
+  --destructive-foreground: var(--color-ink);
   --border: var(--color-warm-300);
   --input: var(--color-warm-300);
   --ring: var(--color-purple-500);
@@ -105,6 +112,11 @@
   --google-green: #34a853;
   --google-yellow: #fbbc05;
   --google-red: #ea4335;
+
+  /* Google sign-in button (official light theme) */
+  --google-button-bg: #ffffff;
+  --google-button-border: #747775;
+  --google-button-text: #1f1f1f;
 }
 
 .dark {
@@ -127,6 +139,20 @@
   --ring: var(--color-purple-300);
   --sidebar: var(--color-night-900);
   --sidebar-foreground: var(--color-night-50);
+
+  /* Google sign-in button (official dark theme) */
+  --google-button-bg: #131314;
+  --google-button-border: #8e918f;
+  --google-button-text: #e3e3e3;
+
+  /* The deep purple mark disappears on night surfaces, so it inverts in dark mode. */
+  --logo-r-start: var(--color-white);
+  --logo-r-mid: var(--color-white);
+  --logo-r-end: var(--color-white);
+  --logo-pixel-top: var(--color-lavender-100);
+  --logo-pixel-bottom: var(--color-purple-500);
+  --logo-pixel-bridge-start: var(--color-purple-300);
+  --logo-pixel-bridge-end: var(--color-purple-300);
 }
 
 @theme inline {
@@ -183,6 +209,8 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      animation-delay: 0s !important;
       transition-duration: 0.01ms !important;
     }
   }
@@ -222,16 +250,44 @@
   }
 }
 
-@keyframes repix-pixel-pulse {
+@keyframes repix-pixel-assemble {
+  0% {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.7);
+  }
+  28%,
+  72% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.7);
+  }
+}
+
+@keyframes repix-glyph-breathe {
   0%,
   100% {
     opacity: 1;
-    transform: scale(1);
   }
   50% {
-    opacity: 0.52;
-    transform: scale(0.92);
+    opacity: 0.72;
   }
+}
+
+@keyframes repix-pixel-drift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-3px, -2px);
+  }
+}
+
+.repix-logo-root {
+  shape-rendering: geometricPrecision;
 }
 
 .repix-logo-root .repix-pixel-1,
@@ -246,62 +302,357 @@
     opacity 260ms ease;
 }
 
-.repix-logo-root:hover .repix-pixel-1 {
-  transform: translate(-2px, -1.5px);
-}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .repix-logo-root:hover .repix-pixel-1 {
+    transform: translate(-2px, -1.5px);
+  }
 
-.repix-logo-root:hover .repix-pixel-2 {
-  transform: translate(-2px, 1.5px);
-}
+  .repix-logo-root:hover .repix-pixel-2 {
+    transform: translate(-2px, 1.5px);
+  }
 
-.repix-logo-root:hover .repix-pixel-3 {
-  transform: translateX(-1.5px) scale(1.03);
-}
+  .repix-logo-root:hover .repix-pixel-3 {
+    transform: translateX(-1.5px) scale(1.03);
+  }
 
-.repix-logo-root:hover .repix-wordmark-dot {
-  transform: translateY(-2.5px);
+  .repix-logo-root:hover .repix-wordmark-dot {
+    transform: translateY(-2.5px);
+  }
 }
 
 .repix-animate-entrance .repix-pixel-1 {
-  animation: repix-pixel-in 440ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  animation: repix-pixel-in 440ms cubic-bezier(0.22, 1, 0.36, 1) 40ms backwards;
 }
 
 .repix-animate-entrance .repix-pixel-2 {
-  animation: repix-pixel-in 440ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  animation: repix-pixel-in 440ms cubic-bezier(0.22, 1, 0.36, 1) 120ms backwards;
 }
 
 .repix-animate-entrance .repix-pixel-3 {
-  animation: repix-pixel-in 440ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+  animation: repix-pixel-in 440ms cubic-bezier(0.22, 1, 0.36, 1) 200ms backwards;
 }
 
 .repix-animate-entrance .repix-glyph-r {
-  animation: repix-glyph-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
+  animation: repix-glyph-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 90ms backwards;
 }
 
 .repix-animate-entrance .repix-wordmark-dot {
-  animation: repix-dot-in 460ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+  animation: repix-dot-in 460ms cubic-bezier(0.22, 1, 0.36, 1) 260ms backwards;
 }
 
-.repix-animate-pulse .repix-pixel-1 {
-  animation: repix-pixel-pulse 1.5s ease-in-out 0ms infinite;
+.repix-animate-assemble .repix-pixel-1 {
+  animation: repix-pixel-assemble 1.8s var(--ease-out-soft) 0ms infinite both;
 }
 
-.repix-animate-pulse .repix-pixel-3 {
-  animation: repix-pixel-pulse 1.5s ease-in-out 220ms infinite;
+.repix-animate-assemble .repix-pixel-2 {
+  animation: repix-pixel-assemble 1.8s var(--ease-out-soft) 140ms infinite both;
 }
 
-.repix-animate-pulse .repix-pixel-2 {
-  animation: repix-pixel-pulse 1.5s ease-in-out 440ms infinite;
+.repix-animate-assemble .repix-pixel-3 {
+  animation: repix-pixel-assemble 1.8s var(--ease-out-soft) 280ms infinite both;
+}
+
+.repix-animate-assemble .repix-glyph-r {
+  animation: repix-glyph-breathe 1.8s ease-in-out infinite;
+}
+
+.repix-animate-idle .repix-pixel-1 {
+  animation:
+    repix-pixel-in 640ms var(--ease-out-soft) 80ms both,
+    repix-pixel-drift 7s ease-in-out 1s infinite;
+}
+
+.repix-animate-idle .repix-pixel-2 {
+  animation:
+    repix-pixel-in 640ms var(--ease-out-soft) 200ms both,
+    repix-pixel-drift 8s ease-in-out 1.4s infinite;
+}
+
+.repix-animate-idle .repix-pixel-3 {
+  animation:
+    repix-pixel-in 640ms var(--ease-out-soft) 320ms both,
+    repix-pixel-drift 9s ease-in-out 1.8s infinite;
+}
+
+.repix-animate-idle .repix-glyph-r {
+  animation: repix-glyph-in 720ms var(--ease-out-soft) 120ms both;
 }
 
 .repix-brand-panel {
   background-color: var(--color-navy-950);
   background-image:
     radial-gradient(circle at 88% 14%, rgb(124 58 237 / 0.42), transparent 52%),
-    radial-gradient(circle at 12% 88%, rgb(167 139 250 / 0.24), transparent 48%),
-    radial-gradient(rgb(237 233 254 / 0.14) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    100% 100%,
-    20px 20px;
+    radial-gradient(circle at 12% 88%, rgb(167 139 250 / 0.2), transparent 48%);
+}
+
+/* ───────────── Interaction Motion ───────────── */
+@keyframes repix-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes repix-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes repix-icon-swap {
+  from {
+    opacity: 0;
+    transform: rotate(-60deg) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+  }
+}
+
+@keyframes repix-icon-success {
+  0% {
+    transform: scale(0.5);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes repix-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes repix-skeleton {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.repix-enter {
+  animation: repix-enter var(--duration-slow) var(--ease-out-soft) both;
+}
+
+.repix-enter-list > * {
+  animation: repix-enter var(--duration-slow) var(--ease-out-soft) both;
+}
+
+.repix-enter-list > *:nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.repix-enter-list > *:nth-child(3) {
+  animation-delay: 100ms;
+}
+
+.repix-enter-list > *:nth-child(n + 4) {
+  animation-delay: 150ms;
+}
+
+.repix-pop {
+  animation: repix-pop var(--duration-base) var(--ease-out-soft) both;
+  transform-origin: top;
+}
+
+.repix-shake {
+  animation: repix-shake 280ms ease-in-out 1;
+}
+
+.repix-skeleton {
+  animation: repix-skeleton 1.4s ease-in-out infinite;
+  border-radius: var(--radius-xs);
+  background-color: var(--muted);
+}
+
+@keyframes repix-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes repix-drawer-in-rtl {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.repix-drawer[open] {
+  animation: repix-drawer-in var(--duration-slow) var(--ease-out-soft) both;
+}
+
+[dir='rtl'] .repix-drawer[open] {
+  animation-name: repix-drawer-in-rtl;
+}
+
+.repix-icon-swap {
+  animation: repix-icon-swap var(--duration-slow) var(--ease-spring) both;
+}
+
+.repix-icon-success {
+  animation: repix-icon-success var(--duration-slow) var(--ease-spring) both;
+}
+
+/* Progress fill grows from the inline-start edge on first paint. */
+@keyframes repix-progress-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.repix-progress-fill {
+  transform-origin: left center;
+  animation: repix-progress-grow 900ms var(--ease-out-soft) both;
+}
+
+[dir='rtl'] .repix-progress-fill {
+  transform-origin: right center;
+}
+
+/* Stroke and plate colors for the hero figure, drawn on the navy brand panel. */
+.repix-flow {
+  --flow-plate: color-mix(in oklab, var(--color-navy-950) 90%, white);
+  --flow-plate-shade: color-mix(in oklab, var(--color-navy-950) 80%, black);
+  --flow-plate-side: color-mix(in oklab, var(--color-navy-950) 70%, black);
+  --flow-hi: rgb(255 255 255 / 0.95);
+  --flow-edge: rgb(255 255 255 / 0.55);
+  --flow-mid: rgb(255 255 255 / 0.32);
+  --flow-lo: rgb(255 255 255 / 0.2);
+  --flow-accent: var(--color-purple-300);
+  --flow-success: var(--color-success);
+}
+
+/* The same figure on cards and empty states, in either theme. */
+.repix-flow-surface {
+  --flow-plate: var(--card);
+  --flow-plate-shade: color-mix(in oklab, var(--card) 88%, var(--foreground));
+  --flow-plate-side: color-mix(in oklab, var(--card) 80%, var(--foreground));
+  --flow-hi: var(--foreground);
+  --flow-edge: color-mix(in oklab, var(--foreground) 45%, transparent);
+  --flow-mid: color-mix(in oklab, var(--foreground) 28%, transparent);
+  --flow-lo: color-mix(in oklab, var(--foreground) 18%, transparent);
+  --flow-accent: var(--primary);
+  --flow-success: var(--color-success);
+}
+
+/* A soft halo on the step that is up next. */
+@keyframes repix-step-halo {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--primary) 0%, transparent);
+  }
+}
+
+.repix-step-current {
+  animation: repix-step-halo 2.4s var(--ease-out-soft) infinite;
+}
+
+.repix-icon-nudge,
+.repix-icon-pop,
+.repix-icon-spin {
+  transition: transform var(--duration-base) var(--ease-spring);
+}
+
+/* Press applies on every device; hover motion only where hover really exists. */
+@media (prefers-reduced-motion: no-preference) {
+  .repix-press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(a, button):hover .repix-icon-nudge {
+    transform: translateX(3px);
+  }
+
+  [dir='rtl'] :is(a, button):hover .repix-icon-nudge {
+    transform: translateX(-3px);
+  }
+
+  :is(a, button):hover .repix-icon-pop {
+    transform: scale(1.14);
+  }
+
+  :is(a, button):hover .repix-icon-spin {
+    transform: rotate(90deg);
+  }
+}
+
+/* ───────────── Google Sign-In Button ───────────── */
+.repix-google-button {
+  border-color: var(--google-button-border);
+  background-color: var(--google-button-bg);
+  color: var(--google-button-text);
+  transition:
+    box-shadow var(--duration-base),
+    transform var(--duration-fast);
+}
+
+/* Google's state layer: a tint of the text color over the fill. */
+.repix-google-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--google-button-text);
+  opacity: 0;
+  transition: opacity var(--duration-base);
+}
+
+.repix-google-button:focus-visible::before,
+.repix-google-button:active::before {
+  opacity: 0.12;
+}
+
+.repix-google-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+@media (hover: hover) {
+  .repix-google-button:hover:not(:disabled) {
+    box-shadow:
+      0 1px 2px 0 rgb(60 64 67 / 0.3),
+      0 1px 3px 1px rgb(60 64 67 / 0.15);
+  }
+
+  .repix-google-button:hover:not(:disabled)::before {
+    opacity: 0.08;
+  }
 }

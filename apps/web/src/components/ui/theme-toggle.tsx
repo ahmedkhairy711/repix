@@ -1,13 +1,14 @@
-import { Moon, Sun } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { useTheme } from '@/lib/theme/theme-provider';
 import { Button } from './button';
+import { MoonIcon, SunIcon } from './icons';
 
 export function ThemeToggleButton(): ReactElement {
   const { theme, toggleTheme } = useTheme();
   const { t } = useLocale();
   const label = theme === 'dark' ? t('switchToLightMode') : t('switchToDarkMode');
+  const Icon = theme === 'dark' ? SunIcon : MoonIcon;
 
   return (
     <Button
@@ -17,13 +18,9 @@ export function ThemeToggleButton(): ReactElement {
       onClick={toggleTheme}
       aria-label={label}
       title={label}
-      className="px-2.5"
+      className="w-9 px-0"
     >
-      {theme === 'dark' ? (
-        <Sun aria-hidden="true" className="size-4" />
-      ) : (
-        <Moon aria-hidden="true" className="size-4" />
-      )}
+      <Icon key={theme} aria-hidden="true" className="repix-icon-swap size-4" />
     </Button>
   );
 }

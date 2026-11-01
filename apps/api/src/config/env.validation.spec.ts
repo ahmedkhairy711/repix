@@ -14,6 +14,13 @@ describe('validateEnv', () => {
       GOOGLE_CLIENT_ID: '',
       GOOGLE_CLIENT_SECRET: '',
       GOOGLE_CALLBACK_URL: 'http://localhost:3000/api/v1/auth/google/callback',
+      CREDENTIALS_ENCRYPTION_KEY: Buffer.from('repix-local-dev-credentials-key!').toString(
+        'base64',
+      ),
+      REDIS_URL: 'redis://localhost:6379',
+      META_APP_SECRET: '',
+      META_WEBHOOK_VERIFY_TOKEN: '',
+      META_GRAPH_API_VERSION: 'v25.0',
     });
   });
 
@@ -42,6 +49,27 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(
       /DATABASE_URL[\s\S]*OAUTH_STATE_SECRET[\s\S]*GOOGLE_CLIENT_ID[\s\S]*GOOGLE_CLIENT_SECRET[\s\S]*GOOGLE_CALLBACK_URL/,
     );
+  });
+
+  it('requires a valid credentials key in production and rejects a wrong-sized key', () => {
+    expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(/CREDENTIALS_ENCRYPTION_KEY/);
+    expect(() => validateEnv({ CREDENTIALS_ENCRYPTION_KEY: 'c2hvcnQ=' })).toThrow(
+      /CREDENTIALS_ENCRYPTION_KEY/,
+    );
+    const key = Buffer.alloc(32, 7).toString('base64');
+    expect(validateEnv({ CREDENTIALS_ENCRYPTION_KEY: key }).CREDENTIALS_ENCRYPTION_KEY).toBe(key);
+  });
+
+  it('requires a redis URL in production and rejects other schemes', () => {
+    expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(/REDIS_URL/);
+    expect(() => validateEnv({ REDIS_URL: 'http://localhost:6379' })).toThrow(/REDIS_URL/);
+  });
+
+  it('requires the Meta secret and verify token together and checks the API version', () => {
+    expect(() => validateEnv({ META_APP_SECRET: 'secret' })).toThrow(/META_WEBHOOK_VERIFY_TOKEN/);
+    expect(() => validateEnv({ META_GRAPH_API_VERSION: '25' })).toThrow(/META_GRAPH_API_VERSION/);
+    const env = validateEnv({ META_APP_SECRET: 'secret', META_WEBHOOK_VERIFY_TOKEN: 'verify' });
+    expect(env.META_APP_SECRET).toBe('secret');
   });
 
   it('fails fast on invalid values', () => {

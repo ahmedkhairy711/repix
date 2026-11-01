@@ -1,12 +1,15 @@
 import type { TenantRole, WorkspaceSummaryDto } from '@repix/contracts';
-import { Building2, Check, ChevronDown, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import { Alert } from '@/components/ui/alert';
+import { AddCircleIcon, AltArrowDownIcon, BuildingsIcon, CheckIcon } from '@/components/ui/icons';
+import { Spinner } from '@/components/ui/spinner';
 import { ApiClientError } from '@/lib/api-client';
+import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
+import { LtrLine } from '@/components/ui/ltr-line';
 
 export interface WorkspaceSwitcherProps {
   activeWorkspace: WorkspaceSummaryDto;
@@ -100,8 +103,10 @@ export function WorkspaceSwitcher({
     setSwitchingId(workspaceId);
     try {
       await onSwitchWorkspace(workspaceId);
+      haptic('success');
       setOpen(false);
     } catch (error: unknown) {
+      haptic('error');
       if (error instanceof ApiClientError) {
         setErrorMessage(error.message);
       } else {
@@ -113,7 +118,7 @@ export function WorkspaceSwitcher({
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative min-w-0">
       <button
         ref={triggerRef}
         type="button"
@@ -121,15 +126,26 @@ export function WorkspaceSwitcher({
         aria-expanded={open}
         aria-controls="workspace-switcher-menu"
         aria-label={`${t('switchWorkspaceLabel')}: ${activeWorkspace.name}`}
-        onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-10 items-center gap-2.5 rounded-sm border border-border bg-card px-3 text-start text-sm font-medium text-foreground transition-colors hover:bg-muted"
+        onClick={() => {
+          haptic('tap');
+          setOpen((prev) => !prev);
+        }}
+        className="repix-press inline-flex h-10 max-w-full min-w-0 items-center gap-2 rounded-sm border border-border bg-card px-2.5 text-start text-sm font-medium text-foreground transition-[background-color,border-color,transform] duration-(--duration-base) hover:border-primary/40 hover:bg-muted"
       >
-        <Building2 aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        <span className="max-w-44 truncate">{activeWorkspace.name}</span>
-        <span className="rounded-pill bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-          {t(ROLE_LABEL_KEYS[activeWorkspace.role])}
+        <BuildingsIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
+        {/* Keeps the name at the start edge while it truncates in its own direction. */}
+        <span className="flex min-w-0 sm:max-w-44">
+          <span dir="auto" className="truncate">
+            {activeWorkspace.name}
+          </span>
         </span>
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <AltArrowDownIcon
+          aria-hidden="true"
+          className={cn(
+            'size-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-base)',
+            open && 'rotate-180',
+          )}
+        />
       </button>
 
       {open ? (
@@ -140,7 +156,7 @@ export function WorkspaceSwitcher({
           tabIndex={-1}
           aria-label={t('switchWorkspaceLabel')}
           onKeyDown={handleMenuKeyDown}
-          className="absolute start-0 z-20 mt-2 w-72 rounded-md border border-border bg-popover p-2 text-start text-popover-foreground shadow-md"
+          className="repix-pop absolute start-0 z-20 mt-2 w-72 max-w-[calc(100vw-2.5rem)] rounded-md border border-border bg-popover p-2 text-start text-popover-foreground shadow-md"
         >
           {errorMessage ? (
             <div className="mb-2">
@@ -164,22 +180,25 @@ export function WorkspaceSwitcher({
                     void selectWorkspace(ws.id);
                   }}
                   className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-xs px-2.5 py-2 text-start text-sm transition-colors hover:bg-muted disabled:opacity-50',
+                    'repix-press flex w-full items-center justify-between gap-2 rounded-xs px-2.5 py-2 text-start text-sm transition-colors duration-(--duration-base) hover:bg-muted disabled:opacity-50',
                     isActive && 'bg-secondary/60 font-medium text-secondary-foreground',
                   )}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate">{ws.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground" dir="ltr">
-                      {ws.slug}
+                    <span className="flex">
+                      <span dir="auto" className="truncate">
+                        {ws.name}
+                      </span>
                     </span>
+                    <LtrLine className="text-xs text-muted-foreground">{ws.slug}</LtrLine>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="rounded-pill bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {t(ROLE_LABEL_KEYS[ws.role])}
                     </span>
+                    {isBusy ? <Spinner className="text-primary" /> : null}
                     {isActive && !isBusy ? (
-                      <Check aria-hidden="true" className="size-4 text-primary" />
+                      <CheckIcon aria-hidden="true" className="size-4 text-primary" />
                     ) : null}
                   </span>
                 </button>
@@ -193,9 +212,9 @@ export function WorkspaceSwitcher({
               role="menuitem"
               data-menu-item="true"
               onClick={() => setOpen(false)}
-              className="flex w-full items-center gap-2 rounded-xs px-2.5 py-2 text-start text-sm font-medium text-primary hover:bg-muted"
+              className="flex w-full items-center gap-2 rounded-xs px-2.5 py-2 text-start text-sm font-medium text-primary transition-colors duration-(--duration-base) hover:bg-muted"
             >
-              <Plus aria-hidden="true" className="size-4 shrink-0" />
+              <AddCircleIcon aria-hidden="true" className="repix-icon-spin size-4 shrink-0" />
               <span>{t('addWorkspaceAction')}</span>
             </Link>
           </div>

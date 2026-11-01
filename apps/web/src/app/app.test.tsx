@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { authApi } from '@/features/auth/auth-api';
+import { businessApi } from '@/features/business/business-api';
 import { ApiClientError } from '@/lib/api-client';
 import { App } from './app';
 
@@ -30,7 +31,7 @@ describe('App', () => {
     expect(screen.getByText(/conversations into customers/i)).toBeInTheDocument();
   });
 
-  it('renders the active workspace shell and MVP channels when authenticated', async () => {
+  it('renders the workspace shell with only real, actionable content when authenticated', async () => {
     vi.spyOn(authApi, 'getSession').mockResolvedValue({
       user: {
         id: 'u-1',
@@ -58,14 +59,37 @@ describe('App', () => {
       ],
     });
 
+    vi.spyOn(businessApi, 'getOnboardingStatus').mockResolvedValue({
+      steps: [
+        { key: 'profile', status: 'todo' },
+        { key: 'hours', status: 'todo' },
+        { key: 'team', status: 'todo' },
+        { key: 'channels', status: 'coming_soon' },
+        { key: 'knowledge', status: 'coming_soon' },
+      ],
+      doneCount: 0,
+      availableCount: 3,
+      workingHours: null,
+    });
+
     render(<App />);
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /your workspace is ready/i })).toBeInTheDocument();
     });
 
-    const channels = screen.getByRole('list', { name: /supported channels/i });
-    expect(channels).toHaveTextContent('WhatsApp');
-    expect(channels).toHaveTextContent('Messenger');
+    expect(
+      (await screen.findAllByRole('link', { name: /complete your business profile/i })).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText('0 of 3 steps done')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /open menu/i })).toBeInTheDocument();
+    for (const filler of [
+      /grounded ai/i,
+      /tenant-isolated/i,
+      /pipeline ready/i,
+      /captured leads/i,
+    ]) {
+      expect(screen.queryByText(filler)).not.toBeInTheDocument();
+    }
   });
 });
