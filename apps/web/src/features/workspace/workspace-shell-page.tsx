@@ -1,18 +1,25 @@
 import { TenantRole } from '@repix/contracts';
 import type { OnboardingStepKey, WorkspaceSummaryDto } from '@repix/contracts';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useId, useState, type ReactElement } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { ConversationFlowFigure } from '@/components/brand/conversation-flow-figure';
 import { RepixLogo, RepixMark } from '@/components/brand/repix-logo';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { UserAvatar } from '@/components/ui/avatar';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
+import { CountBadge } from '@/components/ui/count-badge';
+import { LtrLine } from '@/components/ui/ltr-line';
 import { Drawer } from '@/components/ui/drawer';
+import { ProgressBar } from '@/components/ui/progress-bar';
 import {
+  AltArrowDownIcon,
   ArrowRightIcon,
   BuildingsIcon,
   ChatRoundDotsIcon,
   CheckCircleIcon,
+  CheckIcon,
   ClockCircleIcon,
   CloseCircleIcon,
   GlobalIcon,
@@ -21,6 +28,7 @@ import {
   Logout2Icon,
   RestartIcon,
   StarsMinimalisticIcon,
+  TargetIcon,
   UsersGroupRoundedIcon,
 } from '@/components/ui/icons';
 import { Spinner } from '@/components/ui/spinner';
@@ -28,6 +36,10 @@ import { ThemeToggleButton } from '@/components/ui/theme-toggle';
 import { useAuth } from '@/features/auth/auth-provider';
 import { OpenStatusLabel } from '@/features/business/open-status-label';
 import { useOnboardingStatus } from '@/features/business/use-onboarding-status';
+import {
+  useUnreadAttention,
+  useUnreadConversations,
+} from '@/features/inbox/use-unread-conversations';
 import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import type { MessageKey } from '@/lib/i18n/messages';
@@ -36,11 +48,19 @@ import { WorkspaceSwitcher } from './workspace-switcher';
 
 const NAV_ITEMS = [
   { to: '/app', end: true, labelKey: 'navOverview', icon: HomeSmileIcon },
+  { to: '/app/inbox', end: false, labelKey: 'navInbox', icon: ChatRoundDotsIcon },
+  { to: '/app/leads', end: false, labelKey: 'navLeads', icon: TargetIcon },
   { to: '/app/team', end: false, labelKey: 'navTeam', icon: UsersGroupRoundedIcon },
   { to: '/app/settings/business', end: false, labelKey: 'navBusiness', icon: BuildingsIcon },
 ] as const;
 
 const DESKTOP_NAV_QUERY = '(min-width: 64rem)';
+
+const ROLE_LABEL_KEYS: Record<TenantRole, MessageKey> = {
+  owner: 'roleOwner',
+  admin: 'roleAdmin',
+  agent: 'roleAgent',
+};
 
 function SideNavContent({
   fullName,
@@ -49,7 +69,13 @@ function SideNavContent({
   onNavigate,
   closeAction,
   footerActions,
+  unreadCount,
+  roleLabel,
+  workspaceName,
 }: {
+  unreadCount: number;
+  roleLabel: string;
+  workspaceName: string;
   fullName: string;
   email: string;
   avatarUrl?: string | null;
@@ -58,6 +84,8 @@ function SideNavContent({
   footerActions?: ReactElement;
 }): ReactElement {
   const { t } = useLocale();
+  const accountId = useId();
+  const [accountOpen, setAccountOpen] = useState(false);
 
   return (
     <div className="flex h-full flex-col justify-between p-4 text-start">
@@ -97,6 +125,13 @@ function SideNavContent({
               >
                 <Icon aria-hidden="true" className="repix-icon-pop size-5 shrink-0" />
                 <span className="truncate">{t(item.labelKey)}</span>
+                {item.to === '/app/inbox' && unreadCount > 0 ? (
+                  <CountBadge
+                    count={unreadCount}
+                    label={t('unreadConversationsLabel')}
+                    className="ms-auto"
+                  />
+                ) : null}
               </NavLink>
             );
           })}
@@ -104,15 +139,43 @@ function SideNavContent({
       </div>
 
       <div className="space-y-3 border-t border-white/10 px-1 pt-4">
-        <div className="flex items-center gap-2.5">
+        {accountOpen ? (
+          <dl id={accountId} className="repix-pop space-y-2 rounded-sm bg-white/8 p-3 text-xs">
+            <div>
+              <dt className="text-slate-300">{t('accountEmailLabel')}</dt>
+              <dd className="mt-0.5 font-medium text-white">
+                <LtrLine>{email}</LtrLine>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-300">{t('accountWorkspaceLabel')}</dt>
+              <dd className="mt-0.5 truncate font-medium text-white">{workspaceName}</dd>
+            </div>
+          </dl>
+        ) : null}
+        <button
+          type="button"
+          aria-expanded={accountOpen}
+          aria-controls={accountId}
+          onClick={() => {
+            haptic('tap');
+            setAccountOpen((open) => !open);
+          }}
+          className="repix-press flex w-full items-center gap-2.5 rounded-sm p-1 text-start transition-colors duration-(--duration-base) hover:bg-white/8"
+        >
           <UserAvatar fullName={fullName} avatarUrl={avatarUrl} size="md" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-white">{fullName}</p>
-            <p className="truncate text-xs text-slate-300" dir="ltr">
-              {email}
-            </p>
-          </div>
-        </div>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-white">{fullName}</span>
+            <span className="block truncate text-xs text-slate-300">{roleLabel}</span>
+          </span>
+          <AltArrowDownIcon
+            aria-hidden="true"
+            className={cn(
+              'size-4 shrink-0 text-slate-300 transition-transform duration-(--duration-base)',
+              accountOpen ? 'rotate-0' : 'rotate-180',
+            )}
+          />
+        </button>
         {footerActions}
       </div>
     </div>
@@ -126,6 +189,8 @@ export function WorkspaceLayout(): ReactElement | null {
   const { pathname } = useLocation();
   const [signingOut, setSigningOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const unreadCount = useUnreadConversations(session?.activeWorkspace?.id ?? '');
+  useUnreadAttention(unreadCount, t('notifyNewMessageTitle'), t('notifyNewMessageBody'));
 
   // The drawer only exists below the desktop layout, so widening the window closes it.
   useEffect(() => {
@@ -163,6 +228,9 @@ export function WorkspaceLayout(): ReactElement | null {
     <div className="flex min-h-dvh w-full gap-3 bg-background p-3 text-foreground lg:gap-4">
       <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-60 shrink-0 rounded-xl bg-sidebar text-sidebar-foreground lg:block">
         <SideNavContent
+          unreadCount={unreadCount}
+          roleLabel={t(ROLE_LABEL_KEYS[activeWorkspace.role])}
+          workspaceName={activeWorkspace.name}
           fullName={session.user.fullName}
           email={session.user.email}
           avatarUrl={session.user.avatarUrl}
@@ -171,6 +239,9 @@ export function WorkspaceLayout(): ReactElement | null {
 
       <Drawer open={menuOpen} label={t('workspaceNavLabel')} onClose={() => setMenuOpen(false)}>
         <SideNavContent
+          unreadCount={unreadCount}
+          roleLabel={t(ROLE_LABEL_KEYS[activeWorkspace.role])}
+          workspaceName={activeWorkspace.name}
           fullName={session.user.fullName}
           email={session.user.email}
           avatarUrl={session.user.avatarUrl}
@@ -241,9 +312,9 @@ export function WorkspaceLayout(): ReactElement | null {
               <Link
                 to="/app"
                 aria-label={t('navOverview')}
-                className="hidden shrink-0 rounded-xs sm:block lg:hidden"
+                className="block shrink-0 rounded-xs lg:hidden"
               >
-                <RepixMark className="h-8" decorative />
+                <RepixMark className="h-7 sm:h-8" decorative />
               </Link>
               <WorkspaceSwitcher
                 activeWorkspace={activeWorkspace}
@@ -368,6 +439,10 @@ function OverviewContent({
   const nextStep = status?.steps.find((step) => step.status === 'todo');
   const isComplete = status !== null && status.doneCount === status.availableCount;
   const nextMeta = nextStep ? STEP_META[nextStep.key] : null;
+  const progressPercent =
+    status && status.availableCount > 0
+      ? Math.round((status.doneCount / status.availableCount) * 100)
+      : 0;
 
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-5 lg:gap-4">
@@ -388,6 +463,12 @@ function OverviewContent({
             />
           ) : null}
         </div>
+
+        <ConversationFlowFigure
+          label={t('heroFigureLabel')}
+          markVariant="inverted"
+          className="repix-flow mx-auto max-w-sm"
+        />
 
         {canEdit && nextMeta ? (
           <Link
@@ -411,13 +492,25 @@ function OverviewContent({
         <CardHeader>
           <CardTitle>{t('onboardingHeading')}</CardTitle>
           {status ? (
-            <p className="text-sm text-muted-foreground tabular-nums">
+            <p className="text-sm font-semibold text-primary tabular-nums">
+              <bdi dir="ltr">{`${String(progressPercent)}%`}</bdi>
+            </p>
+          ) : null}
+        </CardHeader>
+        {status ? (
+          <div className="mt-3 space-y-2">
+            <ProgressBar
+              value={status.doneCount}
+              max={status.availableCount}
+              label={t('onboardingHeading')}
+            />
+            <p className="text-xs text-muted-foreground tabular-nums">
               {t('onboardingProgress')
                 .replace('{done}', String(status.doneCount))
                 .replace('{total}', String(status.availableCount))}
             </p>
-          ) : null}
-        </CardHeader>
+          </div>
+        ) : null}
 
         {failed ? (
           <div className="mt-4 space-y-3">
@@ -440,47 +533,107 @@ function OverviewContent({
             ))}
           </div>
         ) : (
-          <ol className="repix-enter-list mt-4 divide-y divide-border/70">
-            {status.steps.map((step) => {
+          <ol className="repix-enter-list mt-5">
+            {status.steps.map((step, index) => {
               const meta = STEP_META[step.key];
-              const Icon = step.status === 'done' ? CheckCircleIcon : meta.icon;
+              const isNext = step.key === nextStep?.key;
+              const isLast = index === status.steps.length - 1;
+              const Icon = meta.icon;
               return (
-                <li key={step.key} className="flex items-center gap-3.5 py-4 first:pt-1 last:pb-1">
+                <li key={step.key} className="relative flex gap-4 pb-6 last:pb-0">
+                  {/* The connector runs from this marker to the next; it is filled once this step is done. */}
+                  {isLast ? null : (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'absolute start-[1.1875rem] top-11 bottom-1 w-0.5 rounded-pill',
+                        step.status === 'done' ? 'bg-primary' : 'bg-border',
+                      )}
+                    />
+                  )}
+
                   <span
                     className={cn(
-                      'inline-flex size-10 shrink-0 items-center justify-center rounded-sm',
-                      step.status === 'done' && 'bg-success/15 text-foreground',
-                      step.status === 'todo' && 'bg-secondary text-primary',
-                      step.status === 'coming_soon' && 'bg-muted text-muted-foreground',
+                      'relative inline-flex size-10 shrink-0 items-center justify-center rounded-pill text-sm font-semibold tabular-nums transition-colors duration-(--duration-base)',
+                      step.status === 'done' && 'bg-primary text-primary-foreground',
+                      isNext && 'repix-step-current bg-secondary text-primary ring-2 ring-primary',
+                      step.status === 'todo' &&
+                        !isNext &&
+                        'border-2 border-border text-muted-foreground',
+                      step.status === 'coming_soon' &&
+                        'border-2 border-dashed border-border text-muted-foreground',
                     )}
                   >
-                    <Icon aria-hidden="true" className="size-5" />
+                    {step.status === 'done' ? (
+                      <CheckIcon aria-hidden="true" className="repix-icon-success size-5" />
+                    ) : step.status === 'coming_soon' ? (
+                      <Icon aria-hidden="true" className="size-5" />
+                    ) : (
+                      <span aria-hidden="true">{index + 1}</span>
+                    )}
                   </span>
 
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground">{t(meta.titleKey)}</p>
+                  <div
+                    className={cn(
+                      'min-w-0 flex-1 pt-1',
+                      isNext && 'rounded-md border border-primary/20 bg-accent p-4 pt-3',
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p
+                        className={cn(
+                          'text-sm font-semibold',
+                          step.status === 'coming_soon'
+                            ? 'text-muted-foreground'
+                            : 'text-foreground',
+                          step.status === 'done' && 'text-muted-foreground',
+                        )}
+                      >
+                        {t(meta.titleKey)}
+                      </p>
+                      {step.status === 'done' ? (
+                        <Badge variant="success" className="shrink-0">
+                          <CheckCircleIcon aria-hidden="true" className="size-3.5" />
+                          {t('setupDoneLabel')}
+                        </Badge>
+                      ) : step.status === 'coming_soon' ? (
+                        <Badge variant="outline" className="shrink-0">
+                          <ClockCircleIcon aria-hidden="true" className="size-3.5" />
+                          {t('setupLaterLabel')}
+                        </Badge>
+                      ) : null}
+                    </div>
                     <p className="mt-0.5 text-sm text-muted-foreground">{t(meta.descKey)}</p>
-                  </div>
 
-                  {step.status === 'todo' && canEdit ? (
-                    <Link
-                      to={meta.to}
-                      aria-label={t(meta.titleKey)}
-                      onClick={() => haptic('tap')}
-                      className="repix-press inline-flex size-10 shrink-0 items-center justify-center rounded-sm text-primary transition-colors duration-(--duration-base) hover:bg-secondary"
-                    >
-                      <ArrowRightIcon
-                        aria-hidden="true"
-                        className="repix-icon-nudge size-5 rtl:-scale-x-100"
-                      />
-                    </Link>
-                  ) : (
-                    <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                      {step.status === 'done' ? t('setupDoneLabel') : null}
-                      {step.status === 'coming_soon' ? t('setupLaterLabel') : null}
-                      {step.status === 'todo' ? t('onboardingNotStarted') : null}
-                    </span>
-                  )}
+                    {isNext && canEdit ? (
+                      <Link
+                        to={meta.to}
+                        onClick={() => haptic('tap')}
+                        className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'mt-3')}
+                      >
+                        <span>{t('onboardingStartStep')}</span>
+                        <ArrowRightIcon
+                          aria-hidden="true"
+                          className="repix-icon-nudge size-4 rtl:-scale-x-100"
+                        />
+                      </Link>
+                    ) : null}
+                    {step.status === 'todo' && !isNext && canEdit ? (
+                      <Link
+                        to={meta.to}
+                        onClick={() => haptic('tap')}
+                        className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span>{t('onboardingStartStep')}</span>
+                        <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                      </Link>
+                    ) : null}
+                    {step.status === 'todo' && !canEdit ? (
+                      <p className="mt-1.5 text-xs font-medium text-muted-foreground">
+                        {t('onboardingNotStarted')}
+                      </p>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

@@ -20,6 +20,8 @@ export interface ListboxProps<TValue extends string> {
   disabled?: boolean;
   title?: string;
   size?: 'sm' | 'md';
+  /** Which trigger edge the menu lines up with; `end` keeps a wide menu inside a narrow trailing slot. */
+  align?: 'start' | 'end';
   className?: string;
   'aria-label'?: string;
 }
@@ -41,6 +43,7 @@ export function Listbox<TValue extends string>({
   onChange,
   disabled = false,
   title,
+  align = 'start',
   size = 'md',
   className,
   'aria-label': ariaLabel,
@@ -204,7 +207,11 @@ export function Listbox<TValue extends string>({
           aria-label={ariaLabel}
           aria-activedescendant={`${listId}-${String(activeIndex)}`}
           onKeyDown={handleListKeyDown}
-          className="repix-pop absolute start-0 z-30 mt-1.5 max-h-64 w-full min-w-44 overflow-y-auto rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-md outline-none"
+          className={cn(
+            'repix-pop absolute z-30',
+            align === 'end' ? 'end-0' : 'start-0',
+            ' mt-1.5 max-h-64 w-full min-w-44 overflow-y-auto rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-md outline-none',
+          )}
         >
           {options.map((option, index) => {
             const isSelected = option.value === value;

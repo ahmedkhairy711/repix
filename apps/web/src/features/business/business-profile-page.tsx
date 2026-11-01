@@ -13,11 +13,14 @@ import {
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { RestartIcon } from '@/components/ui/icons';
+import { AltArrowLeftIcon, AltArrowRightIcon, RestartIcon } from '@/components/ui/icons';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Listbox } from '@/components/ui/listbox';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/features/auth/auth-provider';
 import { getTimezoneOptions } from '@/features/workspace/timezone-options';
 import { ApiClientError } from '@/lib/api-client';
@@ -27,9 +30,51 @@ import type { MessageKey } from '@/lib/i18n/messages';
 import { businessApi } from './business-api';
 import { fieldErrorKey } from './field-errors';
 import { OpenStatusLabel } from './open-status-label';
+import { isProfileField, validateProfile, validateProfileField } from './profile-validation';
 import { WorkingHoursCard } from './working-hours-card';
 
 const DESCRIPTION_LIMIT = 500;
+
+const SECTIONS = ['basics', 'contact', 'location', 'region', 'hours'] as const;
+type Section = (typeof SECTIONS)[number];
+
+const SECTION_LABEL_KEYS: Record<Section, MessageKey> = {
+  basics: 'sectionBasics',
+  contact: 'sectionContact',
+  location: 'sectionLocation',
+  region: 'sectionRegion',
+  hours: 'sectionHours',
+};
+
+const SECTION_DESC_KEYS: Record<Section, MessageKey> = {
+  basics: 'sectionBasicsDesc',
+  contact: 'sectionContactDesc',
+  location: 'sectionLocationDesc',
+  region: 'sectionRegionDesc',
+  hours: 'sectionHoursDesc',
+};
+
+/** Which section shows each field, so an error can bring its section forward. */
+const FIELD_SECTIONS: Record<string, Section> = {
+  displayName: 'basics',
+  category: 'basics',
+  categoryCustomLabel: 'basics',
+  description: 'basics',
+  publicPhone: 'contact',
+  publicWhatsapp: 'contact',
+  businessEmail: 'contact',
+  website: 'contact',
+  governorateCity: 'location',
+  streetAddress: 'location',
+  mapLink: 'location',
+  defaultLanguage: 'region',
+  timezone: 'region',
+};
+
+function firstSectionWithError(errors: Record<string, string[]>): Section | null {
+  const sections = new Set(Object.keys(errors).map((field) => FIELD_SECTIONS[field]));
+  return SECTIONS.find((item) => sections.has(item)) ?? null;
+}
 
 const CATEGORY_LABEL_KEYS: Record<BusinessCategory, MessageKey> = {
   [BusinessCategory.ClinicMedical]: 'categoryClinic',
@@ -82,17 +127,27 @@ function Field({
   id,
   label,
   errorKey,
+  required,
+  hint,
   children,
 }: {
   id: string;
   label: string;
   errorKey: MessageKey | null;
+  required?: boolean;
+  /** A short clarification behind an info icon, only for fields that need one. */
+  hint?: string;
   children: ReactNode;
 }): ReactElement {
   const { t } = useLocale();
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor={id} required={required}>
+          {label}
+        </Label>
+        {hint ? <InfoTip label={`${t('moreInfoAbout')} ${label}`}>{hint}</InfoTip> : null}
+      </div>
       {children}
       {errorKey ? (
         <p id={`${id}-error`} role="alert" className="text-sm text-foreground">
@@ -153,6 +208,10 @@ function BusinessProfileContent({
   const [conflict, setConflict] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  // The dashboard links straight to working hours with `#hours`.
+  const [section, setSection] = useState<Section>(() =>
+    window.location.hash === '#hours' ? 'hours' : 'basics',
+  );
 
   const timezoneOptions = useMemo(() => getTimezoneOptions(), []);
 
@@ -217,17 +276,35 @@ function BusinessProfileContent({
   const currentProfile = profile;
   const errorKeyFor = (field: string): MessageKey | null => fieldErrorKey(fieldErrors[field]?.[0]);
 
+  /** Checks one field against the API's rules and updates only its message. */
+  function checkField(name: string, nextForm: FormState): void {
+    if (!isProfileField(name)) {
+      return;
+    }
+    const code = validateProfileField(name, nextForm);
+    setFieldErrors((current) => {
+      const { [name]: _previous, ...rest } = current;
+      return code ? { ...rest, [name]: [code] } : rest;
+    });
+  }
+
   function setField<TKey extends keyof FormState>(key: TKey, value: FormState[TKey]): void {
     setSaved(false);
-    setForm((current) => (current ? { ...current, [key]: value } : current));
+    const nextForm = { ...currentForm, [key]: value };
+    setForm(nextForm);
+    if (fieldErrors[key] || key === 'category') {
+      checkField(key, nextForm);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!currentForm.category) {
+    const problems = validateProfile(currentForm);
+    if (!currentForm.category || Object.keys(problems).length > 0) {
       haptic('error');
-      setFieldErrors({ category: ['CATEGORY_REQUIRED'] });
+      setFieldErrors(problems);
       setErrorMessage(t('errorFixFields'));
+      setSection(firstSectionWithError(problems) ?? section);
       return;
     }
 
@@ -260,6 +337,7 @@ function BusinessProfileContent({
         if (error.code === AuthErrorCode.ValidationError && error.details) {
           setFieldErrors(error.details);
           setErrorMessage(t('errorFixFields'));
+          setSection(firstSectionWithError(error.details) ?? section);
           return;
         }
       }
@@ -289,7 +367,18 @@ function BusinessProfileContent({
     'aria-invalid': errorKeyFor(name) ? true : undefined,
     'aria-describedby': errorKeyFor(name) ? `${inputId(name)}-error` : undefined,
     onChange: (event: { target: { value: string } }) => setField(name, event.target.value),
+    onBlur: () => checkField(name, currentForm),
   });
+
+  const sectionsWithErrors = new Set(
+    Object.keys(fieldErrors).flatMap((field) => {
+      const owner = FIELD_SECTIONS[field];
+      return owner ? [owner] : [];
+    }),
+  );
+  const sectionIndex = SECTIONS.indexOf(section);
+  const previousSection = SECTIONS[sectionIndex - 1] ?? null;
+  const nextSection = SECTIONS[sectionIndex + 1] ?? null;
 
   const categoryOptions = Object.values(BusinessCategory).map((value) => ({
     value,
@@ -327,179 +416,248 @@ function BusinessProfileContent({
         </Alert>
       ) : null}
 
-      <div className="grid grid-cols-1 items-start gap-3 lg:gap-4 xl:grid-cols-2">
-        {canEdit ? (
-          <Card>
-            <CardTitle>{t('businessDetailsHeading')}</CardTitle>
-            <form
-              onSubmit={(event) => {
-                void handleSubmit(event);
+      {canEdit ? (
+        <>
+          <SegmentedTabs
+            layout="scroll"
+            label={t('profileSectionsLabel')}
+            value={section}
+            attentionLabel={t('sectionNeedsAttention')}
+            options={SECTIONS.map((item) => ({
+              value: item,
+              label: t(SECTION_LABEL_KEYS[item]),
+              attention: sectionsWithErrors.has(item),
+            }))}
+            onChange={setSection}
+          />
+
+          {section === 'hours' ? (
+            <WorkingHoursCard
+              profile={profile}
+              canEdit={canEdit}
+              onSaved={(updated) => {
+                setProfile(updated);
               }}
-              noValidate
-              className="mt-4 space-y-4"
-            >
-              <Field
-                id={inputId('displayName')}
-                label={t('businessDisplayName')}
-                errorKey={errorKeyFor('displayName')}
+              onConflict={() => setConflict(true)}
+              onInsufficientRole={handleInsufficientRole}
+            />
+          ) : (
+            <Card key={section} className="repix-enter">
+              <CardTitle>{t(SECTION_LABEL_KEYS[section])}</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">{t(SECTION_DESC_KEYS[section])}</p>
+              <form
+                onSubmit={(event) => {
+                  void handleSubmit(event);
+                }}
+                noValidate
+                className="mt-5 space-y-4"
               >
-                <Input {...fieldProps('displayName')} required />
-              </Field>
+                {section === 'basics' ? (
+                  <>
+                    <Field
+                      id={inputId('displayName')}
+                      label={t('businessDisplayName')}
+                      required
+                      errorKey={errorKeyFor('displayName')}
+                    >
+                      <Input {...fieldProps('displayName')} required />
+                    </Field>
 
-              <Field
-                id={inputId('category')}
-                label={t('businessCategory')}
-                errorKey={errorKeyFor('category')}
-              >
-                <Listbox
-                  id={inputId('category')}
-                  value={currentForm.category}
-                  placeholder={t('businessCategoryPlaceholder')}
-                  options={categoryOptions}
-                  disabled={saving}
-                  onChange={(value) => setField('category', value)}
-                />
-              </Field>
+                    <Field
+                      id={inputId('category')}
+                      label={t('businessCategory')}
+                      errorKey={errorKeyFor('category')}
+                      required
+                    >
+                      <Listbox
+                        id={inputId('category')}
+                        value={currentForm.category}
+                        placeholder={t('businessCategoryPlaceholder')}
+                        options={categoryOptions}
+                        disabled={saving}
+                        onChange={(value) => setField('category', value)}
+                      />
+                    </Field>
 
-              {currentForm.category === BusinessCategory.Other ? (
-                <Field
-                  id={inputId('categoryCustomLabel')}
-                  label={t('businessCategoryCustom')}
-                  errorKey={errorKeyFor('categoryCustomLabel')}
-                >
-                  <Input {...fieldProps('categoryCustomLabel')} maxLength={60} />
-                </Field>
-              ) : null}
+                    {currentForm.category === BusinessCategory.Other ? (
+                      <Field
+                        id={inputId('categoryCustomLabel')}
+                        label={t('businessCategoryCustom')}
+                        errorKey={errorKeyFor('categoryCustomLabel')}
+                      >
+                        <Input {...fieldProps('categoryCustomLabel')} maxLength={60} />
+                      </Field>
+                    ) : null}
 
-              <Field
-                id={inputId('description')}
-                label={t('businessDescription')}
-                errorKey={errorKeyFor('description')}
-              >
-                <textarea
-                  id={inputId('description')}
-                  value={currentForm.description}
-                  disabled={saving}
-                  rows={3}
-                  maxLength={DESCRIPTION_LIMIT}
-                  onChange={(event) => setField('description', event.target.value)}
-                  className="flex w-full rounded-sm border border-input bg-card px-3.5 py-2.5 text-start text-sm text-foreground transition-[border-color] duration-(--duration-base) hover:border-muted-foreground/50 focus:border-primary disabled:cursor-not-allowed disabled:opacity-50"
-                />
-                <p className="text-end text-xs text-muted-foreground tabular-nums" dir="ltr">
-                  {`${String(currentForm.description.length)} / ${String(DESCRIPTION_LIMIT)}`}
-                </p>
-              </Field>
+                    <Field
+                      id={inputId('description')}
+                      label={t('businessDescription')}
+                      errorKey={errorKeyFor('description')}
+                    >
+                      <Textarea
+                        id={inputId('description')}
+                        value={currentForm.description}
+                        disabled={saving}
+                        rows={3}
+                        maxLength={DESCRIPTION_LIMIT}
+                        onChange={(event) => setField('description', event.target.value)}
+                      />
+                      <p className="text-end text-xs text-muted-foreground tabular-nums" dir="ltr">
+                        {`${String(currentForm.description.length)} / ${String(DESCRIPTION_LIMIT)}`}
+                      </p>
+                    </Field>
+                  </>
+                ) : null}
+                {section === 'contact' ? (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field
+                      id={inputId('publicPhone')}
+                      label={t('businessPhone')}
+                      errorKey={errorKeyFor('publicPhone')}
+                    >
+                      <Input
+                        {...fieldProps('publicPhone')}
+                        type="tel"
+                        dir="ltr"
+                        placeholder="010 1234 5678"
+                      />
+                    </Field>
+                    <Field
+                      id={inputId('publicWhatsapp')}
+                      label={t('businessWhatsapp')}
+                      hint={t('hintWhatsappNumber')}
+                      errorKey={errorKeyFor('publicWhatsapp')}
+                    >
+                      <Input
+                        {...fieldProps('publicWhatsapp')}
+                        type="tel"
+                        dir="ltr"
+                        placeholder="010 1234 5678"
+                      />
+                    </Field>
+                    <Field
+                      id={inputId('businessEmail')}
+                      label={t('businessEmail')}
+                      errorKey={errorKeyFor('businessEmail')}
+                    >
+                      <Input {...fieldProps('businessEmail')} type="email" dir="ltr" />
+                    </Field>
+                    <Field
+                      id={inputId('website')}
+                      label={t('businessWebsite')}
+                      errorKey={errorKeyFor('website')}
+                    >
+                      <Input {...fieldProps('website')} dir="ltr" placeholder="https://" />
+                    </Field>
+                  </div>
+                ) : null}
+                {section === 'location' ? (
+                  <>
+                    <Field
+                      id={inputId('governorateCity')}
+                      label={t('businessCity')}
+                      errorKey={errorKeyFor('governorateCity')}
+                    >
+                      <Input {...fieldProps('governorateCity')} maxLength={120} />
+                    </Field>
+                    <Field
+                      id={inputId('streetAddress')}
+                      label={t('businessAddress')}
+                      errorKey={errorKeyFor('streetAddress')}
+                    >
+                      <Input {...fieldProps('streetAddress')} maxLength={250} />
+                    </Field>
+                    <Field
+                      id={inputId('mapLink')}
+                      label={t('businessMapLink')}
+                      hint={t('hintMapLink')}
+                      errorKey={errorKeyFor('mapLink')}
+                    >
+                      <Input {...fieldProps('mapLink')} dir="ltr" placeholder="https://" />
+                    </Field>
+                  </>
+                ) : null}
+                {section === 'region' ? (
+                  <>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <Field
+                        id={inputId('defaultLanguage')}
+                        label={t('workspaceLanguageLabel')}
+                        errorKey={errorKeyFor('defaultLanguage')}
+                      >
+                        <Listbox
+                          id={inputId('defaultLanguage')}
+                          value={currentForm.defaultLanguage}
+                          disabled={saving}
+                          options={[
+                            { value: LanguageCode.Arabic, label: t('langArabic') },
+                            { value: LanguageCode.English, label: t('langEnglish') },
+                          ]}
+                          onChange={(value) => setField('defaultLanguage', value)}
+                        />
+                      </Field>
+                      <Field
+                        id={inputId('timezone')}
+                        label={t('workspaceTimezoneLabel')}
+                        errorKey={errorKeyFor('timezone')}
+                        hint={t('hintTimezone')}
+                      >
+                        <Listbox
+                          id={inputId('timezone')}
+                          value={currentForm.timezone}
+                          disabled={saving}
+                          options={[...new Set([currentProfile.timezone, ...timezoneOptions])].map(
+                            (zone) => ({ value: zone, label: zone }),
+                          )}
+                          onChange={(value) => setField('timezone', value)}
+                        />
+                      </Field>
+                    </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field
-                  id={inputId('publicPhone')}
-                  label={t('businessPhone')}
-                  errorKey={errorKeyFor('publicPhone')}
-                >
-                  <Input
-                    {...fieldProps('publicPhone')}
-                    type="tel"
-                    dir="ltr"
-                    placeholder="010 1234 5678"
-                  />
-                </Field>
-                <Field
-                  id={inputId('publicWhatsapp')}
-                  label={t('businessWhatsapp')}
-                  errorKey={errorKeyFor('publicWhatsapp')}
-                >
-                  <Input
-                    {...fieldProps('publicWhatsapp')}
-                    type="tel"
-                    dir="ltr"
-                    placeholder="010 1234 5678"
-                  />
-                </Field>
-                <Field
-                  id={inputId('businessEmail')}
-                  label={t('businessEmail')}
-                  errorKey={errorKeyFor('businessEmail')}
-                >
-                  <Input {...fieldProps('businessEmail')} type="email" dir="ltr" />
-                </Field>
-                <Field
-                  id={inputId('website')}
-                  label={t('businessWebsite')}
-                  errorKey={errorKeyFor('website')}
-                >
-                  <Input {...fieldProps('website')} dir="ltr" placeholder="https://" />
-                </Field>
-              </div>
+                    {currentForm.timezone !== currentProfile.timezone &&
+                    currentProfile.workingHours ? (
+                      <Alert variant="info">{t('businessTimezoneNotice')}</Alert>
+                    ) : null}
+                  </>
+                ) : null}
 
-              <Field
-                id={inputId('governorateCity')}
-                label={t('businessCity')}
-                errorKey={errorKeyFor('governorateCity')}
-              >
-                <Input {...fieldProps('governorateCity')} maxLength={120} />
-              </Field>
-              <Field
-                id={inputId('streetAddress')}
-                label={t('businessAddress')}
-                errorKey={errorKeyFor('streetAddress')}
-              >
-                <Input {...fieldProps('streetAddress')} maxLength={250} />
-              </Field>
-              <Field
-                id={inputId('mapLink')}
-                label={t('businessMapLink')}
-                errorKey={errorKeyFor('mapLink')}
-              >
-                <Input {...fieldProps('mapLink')} dir="ltr" placeholder="https://" />
-              </Field>
+                {errorMessage ? <Alert variant="error">{errorMessage}</Alert> : null}
+                {saved ? <Alert variant="success">{t('businessSaved')}</Alert> : null}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field
-                  id={inputId('defaultLanguage')}
-                  label={t('workspaceLanguageLabel')}
-                  errorKey={errorKeyFor('defaultLanguage')}
-                >
-                  <Listbox
-                    id={inputId('defaultLanguage')}
-                    value={currentForm.defaultLanguage}
-                    disabled={saving}
-                    options={[
-                      { value: LanguageCode.Arabic, label: t('langArabic') },
-                      { value: LanguageCode.English, label: t('langEnglish') },
-                    ]}
-                    onChange={(value) => setField('defaultLanguage', value)}
-                  />
-                </Field>
-                <Field
-                  id={inputId('timezone')}
-                  label={t('workspaceTimezoneLabel')}
-                  errorKey={errorKeyFor('timezone')}
-                >
-                  <Listbox
-                    id={inputId('timezone')}
-                    value={currentForm.timezone}
-                    disabled={saving}
-                    options={[...new Set([currentProfile.timezone, ...timezoneOptions])].map(
-                      (zone) => ({ value: zone, label: zone }),
-                    )}
-                    onChange={(value) => setField('timezone', value)}
-                  />
-                </Field>
-              </div>
-
-              {currentForm.timezone !== currentProfile.timezone && currentProfile.workingHours ? (
-                <Alert variant="info">{t('businessTimezoneNotice')}</Alert>
-              ) : null}
-              {errorMessage ? <Alert variant="error">{errorMessage}</Alert> : null}
-              {saved ? <Alert variant="success">{t('businessSaved')}</Alert> : null}
-
-              <Button type="submit" disabled={saving || conflict}>
-                {saving ? <Spinner /> : null}
-                <span>{saving ? t('savingAction') : t('businessSaveButton')}</span>
-              </Button>
-            </form>
-          </Card>
-        ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
+                  <div className="flex gap-2">
+                    {previousSection ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => setSection(previousSection)}
+                      >
+                        <AltArrowLeftIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+                        <span>{t('previousSection')}</span>
+                      </Button>
+                    ) : null}
+                    {nextSection ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setSection(nextSection)}
+                      >
+                        <span>{t('nextSection')}</span>
+                        <AltArrowRightIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+                      </Button>
+                    ) : null}
+                  </div>
+                  <Button type="submit" disabled={saving || conflict}>
+                    {saving ? <Spinner /> : null}
+                    <span>{saving ? t('savingAction') : t('businessSaveButton')}</span>
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          )}
+        </>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-3 lg:gap-4 xl:grid-cols-2">
           <Card>
             <CardTitle>{t('businessDetailsHeading')}</CardTitle>
             <dl className="mt-3 divide-y divide-border/70">
@@ -525,18 +683,17 @@ function BusinessProfileContent({
               <ReadOnlyRow label={t('workspaceTimezoneLabel')} value={profile.timezone} />
             </dl>
           </Card>
-        )}
-
-        <WorkingHoursCard
-          profile={profile}
-          canEdit={canEdit}
-          onSaved={(updated) => {
-            setProfile(updated);
-          }}
-          onConflict={() => setConflict(true)}
-          onInsufficientRole={handleInsufficientRole}
-        />
-      </div>
+          <WorkingHoursCard
+            profile={profile}
+            canEdit={canEdit}
+            onSaved={(updated) => {
+              setProfile(updated);
+            }}
+            onConflict={() => setConflict(true)}
+            onInsufficientRole={handleInsufficientRole}
+          />
+        </div>
+      )}
     </div>
   );
 }

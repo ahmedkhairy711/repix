@@ -9,6 +9,7 @@ import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
+import { LtrLine } from '@/components/ui/ltr-line';
 
 export interface WorkspaceSwitcherProps {
   activeWorkspace: WorkspaceSummaryDto;
@@ -132,7 +133,12 @@ export function WorkspaceSwitcher({
         className="repix-press inline-flex h-10 max-w-full min-w-0 items-center gap-2 rounded-sm border border-border bg-card px-2.5 text-start text-sm font-medium text-foreground transition-[background-color,border-color,transform] duration-(--duration-base) hover:border-primary/40 hover:bg-muted"
       >
         <BuildingsIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        <span className="min-w-0 truncate sm:max-w-44">{activeWorkspace.name}</span>
+        {/* Keeps the name at the start edge while it truncates in its own direction. */}
+        <span className="flex min-w-0 sm:max-w-44">
+          <span dir="auto" className="truncate">
+            {activeWorkspace.name}
+          </span>
+        </span>
         <AltArrowDownIcon
           aria-hidden="true"
           className={cn(
@@ -179,10 +185,12 @@ export function WorkspaceSwitcher({
                   )}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate">{ws.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground" dir="ltr">
-                      {ws.slug}
+                    <span className="flex">
+                      <span dir="auto" className="truncate">
+                        {ws.name}
+                      </span>
                     </span>
+                    <LtrLine className="text-xs text-muted-foreground">{ws.slug}</LtrLine>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="text-xs text-muted-foreground">

@@ -171,21 +171,24 @@ export function WorkingHoursCard({
             const dayErrorKey = fieldErrorKey(dayErrors[`hours.${weekday}`]?.[0]);
             return (
               <div key={weekday} className="py-3 first:pt-0">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[6rem_9rem_minmax(0,1fr)] sm:items-start sm:gap-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[6rem_minmax(0,1fr)] sm:items-start sm:gap-x-3">
                   <p className="text-sm font-medium text-foreground sm:pt-2.5">{dayLabel}</p>
                   <Listbox
                     aria-label={`${t('hoursModeLabel')} ${dayLabel}`}
                     value={day.mode}
                     options={modeOptions}
                     disabled={saving}
+                    className="sm:max-w-48"
                     onChange={(mode) => changeMode(weekday, mode)}
                   />
                   {day.mode === 'ranges' ? (
-                    <div className="space-y-2">
+                    // Times get their own line under the mode, so they keep a readable width.
+                    <div className="space-y-2 sm:col-start-2">
                       {day.ranges.map((range, index) => (
                         <div
                           key={index === 0 ? 'first' : 'second'}
-                          className="flex items-center gap-2"
+                          // Every row keeps the delete column, so both periods line up exactly.
+                          className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem] items-center gap-2"
                           dir="ltr"
                         >
                           <Input
@@ -193,7 +196,7 @@ export function WorkingHoursCard({
                             aria-label={`${dayLabel} ${t('hoursOpensLabel')} ${String(index + 1)}`}
                             value={range.open}
                             disabled={saving}
-                            className="min-w-0 flex-1 px-2.5"
+                            className="min-w-0 px-2.5"
                             onChange={(event) =>
                               updateDay(weekday, {
                                 mode: 'ranges',
@@ -208,7 +211,7 @@ export function WorkingHoursCard({
                             aria-label={`${dayLabel} ${t('hoursClosesLabel')} ${String(index + 1)}`}
                             value={range.close}
                             disabled={saving}
-                            className="min-w-0 flex-1 px-2.5"
+                            className="min-w-0 px-2.5"
                             onChange={(event) =>
                               updateDay(weekday, {
                                 mode: 'ranges',
@@ -227,7 +230,7 @@ export function WorkingHoursCard({
                               size="sm"
                               aria-label={`${t('hoursRemovePeriod')} ${dayLabel}`}
                               disabled={saving}
-                              className="w-9 shrink-0 px-0"
+                              className="w-9 px-0"
                               onClick={() =>
                                 updateDay(weekday, {
                                   mode: 'ranges',
@@ -240,7 +243,9 @@ export function WorkingHoursCard({
                                 className="repix-icon-pop size-4 text-error"
                               />
                             </Button>
-                          ) : null}
+                          ) : (
+                            <span aria-hidden="true" />
+                          )}
                         </div>
                       ))}
                       {day.ranges.length === 1 ? (

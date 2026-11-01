@@ -34,10 +34,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Listbox } from '@/components/ui/listbox';
+import { LtrLine } from '@/components/ui/ltr-line';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiClientError } from '@/lib/api-client';
 import { haptic } from '@/lib/haptics';
+import { isValidEmail } from '@/lib/validation';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
@@ -221,9 +223,9 @@ function TeamWorkspaceContent({
     event.preventDefault();
 
     const trimmedEmail = inviteEmail.trim().toLowerCase();
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+    if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
       haptic('error');
-      setActionError(t('requiredFieldsError'));
+      setActionError(t(trimmedEmail ? 'errorInvalidEmail' : 'requiredFieldsError'));
       return;
     }
 
@@ -459,9 +461,9 @@ function TeamWorkspaceContent({
                                   </span>
                                 ) : null}
                               </div>
-                              <p className="truncate text-xs text-muted-foreground" dir="ltr">
+                              <LtrLine className="text-xs text-muted-foreground">
                                 {member.email}
-                              </p>
+                              </LtrLine>
                             </div>
                           </div>
 
@@ -634,12 +636,9 @@ function TeamWorkspaceContent({
                           <InsetRowCard>
                             <div className="flex flex-wrap items-center justify-between gap-3">
                               <div className="min-w-0 flex-1 basis-44">
-                                <p
-                                  dir="ltr"
-                                  className="truncate text-start text-sm font-medium text-foreground"
-                                >
+                                <LtrLine className="text-sm font-medium text-foreground">
                                   {invite.email}
-                                </p>
+                                </LtrLine>
                                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                                   <span>{t(ROLE_LABEL_KEYS[invite.role])}</span>
                                   <span className="inline-flex items-center gap-1">

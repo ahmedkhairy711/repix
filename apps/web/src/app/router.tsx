@@ -4,6 +4,8 @@ import { RepixMark } from '@/components/brand/repix-logo';
 import { LoginPage } from '@/features/auth/login-page';
 import { useAuth } from '@/features/auth/auth-provider';
 import { BusinessProfilePage } from '@/features/business/business-profile-page';
+import { InboxPage } from '@/features/inbox/inbox-page';
+import { LeadsPage } from '@/features/leads/leads-page';
 import { AcceptInvitationPage } from '@/features/team/accept-invitation-page';
 import { TeamPage } from '@/features/team/team-page';
 import { CreateWorkspacePage } from '@/features/workspace/create-workspace-page';
@@ -80,6 +82,8 @@ export function AppRoutes(): ReactElement {
       <Route element={<WorkspaceRequiredRoute />}>
         <Route path="/app" element={<WorkspaceLayout />}>
           <Route index element={<WorkspaceOverviewPage />} />
+          <Route path="inbox" element={<InboxPage />} />
+          <Route path="leads" element={<LeadsPage />} />
           <Route path="team" element={<TeamPage />} />
           <Route path="settings/business" element={<BusinessProfilePage />} />
         </Route>

@@ -169,6 +169,7 @@ describe('BusinessProfilePage', () => {
     );
     renderPage('owner');
 
+    await user.click(await screen.findByRole('tab', { name: 'Working hours' }));
     await user.click(await screen.findByRole('button', { name: 'Save hours' }));
 
     expect(save).toHaveBeenCalledWith('ws-1', { expectedHoursVersion: 2, hours: HOURS });
@@ -185,5 +186,25 @@ describe('BusinessProfilePage', () => {
     load.mockResolvedValue(PROFILE);
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByLabelText('Business name')).toBeInTheDocument();
+  });
+
+  it('splits editing into sections and brings forward the section with an error', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(businessApi, 'getProfile').mockResolvedValue(PROFILE);
+    const save = vi.spyOn(businessApi, 'updateProfile');
+    renderPage('owner');
+
+    await screen.findByLabelText('Business name');
+    expect(screen.queryByLabelText('Business email')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    const email = await screen.findByLabelText('Business email');
+    await user.type(email, 'hello@clinic');
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Save details' }));
+
+    expect(save).not.toHaveBeenCalled();
+    expect(await screen.findByLabelText('Business email')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('tab', { name: /Contact.*needs attention/ })).toBeInTheDocument();
   });
 });

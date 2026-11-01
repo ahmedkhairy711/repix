@@ -527,6 +527,63 @@
   animation: repix-icon-success var(--duration-slow) var(--ease-spring) both;
 }
 
+/* Progress fill grows from the inline-start edge on first paint. */
+@keyframes repix-progress-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.repix-progress-fill {
+  transform-origin: left center;
+  animation: repix-progress-grow 900ms var(--ease-out-soft) both;
+}
+
+[dir='rtl'] .repix-progress-fill {
+  transform-origin: right center;
+}
+
+/* Stroke and plate colors for the hero figure, drawn on the navy brand panel. */
+.repix-flow {
+  --flow-plate: color-mix(in oklab, var(--color-navy-950) 90%, white);
+  --flow-plate-shade: color-mix(in oklab, var(--color-navy-950) 80%, black);
+  --flow-plate-side: color-mix(in oklab, var(--color-navy-950) 70%, black);
+  --flow-hi: rgb(255 255 255 / 0.95);
+  --flow-edge: rgb(255 255 255 / 0.55);
+  --flow-mid: rgb(255 255 255 / 0.32);
+  --flow-lo: rgb(255 255 255 / 0.2);
+  --flow-accent: var(--color-purple-300);
+  --flow-success: var(--color-success);
+}
+
+/* The same figure on cards and empty states, in either theme. */
+.repix-flow-surface {
+  --flow-plate: var(--card);
+  --flow-plate-shade: color-mix(in oklab, var(--card) 88%, var(--foreground));
+  --flow-plate-side: color-mix(in oklab, var(--card) 80%, var(--foreground));
+  --flow-hi: var(--foreground);
+  --flow-edge: color-mix(in oklab, var(--foreground) 45%, transparent);
+  --flow-mid: color-mix(in oklab, var(--foreground) 28%, transparent);
+  --flow-lo: color-mix(in oklab, var(--foreground) 18%, transparent);
+  --flow-accent: var(--primary);
+  --flow-success: var(--color-success);
+}
+
+/* A soft halo on the step that is up next. */
+@keyframes repix-step-halo {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--primary) 0%, transparent);
+  }
+}
+
+.repix-step-current {
+  animation: repix-step-halo 2.4s var(--ease-out-soft) infinite;
+}
+
 .repix-icon-nudge,
 .repix-icon-pop,
 .repix-icon-spin {

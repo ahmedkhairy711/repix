@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { LtrLine } from '@/components/ui/ltr-line';
 import { ArrowRightIcon, Logout2Icon } from '@/components/ui/icons';
 import { Spinner } from '@/components/ui/spinner';
 import { AuthCardLayout } from '@/features/auth/auth-card-layout';
@@ -104,9 +105,9 @@ export function AcceptInvitationPage(): ReactElement {
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/70 p-4">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-muted-foreground">{t('signedInAsLabel')}</p>
-                  <p className="mt-0.5 truncate text-sm font-semibold text-foreground" dir="ltr">
+                  <LtrLine className="mt-0.5 text-sm font-semibold text-foreground">
                     {session.user.email}
-                  </p>
+                  </LtrLine>
                 </div>
 
                 <Button
