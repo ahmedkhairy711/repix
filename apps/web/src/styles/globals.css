@@ -519,6 +519,15 @@
   animation-name: repix-drawer-in-rtl;
 }
 
+/* An end-edge panel enters from the opposite side. */
+.repix-drawer-end[open] {
+  animation-name: repix-drawer-in-rtl;
+}
+
+[dir='rtl'] .repix-drawer-end[open] {
+  animation-name: repix-drawer-in;
+}
+
 .repix-icon-swap {
   animation: repix-icon-swap var(--duration-slow) var(--ease-spring) both;
 }

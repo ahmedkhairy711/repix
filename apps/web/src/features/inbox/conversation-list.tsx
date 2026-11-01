@@ -6,8 +6,8 @@ import { Alert } from '@/components/ui/alert';
 import { UserAvatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { CountBadge } from '@/components/ui/count-badge';
-import { MagnifierIcon, RestartIcon } from '@/components/ui/icons';
-import { Input } from '@/components/ui/input';
+import { RestartIcon } from '@/components/ui/icons';
+import { SearchInput } from '@/components/ui/search-input';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Spinner } from '@/components/ui/spinner';
 import { haptic } from '@/lib/haptics';
@@ -263,20 +263,13 @@ export function ConversationList({
           <h1 className="text-lg font-semibold text-foreground">{t('inboxTitle')}</h1>
           <NotificationsToggle />
         </div>
-        <div className="relative">
-          <MagnifierIcon
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            aria-label={t('inboxSearchLabel')}
-            placeholder={t('inboxSearchPlaceholder')}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="h-10 ps-9"
-          />
-        </div>
+        <SearchInput
+          aria-label={t('inboxSearchLabel')}
+          placeholder={t('inboxSearchPlaceholder')}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="h-10"
+        />
         <SegmentedTabs
           label={t('inboxStatusFilterLabel')}
           value={status}

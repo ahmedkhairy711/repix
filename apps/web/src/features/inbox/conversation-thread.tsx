@@ -13,7 +13,7 @@ import {
 import { Alert } from '@/components/ui/alert';
 import { UserAvatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { AltArrowLeftIcon, PlaneIcon, RestartIcon, TargetIcon } from '@/components/ui/icons';
+import { AltArrowLeftIcon, PlaneIcon, RestartIcon, UserHandUpIcon } from '@/components/ui/icons';
 import { Listbox } from '@/components/ui/listbox';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -322,7 +322,7 @@ export function ConversationThread({
             }}
             className="shrink-0 px-2.5 sm:px-3"
           >
-            <TargetIcon aria-hidden="true" className="size-4" />
+            <UserHandUpIcon aria-hidden="true" className="size-4" />
             <span className="hidden sm:inline">{t('leadOpenButton')}</span>
           </Button>
           <Listbox

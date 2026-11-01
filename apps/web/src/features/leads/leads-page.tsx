@@ -7,13 +7,18 @@ import { UserAvatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { RestartIcon } from '@/components/ui/icons';
-import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { ListIcon, RestartIcon } from '@/components/ui/icons';
+import { SegmentedTabs, type SegmentedTabOption } from '@/components/ui/segmented-tabs';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { leadsApi } from './leads-api';
-import { LEAD_STATUS_BADGES, LEAD_STATUS_KEYS, LEAD_STATUS_ORDER } from './lead-status';
+import {
+  LEAD_STATUS_BADGES,
+  LEAD_STATUS_ICONS,
+  LEAD_STATUS_KEYS,
+  LEAD_STATUS_ORDER,
+} from './lead-status';
 
 const ALL = 'all';
 
@@ -64,9 +69,13 @@ function LeadsContent({ workspaceId }: { workspaceId: string }): ReactElement {
 
   const ready = state?.key === key ? state : null;
   const filter: LeadStatus | typeof ALL = status ?? ALL;
-  const tabs: { value: LeadStatus | typeof ALL; label: string }[] = [
-    { value: ALL, label: t('leadsAll') },
-    ...LEAD_STATUS_ORDER.map((value) => ({ value, label: t(LEAD_STATUS_KEYS[value]) })),
+  const tabs: SegmentedTabOption<LeadStatus | typeof ALL>[] = [
+    { value: ALL, label: t('leadsAll'), icon: ListIcon },
+    ...LEAD_STATUS_ORDER.map((value) => ({
+      value,
+      label: t(LEAD_STATUS_KEYS[value]),
+      icon: LEAD_STATUS_ICONS[value],
+    })),
   ];
   const updatedFormat = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
     day: 'numeric',

@@ -1,39 +1,18 @@
 import { AuthErrorCode, WEEKDAYS } from '@repix/contracts';
-import type { BusinessProfileDto, DayHours, Weekday, WeeklyHours } from '@repix/contracts';
+import type { BusinessProfileDto, Weekday, WeeklyHours } from '@repix/contracts';
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
-import { AddCircleIcon, TrashBinMinimalisticIcon } from '@/components/ui/icons';
-import { Input } from '@/components/ui/input';
-import { Listbox } from '@/components/ui/listbox';
+import { ALL_CLOSED_HOURS, WeeklyHoursEditor } from '@/components/weekly-hours-editor';
 import { Spinner } from '@/components/ui/spinner';
+import { formatClock } from '@/lib/format-clock';
 import { ApiClientError } from '@/lib/api-client';
 import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
+import { orderedWeekdays, WEEKDAY_LABEL_KEYS } from '@/lib/i18n/weekdays';
 import { businessApi } from './business-api';
-import { fieldErrorKey } from './field-errors';
-import { formatClock, WEEKDAY_LABEL_KEYS } from './open-status-label';
-
-type DayMode = DayHours['mode'];
-
-const ALL_CLOSED: WeeklyHours = {
-  sun: { mode: 'closed' },
-  mon: { mode: 'closed' },
-  tue: { mode: 'closed' },
-  wed: { mode: 'closed' },
-  thu: { mode: 'closed' },
-  fri: { mode: 'closed' },
-  sat: { mode: 'closed' },
-};
-
-const DEFAULT_RANGE = { open: '10:00', close: '18:00' };
-const SECOND_RANGE = { open: '19:00', close: '22:00' };
-
-/** Display order only: Saturday first in Arabic, Sunday first in English. */
-export function orderedWeekdays(locale: string): readonly Weekday[] {
-  return locale === 'ar' ? ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'] : WEEKDAYS;
-}
+import { fieldErrorKey } from '@/lib/field-errors';
 
 export interface WorkingHoursCardProps {
   profile: BusinessProfileDto;
@@ -51,7 +30,7 @@ export function WorkingHoursCard({
   onInsufficientRole,
 }: WorkingHoursCardProps): ReactElement {
   const { locale, t } = useLocale();
-  const [hours, setHours] = useState<WeeklyHours>(profile.workingHours ?? ALL_CLOSED);
+  const [hours, setHours] = useState<WeeklyHours>(profile.workingHours ?? ALL_CLOSED_HOURS);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -64,19 +43,12 @@ export function WorkingHoursCard({
     }
   }, []);
 
-  const modeOptions: { value: DayMode; label: string }[] = [
-    { value: 'closed', label: t('hoursModeClosed') },
-    { value: 'ranges', label: t('hoursModeRanges') },
-    { value: 'open24', label: t('hoursModeOpen24') },
-  ];
-
-  function updateDay(weekday: Weekday, day: DayHours): void {
-    setSaved(false);
-    setHours((current) => ({ ...current, [weekday]: day }));
-  }
-
-  function changeMode(weekday: Weekday, mode: DayMode): void {
-    updateDay(weekday, mode === 'ranges' ? { mode, ranges: [DEFAULT_RANGE] } : { mode });
+  const dayErrorMessages: Partial<Record<Weekday, string>> = {};
+  for (const weekday of WEEKDAYS) {
+    const key = fieldErrorKey(dayErrors[`hours.${weekday}`]?.[0]);
+    if (key) {
+      dayErrorMessages[weekday] = t(key);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -164,122 +136,17 @@ export function WorkingHoursCard({
         noValidate
         className="mt-4"
       >
-        <div className="divide-y divide-border/70">
-          {orderedWeekdays(locale).map((weekday) => {
-            const day = hours[weekday];
-            const dayLabel = t(WEEKDAY_LABEL_KEYS[weekday]);
-            const dayErrorKey = fieldErrorKey(dayErrors[`hours.${weekday}`]?.[0]);
-            return (
-              <div key={weekday} className="py-3 first:pt-0">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[6rem_minmax(0,1fr)] sm:items-start sm:gap-x-3">
-                  <p className="text-sm font-medium text-foreground sm:pt-2.5">{dayLabel}</p>
-                  <Listbox
-                    aria-label={`${t('hoursModeLabel')} ${dayLabel}`}
-                    value={day.mode}
-                    options={modeOptions}
-                    disabled={saving}
-                    className="sm:max-w-48"
-                    onChange={(mode) => changeMode(weekday, mode)}
-                  />
-                  {day.mode === 'ranges' ? (
-                    // Times get their own line under the mode, so they keep a readable width.
-                    <div className="space-y-2 sm:col-start-2">
-                      {day.ranges.map((range, index) => (
-                        <div
-                          key={index === 0 ? 'first' : 'second'}
-                          // Every row keeps the delete column, so both periods line up exactly.
-                          className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem] items-center gap-2"
-                          dir="ltr"
-                        >
-                          <Input
-                            type="time"
-                            aria-label={`${dayLabel} ${t('hoursOpensLabel')} ${String(index + 1)}`}
-                            value={range.open}
-                            disabled={saving}
-                            className="min-w-0 px-2.5"
-                            onChange={(event) =>
-                              updateDay(weekday, {
-                                mode: 'ranges',
-                                ranges: day.ranges.map((item, position) =>
-                                  position === index ? { ...item, open: event.target.value } : item,
-                                ),
-                              })
-                            }
-                          />
-                          <Input
-                            type="time"
-                            aria-label={`${dayLabel} ${t('hoursClosesLabel')} ${String(index + 1)}`}
-                            value={range.close}
-                            disabled={saving}
-                            className="min-w-0 px-2.5"
-                            onChange={(event) =>
-                              updateDay(weekday, {
-                                mode: 'ranges',
-                                ranges: day.ranges.map((item, position) =>
-                                  position === index
-                                    ? { ...item, close: event.target.value }
-                                    : item,
-                                ),
-                              })
-                            }
-                          />
-                          {index === 1 ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              aria-label={`${t('hoursRemovePeriod')} ${dayLabel}`}
-                              disabled={saving}
-                              className="w-9 px-0"
-                              onClick={() =>
-                                updateDay(weekday, {
-                                  mode: 'ranges',
-                                  ranges: day.ranges.slice(0, 1),
-                                })
-                              }
-                            >
-                              <TrashBinMinimalisticIcon
-                                aria-hidden="true"
-                                className="repix-icon-pop size-4 text-error"
-                              />
-                            </Button>
-                          ) : (
-                            <span aria-hidden="true" />
-                          )}
-                        </div>
-                      ))}
-                      {day.ranges.length === 1 ? (
-                        <button
-                          type="button"
-                          aria-label={`${t('hoursAddPeriod')} ${dayLabel}`}
-                          disabled={saving}
-                          onClick={() => {
-                            haptic('tap');
-                            updateDay(weekday, {
-                              mode: 'ranges',
-                              ranges: [...day.ranges, SECOND_RANGE],
-                            });
-                          }}
-                          className="repix-press inline-flex min-h-9 items-center gap-1.5 rounded-xs text-xs font-medium text-primary hover:underline"
-                        >
-                          <AddCircleIcon aria-hidden="true" className="repix-icon-spin size-4" />
-                          <span>{t('hoursAddPeriod')}</span>
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-                {dayErrorKey ? (
-                  <p role="alert" className="mt-1.5 text-sm text-foreground">
-                    {t(dayErrorKey)}
-                  </p>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+        <WeeklyHoursEditor
+          value={hours}
+          disabled={saving}
+          errors={dayErrorMessages}
+          onChange={(next) => {
+            setSaved(false);
+            setHours(next);
+          }}
+        />
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-2 space-y-3">
           {errorMessage ? <Alert variant="error">{errorMessage}</Alert> : null}
           {saved ? <Alert variant="success">{t('hoursSaved')}</Alert> : null}
           <Button type="submit" disabled={saving}>

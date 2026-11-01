@@ -1,5 +1,12 @@
 import { LeadStatus } from '@repix/contracts';
 import type { BadgeProps } from '@/components/ui/badge';
+import {
+  BoltIcon,
+  CloseCircleIcon,
+  CupStarIcon,
+  PhoneCallingIcon,
+  VerifiedCheckIcon,
+} from '@/components/ui/icons';
 import type { MessageKey } from '@/lib/i18n/messages';
 
 export const LEAD_STATUS_ORDER: LeadStatus[] = [
@@ -25,4 +32,12 @@ export const LEAD_STATUS_BADGES: Record<LeadStatus, NonNullable<BadgeProps['vari
   qualified: 'warning',
   won: 'success',
   lost: 'outline',
+};
+
+export const LEAD_STATUS_ICONS: Record<LeadStatus, typeof BoltIcon> = {
+  new: BoltIcon,
+  contacted: PhoneCallingIcon,
+  qualified: VerifiedCheckIcon,
+  won: CupStarIcon,
+  lost: CloseCircleIcon,
 };
