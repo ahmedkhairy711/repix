@@ -62,3 +62,13 @@ Canonical implementation lives in [`apps/web/src/styles/globals.css`](../../apps
   - `--font-sans`: `'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif`
   - `--font-arabic`: `'IBM Plex Sans Arabic', 'Inter', ui-sans-serif, system-ui, sans-serif`
   - Weights: `400` (Regular), `500` (Medium), `600` (Semibold), `700` (Bold).
+
+## Motion
+
+| Token             | Value                               | Use                     |
+| :---------------- | :---------------------------------- | :---------------------- |
+| `--duration-fast` | `120ms`                             | Press response          |
+| `--duration-base` | `200ms`                             | Hover and state changes |
+| `--duration-slow` | `360ms`                             | Entrances               |
+| `--ease-out-soft` | `cubic-bezier(0.22, 1, 0.36, 1)`    | Default easing          |
+| `--ease-spring`   | `cubic-bezier(0.34, 1.56, 0.64, 1)` | Icon feedback           |

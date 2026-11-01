@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
-import { RepixLogo } from '@/components/brand/repix-logo';
+import { RepixMark } from '@/components/brand/repix-logo';
 import { LoginPage } from '@/features/auth/login-page';
 import { useAuth } from '@/features/auth/auth-provider';
+import { BusinessProfilePage } from '@/features/business/business-profile-page';
 import { AcceptInvitationPage } from '@/features/team/accept-invitation-page';
 import { TeamPage } from '@/features/team/team-page';
 import { CreateWorkspacePage } from '@/features/workspace/create-workspace-page';
@@ -13,7 +14,7 @@ function SessionBootstrapScreen(): ReactElement {
   const { t } = useLocale();
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6">
-      <RepixLogo className="h-11" animate="pulse" />
+      <RepixMark className="h-14" animate="assemble" decorative />
       <output aria-live="polite" className="text-sm font-medium text-muted-foreground">
         {t('loadingSession')}
       </output>
@@ -80,6 +81,7 @@ export function AppRoutes(): ReactElement {
         <Route path="/app" element={<WorkspaceLayout />}>
           <Route index element={<WorkspaceOverviewPage />} />
           <Route path="team" element={<TeamPage />} />
+          <Route path="settings/business" element={<BusinessProfilePage />} />
         </Route>
       </Route>
 

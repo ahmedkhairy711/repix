@@ -19,3 +19,5 @@ Tracks Execution Plan v2 §21. Do **not** assume `TBD` items inside code; resolv
 | Hosting vendor & region                       | **TBD**                  | Production deploy         | Dockerized modular monolith + managed PostgreSQL & Redis                                  |
 | Egyptian PDPL (Law 151/2020) legal review     | **Pending**              | Commercial Pilot with PII | Mandatory legal review before commercial personal data processing                         |
 | Domain & trademark clearance ("Repix")        | **Pending**              | Public launch             | Working brand name until legal/domain check completes                                     |
+| Icon library                                  | **Resolved**             | `005-ui-refresh`          | `@solar-icons/react` (linear) through `components/ui/icons.ts`; replaces `lucide-react`   |
+| Haptic feedback scope                         | **Resolved**             | `005-ui-refresh`          | Web Vibration API on Android only; iOS and desktop use visual press feedback              |

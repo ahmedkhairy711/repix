@@ -46,6 +46,11 @@ All colors, radii, and fonts are defined in [`src/styles/globals.css`](./src/sty
   - Do not mix 5+ radii on a single screen.
 - **Spacing:** Follow the 8pt scale (`4, 8, 12, 16, 24, 32, 40, 48, 64` px). Keep dashboards calm and high-signal; avoid decorative vanity charts or glassmorphism clutter.
 
+- **Icons:** Import interface icons only from `src/components/ui/icons.ts` (Solar, linear weight). Add new icons there; do not import `@solar-icons/react` elsewhere.
+- **Motion:** Use the `--duration-*` and `--ease-*` tokens and `repix-*` utilities in `globals.css`. Hover motion stays inside `(hover: hover)`, and every movement must stop under `prefers-reduced-motion`.
+- **Haptics:** Use `haptic()` from `src/lib/haptics.ts`. Vibration works on Android only, so it never carries meaning alone.
+- **No filler UI:** Never show placeholder metrics, status for unbuilt features, fabricated conversations, or internal vocabulary (tenant, slug, grounded) to users. A screen shows only what is true and usable today.
+
 ## 3. First-Class Arabic (RTL) & English (LTR)
 
 Repix targets Egypt first — Arabic RTL and English LTR must both feel native:

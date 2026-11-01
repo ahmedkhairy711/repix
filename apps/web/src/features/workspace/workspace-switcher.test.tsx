@@ -84,6 +84,6 @@ describe('WorkspaceSwitcher (US3)', () => {
     await waitFor(() => {
       expect(switchSpy).toHaveBeenCalledWith('ws-2');
     });
-    expect(screen.getByText(/Active workspace: Alexandria Branch/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Alexandria Branch/i })).toBeInTheDocument();
   });
 });

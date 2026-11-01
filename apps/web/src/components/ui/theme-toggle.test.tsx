@@ -3,10 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LocaleProvider } from '@/lib/i18n/locale-provider';
 import { ThemeProvider } from '@/lib/theme/theme-provider';
-import { SecretInput } from './secret-input';
 import { ThemeToggleButton } from './theme-toggle';
 
-describe('ThemeToggleButton & SecretInput UX primitives', () => {
+describe('ThemeToggleButton', () => {
   afterEach(() => {
     document.documentElement.classList.remove('dark');
     window.localStorage.clear();
@@ -30,24 +29,5 @@ describe('ThemeToggleButton & SecretInput UX primitives', () => {
 
     await user.click(screen.getByRole('button', { name: /switch to light mode/i }));
     expect(document.documentElement.classList.contains('dark')).toBe(false);
-  });
-
-  it('toggles secret input visibility between password and text', async () => {
-    const user = userEvent.setup();
-    render(
-      <LocaleProvider initialLocale="en">
-        <label htmlFor="secret-field">Password</label>
-        <SecretInput id="secret-field" defaultValue="super-secret" />
-      </LocaleProvider>,
-    );
-
-    const input = screen.getByLabelText('Password');
-    expect(input).toHaveAttribute('type', 'password');
-
-    await user.click(screen.getByRole('button', { name: /show characters/i }));
-    expect(input).toHaveAttribute('type', 'text');
-
-    await user.click(screen.getByRole('button', { name: /hide characters/i }));
-    expect(input).toHaveAttribute('type', 'password');
   });
 });

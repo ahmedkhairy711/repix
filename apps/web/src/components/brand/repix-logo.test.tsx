@@ -16,12 +16,12 @@ describe('RepixLogo & RepixMark vector system', () => {
     expect(container.querySelector('.repix-wordmark-dot')).toBeInTheDocument();
   });
 
-  it('supports decorative icon-only mark and pulse animation state without duplicate titles', () => {
-    const { container } = render(<RepixMark decorative animate="pulse" variant="inverted" />);
+  it('supports decorative icon-only mark and assemble animation state without duplicate titles', () => {
+    const { container } = render(<RepixMark decorative animate="assemble" variant="inverted" />);
 
     const svg = container.querySelector('svg');
     expect(svg).toHaveAttribute('aria-hidden', 'true');
-    expect(svg).toHaveClass('repix-animate-pulse');
+    expect(svg).toHaveClass('repix-animate-assemble');
     expect(container.querySelector('title')).not.toBeInTheDocument();
   });
 });

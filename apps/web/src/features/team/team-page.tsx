@@ -6,20 +6,6 @@ import {
   type WorkspaceMemberDto,
 } from '@repix/contracts';
 import {
-  Check,
-  Clock,
-  Copy,
-  Crown,
-  Headphones,
-  Loader2,
-  Mail,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Trash2,
-  UserPlus,
-} from 'lucide-react';
-import {
   useCallback,
   useEffect,
   useMemo,
@@ -32,11 +18,26 @@ import { UserAvatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle, InsetRowCard } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import {
+  CheckIcon,
+  ClockCircleIcon,
+  CopyIcon,
+  CrownIcon,
+  HeadphonesRoundIcon,
+  LetterIcon,
+  RestartIcon,
+  ShieldUserIcon,
+  TrashBinMinimalisticIcon,
+  UserPlusIcon,
+} from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
+import { Listbox } from '@/components/ui/listbox';
+import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiClientError } from '@/lib/api-client';
+import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
@@ -50,21 +51,11 @@ const ROLE_LABEL_KEYS: Record<TenantRole, MessageKey> = {
   [TenantRole.Agent]: 'roleAgent',
 };
 
-function toTenantRole(value: string): TenantRole {
-  if (value === TenantRole.Owner) {
-    return TenantRole.Owner;
-  }
-  if (value === TenantRole.Admin) {
-    return TenantRole.Admin;
-  }
-  return TenantRole.Agent;
-}
-
 function RoleBadge({ role, label }: { role: TenantRole; label: string }): ReactElement {
   if (role === TenantRole.Owner) {
     return (
       <Badge variant="navy">
-        <Crown aria-hidden="true" className="size-3 text-purple-300" />
+        <CrownIcon aria-hidden="true" className="size-3.5 text-purple-300" />
         <span>{label}</span>
       </Badge>
     );
@@ -72,14 +63,14 @@ function RoleBadge({ role, label }: { role: TenantRole; label: string }): ReactE
   if (role === TenantRole.Admin) {
     return (
       <Badge variant="secondary">
-        <ShieldCheck aria-hidden="true" className="size-3 text-primary" />
+        <ShieldUserIcon aria-hidden="true" className="size-3.5 text-primary" />
         <span>{label}</span>
       </Badge>
     );
   }
   return (
     <Badge variant="info">
-      <Headphones aria-hidden="true" className="size-3 text-info" />
+      <HeadphonesRoundIcon aria-hidden="true" className="size-3.5 text-info" />
       <span>{label}</span>
     </Badge>
   );
@@ -141,6 +132,7 @@ function TeamWorkspaceContent({
   // Per-row mutation states
   const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
+  const [memberPendingRemoval, setMemberPendingRemoval] = useState<WorkspaceMemberDto | null>(null);
   const [revokingInviteId, setRevokingInviteId] = useState<string | null>(null);
 
   const mapDomainError = useCallback(
@@ -230,6 +222,7 @@ function TeamWorkspaceContent({
 
     const trimmedEmail = inviteEmail.trim().toLowerCase();
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      haptic('error');
       setActionError(t('requiredFieldsError'));
       return;
     }
@@ -243,6 +236,7 @@ function TeamWorkspaceContent({
         email: trimmedEmail,
         role: inviteRole,
       });
+      haptic('success');
       setCreatedInvite(created);
       setInviteEmail('');
       setInvitations((prev) => {
@@ -250,6 +244,7 @@ function TeamWorkspaceContent({
         return [created, ...filtered];
       });
     } catch (error: unknown) {
+      haptic('error');
       setActionError(mapDomainError(error));
     } finally {
       setInviting(false);
@@ -259,6 +254,7 @@ function TeamWorkspaceContent({
   async function handleCopyInviteUrl(url: string): Promise<void> {
     try {
       await navigator.clipboard?.writeText(url);
+      haptic('success');
       setCopiedLink(true);
     } catch {
       setCopiedLink(false);
@@ -275,6 +271,7 @@ function TeamWorkspaceContent({
         setCreatedInvite(null);
       }
     } catch (error: unknown) {
+      haptic('error');
       setActionError(mapDomainError(error));
     } finally {
       setRevokingInviteId(null);
@@ -288,11 +285,13 @@ function TeamWorkspaceContent({
       const updated = await teamApi.updateMemberRole(workspaceId, memberId, {
         role: nextRole,
       });
+      haptic('success');
       setMembers((prev) => prev.map((item) => (item.id === memberId ? updated : item)));
       if (updated.userId === currentUserId) {
         await onSessionChanged();
       }
     } catch (error: unknown) {
+      haptic('error');
       setActionError(mapDomainError(error));
     } finally {
       setUpdatingMemberId(null);
@@ -304,14 +303,17 @@ function TeamWorkspaceContent({
     setRemovingMemberId(member.id);
     try {
       await teamApi.revokeMember(workspaceId, member.id);
+      haptic('success');
       setMembers((prev) => prev.filter((item) => item.id !== member.id));
       if (member.userId === currentUserId) {
         await onSessionChanged();
       }
     } catch (error: unknown) {
+      haptic('error');
       setActionError(mapDomainError(error));
     } finally {
       setRemovingMemberId(null);
+      setMemberPendingRemoval(null);
     }
   }
 
@@ -333,41 +335,30 @@ function TeamWorkspaceContent({
     { key: TenantRole.Agent, label: t('roleAgent'), count: roleCounts[TenantRole.Agent] },
   ];
 
-  return (
-    <div className="space-y-5">
-      {/* Page Header & Role Permission Legend Bento Card */}
-      <Card className="sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <RoleBadge role={callerRole} label={t(ROLE_LABEL_KEYS[callerRole])} />
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-secondary-foreground">
-              {t('teamPageTitle')}
-            </h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">{t('teamPageSubtitle')}</p>
-          </div>
-        </div>
+  const memberRoleOptions = [
+    ...(callerRole === TenantRole.Owner
+      ? [{ value: TenantRole.Owner, label: t('roleOwner') }]
+      : []),
+    { value: TenantRole.Admin, label: t('roleAdmin') },
+    { value: TenantRole.Agent, label: t('roleAgent') },
+  ];
 
-        <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <div className="rounded-lg border border-border/60 bg-background/75 p-3.5">
-            <RoleBadge role={TenantRole.Owner} label={t('roleOwner')} />
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              {t('roleOwnerDesc')}
-            </p>
-          </div>
-          <div className="rounded-lg border border-border/60 bg-background/75 p-3.5">
-            <RoleBadge role={TenantRole.Admin} label={t('roleAdmin')} />
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              {t('roleAdminDesc')}
-            </p>
-          </div>
-          <div className="rounded-lg border border-border/60 bg-background/75 p-3.5">
-            <RoleBadge role={TenantRole.Agent} label={t('roleAgent')} />
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              {t('roleAgentDesc')}
-            </p>
-          </div>
-        </div>
-      </Card>
+  const inviteRoleOptions = [
+    { value: TenantRole.Agent, label: t('roleAgent'), description: t('roleAgentDesc') },
+    { value: TenantRole.Admin, label: t('roleAdmin'), description: t('roleAdminDesc') },
+    ...(callerRole === TenantRole.Owner
+      ? [{ value: TenantRole.Owner, label: t('roleOwner'), description: t('roleOwnerDesc') }]
+      : []),
+  ];
+
+  return (
+    <div className="space-y-4">
+      <header className="px-1 pt-2 pb-2 text-start">
+        <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+          {t('teamPageTitle')}
+        </h1>
+        <p className="mt-2 text-base text-muted-foreground">{t('teamPageSubtitle')}</p>
+      </header>
 
       {!canManageTeam ? <Alert variant="info">{t('agentReadOnlyNotice')}</Alert> : null}
 
@@ -375,56 +366,162 @@ function TeamWorkspaceContent({
 
       {loading ? (
         <Card>
-          <output
-            aria-live="polite"
-            className="flex items-center gap-3 py-6 text-sm font-medium text-muted-foreground"
-          >
-            <Loader2 aria-hidden="true" className="size-5 animate-spin text-primary" />
-            <span>{t('loadingTeamRoster')}</span>
+          <output aria-live="polite" className="sr-only">
+            {t('loadingTeamRoster')}
           </output>
+          <div aria-hidden="true" className="space-y-3">
+            <div className="repix-skeleton h-5 w-32" />
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="flex items-center gap-3 py-2">
+                <div className="repix-skeleton size-9 shrink-0 rounded-pill" />
+                <div className="flex-1 space-y-2">
+                  <div className="repix-skeleton h-3.5 w-40 max-w-full" />
+                  <div className="repix-skeleton h-3 w-56 max-w-full" />
+                </div>
+              </div>
+            ))}
+          </div>
         </Card>
       ) : loadError ? (
         <Card className="space-y-4">
           <Alert variant="error">{loadError}</Alert>
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-            <RefreshCw aria-hidden="true" className="size-4" />
+            <RestartIcon aria-hidden="true" className="repix-icon-spin size-4" />
             <span>{t('retryAction')}</span>
           </Button>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-          {/* Owner / Admin Invite & Pending Invitations Column */}
-          {canManageTeam ? (
-            <div className="space-y-5 xl:col-span-5">
-              {/* Financial-Dashboard Inspired Quick-Invite Avatar Card */}
-              <Card>
-                <CardHeader>
-                  <div>
-                    <CardTitle>{t('inviteTeammateHeading')}</CardTitle>
-                    <CardDescription>{t('inviteTeammateSubtitle')}</CardDescription>
-                  </div>
-                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-sm bg-secondary text-primary">
-                    <UserPlus aria-hidden="true" className="size-4" />
-                  </span>
-                </CardHeader>
+        <div className="grid grid-cols-1 items-start gap-3 lg:gap-4 xl:grid-cols-12">
+          <Card className={cn(canManageTeam ? 'xl:col-span-7' : 'xl:col-span-12')}>
+            <CardHeader>
+              <CardTitle>{t('activeMembersHeading')}</CardTitle>
 
-                {/* Active Team Avatar Strip + Dashed Add Slot */}
-                <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-1">
-                  {members.slice(0, 5).map((member) => (
-                    <UserAvatar
-                      key={member.id}
-                      fullName={member.fullName}
-                      avatarUrl={member.avatarUrl}
-                      size="md"
-                    />
-                  ))}
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-pill border border-dashed border-primary/50 bg-secondary/40 text-primary"
-                  >
-                    <Plus className="size-4" />
-                  </span>
-                </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {roleFilterOptions.map((option) => {
+                  const isActive = roleFilter === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => {
+                        haptic('selection');
+                        setRoleFilter(option.key);
+                      }}
+                      className={cn(
+                        'repix-press inline-flex min-h-8 items-center gap-1.5 rounded-pill px-3 py-1 text-xs font-medium transition-colors duration-(--duration-base)',
+                        isActive
+                          ? 'bg-navy-950 text-white dark:bg-lavender-100 dark:text-navy-950'
+                          : 'border border-border text-muted-foreground hover:border-primary/40 hover:text-foreground',
+                      )}
+                    >
+                      <span>{option.label}</span>
+                      <span className="tabular-nums opacity-80">{option.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </CardHeader>
+
+            {filteredMembers.length === 0 ? (
+              <p className="mt-4 rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                {t('emptyRoleFilter')}
+              </p>
+            ) : (
+              <ul className="repix-enter-list mt-4 space-y-2">
+                {filteredMembers.map((member) => {
+                  const isSelf = member.userId === currentUserId;
+                  const isSoleOwner = member.role === TenantRole.Owner && ownerCount <= 1;
+                  const canEditThisMember =
+                    canManageTeam &&
+                    !(callerRole === TenantRole.Admin && member.role === TenantRole.Owner);
+                  const isUpdating = updatingMemberId === member.id;
+                  const isRemoving = removingMemberId === member.id;
+
+                  return (
+                    <li key={member.id}>
+                      <InsetRowCard>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">
+                            <UserAvatar
+                              fullName={member.fullName}
+                              avatarUrl={member.avatarUrl}
+                              size="md"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="truncate text-sm font-medium text-foreground">
+                                  {member.fullName}
+                                </span>
+                                {isSelf ? (
+                                  <span className="shrink-0 text-xs text-muted-foreground">
+                                    {`(${t('youBadge')})`}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="truncate text-xs text-muted-foreground" dir="ltr">
+                                {member.email}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {canEditThisMember ? (
+                              <>
+                                <Listbox
+                                  aria-label={`${t('memberRoleAriaLabel')} ${member.fullName}`}
+                                  value={member.role}
+                                  size="sm"
+                                  className="w-28"
+                                  title={isSoleOwner ? t('soleOwnerProtectedHint') : undefined}
+                                  disabled={isSoleOwner || isUpdating || isRemoving}
+                                  options={memberRoleOptions}
+                                  onChange={(nextRole) => {
+                                    void handleRoleChange(member.id, nextRole);
+                                  }}
+                                />
+
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  title={
+                                    isSoleOwner
+                                      ? t('soleOwnerProtectedHint')
+                                      : t('removeMemberButton')
+                                  }
+                                  disabled={isSoleOwner || isUpdating || isRemoving}
+                                  aria-label={`${t('removeMemberButton')} ${member.fullName}`}
+                                  className="w-9 px-0"
+                                  onClick={() => setMemberPendingRemoval(member)}
+                                >
+                                  <TrashBinMinimalisticIcon
+                                    aria-hidden="true"
+                                    className="repix-icon-pop size-4 text-error"
+                                  />
+                                </Button>
+                              </>
+                            ) : (
+                              <RoleBadge
+                                role={member.role}
+                                label={t(ROLE_LABEL_KEYS[member.role])}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </InsetRowCard>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+
+          {canManageTeam ? (
+            <div className="space-y-3 lg:space-y-4 xl:col-span-5">
+              <Card>
+                <CardTitle>{t('inviteTeammateHeading')}</CardTitle>
+                <CardDescription>{t('inviteTeammateSubtitle')}</CardDescription>
 
                 <form
                   onSubmit={(event) => {
@@ -437,7 +534,7 @@ function TeamWorkspaceContent({
                     <Label htmlFor="team-invite-email">{t('inviteEmailLabel')}</Label>
                     <div className="relative">
                       <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3.5 text-muted-foreground">
-                        <Mail aria-hidden="true" className="size-4" />
+                        <LetterIcon aria-hidden="true" className="size-4" />
                       </span>
                       <Input
                         id="team-invite-email"
@@ -455,42 +552,35 @@ function TeamWorkspaceContent({
 
                   <div className="space-y-1.5">
                     <Label htmlFor="team-invite-role">{t('inviteRoleLabel')}</Label>
-                    <Select
+                    <Listbox
                       id="team-invite-role"
                       value={inviteRole}
-                      onChange={(event) => setInviteRole(toTenantRole(event.target.value))}
+                      onChange={setInviteRole}
                       disabled={inviting}
-                    >
-                      <option value={TenantRole.Agent}>{t('roleAgent')}</option>
-                      <option value={TenantRole.Admin}>{t('roleAdmin')}</option>
-                      {callerRole === TenantRole.Owner ? (
-                        <option value={TenantRole.Owner}>{t('roleOwner')}</option>
-                      ) : null}
-                    </Select>
+                      options={inviteRoleOptions}
+                    />
                   </div>
 
                   <Button type="submit" className="w-full" disabled={inviting}>
                     {inviting ? (
-                      <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                      <Spinner />
                     ) : (
-                      <UserPlus aria-hidden="true" className="size-4" />
+                      <UserPlusIcon aria-hidden="true" className="repix-icon-pop size-4" />
                     )}
                     <span>{inviting ? t('sendingInvite') : t('sendInviteButton')}</span>
                   </Button>
                 </form>
 
                 {createdInvite ? (
-                  <div className="mt-4 space-y-2.5 rounded-lg border border-success/35 bg-success/10 p-3.5">
-                    <p className="text-xs font-semibold text-foreground">
+                  <div className="repix-enter mt-4 space-y-2.5 rounded-md border border-success/40 bg-success/10 p-3.5">
+                    <p className="text-sm font-medium text-foreground">
                       {t('inviteCreatedHeading')}
                     </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {t('inviteCreatedBody')}
-                    </p>
+                    <p className="text-sm text-muted-foreground">{t('inviteCreatedBody')}</p>
                     <div className="flex items-center gap-2">
                       <code
                         dir="ltr"
-                        className="min-w-0 flex-1 truncate rounded-xs border border-border bg-card px-2.5 py-1.5 text-xs text-foreground"
+                        className="min-w-0 flex-1 truncate rounded-xs border border-border bg-card px-2.5 py-2 text-xs text-foreground"
                       >
                         {createdInvite.inviteUrl}
                       </code>
@@ -498,14 +588,18 @@ function TeamWorkspaceContent({
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="shrink-0"
                         onClick={() => {
                           void handleCopyInviteUrl(createdInvite.inviteUrl);
                         }}
                       >
                         {copiedLink ? (
-                          <Check aria-hidden="true" className="size-3.5 text-success" />
+                          <CheckIcon
+                            aria-hidden="true"
+                            className="repix-icon-success size-4 text-success"
+                          />
                         ) : (
-                          <Copy aria-hidden="true" className="size-3.5" />
+                          <CopyIcon aria-hidden="true" className="size-4" />
                         )}
                         <span>{copiedLink ? t('copiedInviteLink') : t('copyInviteLink')}</span>
                       </Button>
@@ -514,196 +608,90 @@ function TeamWorkspaceContent({
                 ) : null}
               </Card>
 
-              {/* Pending Invitations Bento Card */}
               <Card>
                 <CardHeader>
                   <CardTitle>{t('pendingInvitationsHeading')}</CardTitle>
-                  <Badge variant="outline">{invitations.length}</Badge>
+                  {invitations.length > 0 ? (
+                    <span className="text-sm text-muted-foreground tabular-nums">
+                      {invitations.length}
+                    </span>
+                  ) : null}
                 </CardHeader>
 
                 {invitations.length === 0 ? (
-                  <div className="mt-4 rounded-lg border border-dashed border-border bg-background/60 p-4 text-xs leading-relaxed text-muted-foreground">
+                  <p className="mt-2 text-sm text-muted-foreground">
                     {t('emptyPendingInvitations')}
-                  </div>
+                  </p>
                 ) : (
-                  <div className="mt-4 space-y-2.5">
+                  <ul className="repix-enter-list mt-3 space-y-2">
                     {invitations.map((invite) => {
                       const isRevoking = revokingInviteId === invite.id;
                       const adminBlockedOnOwnerInvite =
                         callerRole === TenantRole.Admin && invite.role === TenantRole.Owner;
 
                       return (
-                        <InsetRowCard key={invite.id}>
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span
+                        <li key={invite.id}>
+                          <InsetRowCard>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="min-w-0 flex-1 basis-44">
+                                <p
                                   dir="ltr"
-                                  className="truncate text-sm font-semibold text-foreground"
+                                  className="truncate text-start text-sm font-medium text-foreground"
                                 >
                                   {invite.email}
-                                </span>
-                                <RoleBadge
-                                  role={invite.role}
-                                  label={t(ROLE_LABEL_KEYS[invite.role])}
-                                />
+                                </p>
+                                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                                  <span>{t(ROLE_LABEL_KEYS[invite.role])}</span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <ClockCircleIcon aria-hidden="true" className="size-3.5" />
+                                    <span>{`${t('expiresLabel')}: ${formatExpiryDate(invite.expiresAt)}`}</span>
+                                  </span>
+                                </p>
                               </div>
-                              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                                <span>{`${t('invitedByLabel')}: ${invite.invitedByName}`}</span>
-                                <span aria-hidden="true">•</span>
-                                <span className="inline-flex items-center gap-1">
-                                  <Clock aria-hidden="true" className="size-3" />
-                                  <span>{`${t('expiresLabel')}: ${formatExpiryDate(invite.expiresAt)}`}</span>
-                                </span>
-                              </p>
-                            </div>
 
-                            {!adminBlockedOnOwnerInvite ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={isRevoking}
-                                onClick={() => {
-                                  void handleRevokeInvitation(invite.id);
-                                }}
-                              >
-                                <Trash2 aria-hidden="true" className="size-3.5 text-error" />
-                                <span>
-                                  {isRevoking ? t('revokingInvite') : t('revokeInviteButton')}
-                                </span>
-                              </Button>
-                            ) : null}
-                          </div>
-                        </InsetRowCard>
+                              {!adminBlockedOnOwnerInvite ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={isRevoking}
+                                  onClick={() => {
+                                    void handleRevokeInvitation(invite.id);
+                                  }}
+                                >
+                                  {isRevoking ? <Spinner /> : null}
+                                  <span>
+                                    {isRevoking ? t('revokingInvite') : t('revokeInviteButton')}
+                                  </span>
+                                </Button>
+                              ) : null}
+                            </div>
+                          </InsetRowCard>
+                        </li>
                       );
                     })}
-                  </div>
+                  </ul>
                 )}
               </Card>
             </div>
           ) : null}
-
-          {/* Active Workspace Roster Bento Card */}
-          <Card className={cn(canManageTeam ? 'xl:col-span-7' : 'xl:col-span-12')}>
-            <CardHeader>
-              <CardTitle>{t('activeMembersHeading')}</CardTitle>
-
-              {/* Clerivo & EduWay Inspired Segmented Role Filter Pills with Counts */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {roleFilterOptions.map((option) => {
-                  const isActive = roleFilter === option.key;
-                  return (
-                    <button
-                      key={option.key}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => setRoleFilter(option.key)}
-                      className={cn(
-                        'inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-xs font-medium transition-colors',
-                        isActive
-                          ? 'bg-navy-950 text-white'
-                          : 'border border-border/70 bg-background/80 text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      <span>{option.label}</span>
-                      <span
-                        className={cn(
-                          'rounded-pill px-1.5 py-0.5 text-xs font-semibold tabular-nums',
-                          isActive
-                            ? 'bg-purple-500/35 text-lavender-100'
-                            : 'bg-secondary text-secondary-foreground',
-                        )}
-                      >
-                        {option.count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </CardHeader>
-
-            <div className="mt-5 space-y-2.5">
-              {filteredMembers.map((member) => {
-                const isSelf = member.userId === currentUserId;
-                const isSoleOwner = member.role === TenantRole.Owner && ownerCount <= 1;
-                const canEditThisMember =
-                  canManageTeam &&
-                  !(callerRole === TenantRole.Admin && member.role === TenantRole.Owner);
-                const isUpdating = updatingMemberId === member.id;
-                const isRemoving = removingMemberId === member.id;
-
-                return (
-                  <InsetRowCard key={member.id}>
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <UserAvatar
-                          fullName={member.fullName}
-                          avatarUrl={member.avatarUrl}
-                          size="md"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="truncate text-sm font-semibold text-secondary-foreground">
-                              {member.fullName}
-                            </span>
-                            {isSelf ? <Badge variant="primary">{t('youBadge')}</Badge> : null}
-                          </div>
-                          <p className="truncate text-xs text-muted-foreground" dir="ltr">
-                            {member.email}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {canEditThisMember ? (
-                          <>
-                            <Select
-                              aria-label={`${t('memberRoleAriaLabel')} ${member.fullName}`}
-                              value={member.role}
-                              title={isSoleOwner ? t('soleOwnerProtectedHint') : undefined}
-                              disabled={isSoleOwner || isUpdating || isRemoving}
-                              onChange={(event) => {
-                                void handleRoleChange(member.id, toTenantRole(event.target.value));
-                              }}
-                              className="h-9 w-32 bg-card px-2.5 py-1 text-xs font-medium"
-                            >
-                              {callerRole === TenantRole.Owner ? (
-                                <option value={TenantRole.Owner}>{t('roleOwner')}</option>
-                              ) : null}
-                              <option value={TenantRole.Admin}>{t('roleAdmin')}</option>
-                              <option value={TenantRole.Agent}>{t('roleAgent')}</option>
-                            </Select>
-
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              title={isSoleOwner ? t('soleOwnerProtectedHint') : undefined}
-                              disabled={isSoleOwner || isUpdating || isRemoving}
-                              aria-label={`${t('removeMemberButton')} ${member.fullName}`}
-                              onClick={() => {
-                                void handleRemoveMember(member);
-                              }}
-                            >
-                              <Trash2 aria-hidden="true" className="size-3.5 text-error" />
-                              <span>
-                                {isRemoving ? t('removingMember') : t('removeMemberButton')}
-                              </span>
-                            </Button>
-                          </>
-                        ) : (
-                          <RoleBadge role={member.role} label={t(ROLE_LABEL_KEYS[member.role])} />
-                        )}
-                      </div>
-                    </div>
-                  </InsetRowCard>
-                );
-              })}
-            </div>
-          </Card>
         </div>
       )}
+
+      <ConfirmDialog
+        open={memberPendingRemoval !== null}
+        title={t('removeMemberConfirmTitle')}
+        description={t('removeMemberConfirmBody')}
+        confirmLabel={removingMemberId ? t('removingMember') : t('removeMemberButton')}
+        cancelLabel={t('cancelAction')}
+        busy={removingMemberId !== null}
+        onCancel={() => setMemberPendingRemoval(null)}
+        onConfirm={() => {
+          if (memberPendingRemoval) {
+            void handleRemoveMember(memberPendingRemoval);
+          }
+        }}
+      />
     </div>
   );
 }

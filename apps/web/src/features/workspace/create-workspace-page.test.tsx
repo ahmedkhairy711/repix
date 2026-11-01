@@ -69,13 +69,11 @@ describe('CreateWorkspacePage & Retired Auth Route Redirects (US1)', () => {
     ).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/business workspace name/i), 'Noor Clinic');
-    await user.type(screen.getByLabelText(/workspace url identifier/i), 'Noor-Clinic');
     await user.click(screen.getByRole('button', { name: /create workspace/i }));
 
     await waitFor(() => {
       expect(createWorkspaceSpy).toHaveBeenCalledWith({
         name: 'Noor Clinic',
-        slug: 'noor-clinic',
         defaultLanguage: 'en',
         timezone: 'Africa/Cairo',
       });
@@ -84,6 +82,6 @@ describe('CreateWorkspacePage & Retired Auth Route Redirects (US1)', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /your workspace is ready/i })).toBeInTheDocument();
     });
-    expect(screen.getByText(/active workspace: noor clinic/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /noor clinic/i })).toBeInTheDocument();
   });
 });

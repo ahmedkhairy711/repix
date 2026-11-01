@@ -73,7 +73,7 @@ describe('LoginPage & Google OAuth UX (US1 + US2)', () => {
     {
       code: OAuthLoginErrorCode.NotConfigured,
       role: 'alert',
-      expectedText: /google sign-in is not configured on this server yet/i,
+      expectedText: /google sign-in is unavailable right now/i,
     },
     {
       code: OAuthLoginErrorCode.Failed,

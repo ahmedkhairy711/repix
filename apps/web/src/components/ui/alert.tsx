@@ -1,6 +1,6 @@
-import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import type { HTMLAttributes, ReactElement } from 'react';
 import { cn } from '@/lib/utils';
+import { CheckCircleIcon, DangerCircleIcon, InfoCircleIcon } from './icons';
 
 type AlertVariant = 'error' | 'success' | 'info';
 
@@ -9,19 +9,19 @@ export interface AlertProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const VARIANT_STYLES: Record<AlertVariant, string> = {
-  error: 'border-error/40 bg-error/10 text-foreground',
-  success: 'border-success/40 bg-success/10 text-foreground',
-  info: 'border-info/40 bg-info/10 text-foreground',
+  error: 'repix-shake border-error/40 bg-error/10 text-foreground',
+  success: 'repix-enter border-success/40 bg-success/10 text-foreground',
+  info: 'repix-enter border-info/40 bg-info/10 text-foreground',
 };
 
 function renderVariantIcon(variant: AlertVariant): ReactElement {
   if (variant === 'error') {
-    return <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-error" />;
+    return <DangerCircleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-error" />;
   }
   if (variant === 'success') {
-    return <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />;
+    return <CheckCircleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />;
   }
-  return <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-info" />;
+  return <InfoCircleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-info" />;
 }
 
 export function Alert({ variant = 'info', className, children, ...props }: AlertProps) {

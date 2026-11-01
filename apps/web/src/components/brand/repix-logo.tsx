@@ -1,13 +1,14 @@
 import { useId, type ReactElement } from 'react';
 import { cn } from '@/lib/utils';
 
-export type RepixLogoAnimation = 'none' | 'entrance' | 'pulse';
+export type RepixLogoAnimation = 'none' | 'entrance' | 'assemble' | 'idle';
 export type RepixLogoVariant = 'default' | 'inverted';
 
 const ANIMATION_CLASSES: Record<RepixLogoAnimation, string> = {
   none: '',
   entrance: 'repix-animate-entrance',
-  pulse: 'repix-animate-pulse',
+  assemble: 'repix-animate-assemble',
+  idle: 'repix-animate-idle',
 };
 
 const PIXEL_R_GLYPH_PATH =
