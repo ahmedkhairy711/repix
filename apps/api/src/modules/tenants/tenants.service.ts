@@ -87,6 +87,7 @@ export class TenantsService {
           defaultLanguage,
           timezone,
           status: 'active',
+          businessProfile: { create: {} },
         },
       });
 
@@ -147,6 +148,14 @@ export class TenantsService {
       await this.sessionsService.setActiveWorkspace(session.sessionId, workspace.id, tx);
       return workspace;
     });
+  }
+
+  async updateWorkspaceDetailsInTx(
+    tx: Prisma.TransactionClient,
+    workspaceId: string,
+    details: { name: string; defaultLanguage: LanguageCode; timezone: string },
+  ): Promise<void> {
+    await tx.tenant.update({ where: { id: workspaceId }, data: details });
   }
 
   async listWorkspacesForUser(userId: string): Promise<WorkspaceListResponseDto> {

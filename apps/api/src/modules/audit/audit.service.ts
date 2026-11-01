@@ -20,6 +20,8 @@ export const AuditAction = {
   MemberInvitationRejected: 'member.invitation_rejected',
   MemberRoleUpdated: 'member.role_updated',
   MemberRevoked: 'member.revoked',
+  BusinessProfileUpdated: 'business_profile.updated',
+  BusinessHoursUpdated: 'business_profile.hours_updated',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

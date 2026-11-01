@@ -21,6 +21,7 @@ export const AuthErrorCode = {
   InvitationNotFound: 'INVITATION_NOT_FOUND',
   InvitationExpiredOrInactive: 'INVITATION_EXPIRED_OR_INACTIVE',
   InvitationEmailMismatch: 'INVITATION_EMAIL_MISMATCH',
+  BusinessProfileVersionConflict: 'BUSINESS_PROFILE_VERSION_CONFLICT',
   RateLimited: 'RATE_LIMITED',
   InternalError: 'INTERNAL_ERROR',
 } as const;

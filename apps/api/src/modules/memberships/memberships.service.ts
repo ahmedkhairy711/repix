@@ -138,6 +138,16 @@ export class MembershipsService {
     return { items };
   }
 
+  async hasTeammateOrPendingInvitation(workspaceId: string): Promise<boolean> {
+    const [activeMembers, pendingInvitations] = await Promise.all([
+      this.prisma.tenantMember.count({ where: { tenantId: workspaceId, status: 'active' } }),
+      this.prisma.workspaceInvitation.count({
+        where: { tenantId: workspaceId, status: 'pending', expiresAt: { gt: new Date() } },
+      }),
+    ]);
+    return activeMembers > 1 || pendingInvitations > 0;
+  }
+
   async listPendingWorkspaceInvitations(
     workspaceId: string,
   ): Promise<WorkspaceInvitationListResponseDto> {

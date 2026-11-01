@@ -65,6 +65,19 @@ enum InvitationStatus {
   @@map("invitation_status")
 }
 
+enum BusinessCategory {
+  clinic_medical
+  beauty_salon
+  apparel_retail
+  restaurant_cafe
+  education_training
+  real_estate
+  services
+  other
+
+  @@map("business_category")
+}
+
 model User {
   id                  String                @id @default(uuid()) @db.Uuid
   email               String                @unique @db.VarChar(255)
@@ -84,6 +97,7 @@ model User {
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
   auditLogs           AuditLog[]
+  businessProfileEdits BusinessProfile[]
 
   @@map("users")
 }
@@ -117,8 +131,34 @@ model Tenant {
   invitations     WorkspaceInvitation[]
   activeSessions  Session[]
   auditLogs       AuditLog[]
+  businessProfile BusinessProfile?
 
   @@map("tenants")
+}
+
+model BusinessProfile {
+  id                  String            @id @default(uuid()) @db.Uuid
+  tenantId            String            @unique @map("tenant_id") @db.Uuid
+  category            BusinessCategory?
+  categoryCustomLabel String?           @map("category_custom_label") @db.VarChar(60)
+  description         String?           @db.VarChar(500)
+  publicPhone         String?           @map("public_phone") @db.VarChar(20)
+  publicWhatsapp      String?           @map("public_whatsapp") @db.VarChar(20)
+  businessEmail       String?           @map("business_email") @db.VarChar(255)
+  website             String?           @db.VarChar(2048)
+  governorateCity     String?           @map("governorate_city") @db.VarChar(120)
+  streetAddress       String?           @map("street_address") @db.VarChar(250)
+  mapLink             String?           @map("map_link") @db.VarChar(2048)
+  workingHours        Json?             @map("working_hours") @db.JsonB
+  version             Int               @default(1)
+  hoursVersion        Int               @default(1) @map("hours_version")
+  updatedByUserId     String?           @map("updated_by_user_id") @db.Uuid
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant              Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  updatedByUser       User?             @relation(fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@map("business_profiles")
 }
 
 model WorkspaceInvitation {

@@ -51,4 +51,5 @@ Run from repository root before concluding any implementation task:
 - `pnpm check` — Full CI gate (`format:check` + `lint` + `typecheck` + `test` + `test:e2e` + `build`)
 - `pnpm lint` / `pnpm lint:fix` — Type-aware `oxlint` with `--deny-warnings`
 - `pnpm format` — Prettier write across workspace
+- E2E suites delete every row in their database. Run them against a disposable one: `DATABASE_URL=postgresql://repix:repix@localhost:5433/repix_test?schema=public pnpm test:e2e`.
 - `pnpm infra:up` / `pnpm infra:down` — Local PostgreSQL 17 & Redis 8 via Docker Compose
