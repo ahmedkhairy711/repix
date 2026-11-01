@@ -10,4 +10,4 @@
 - [x] T004 [US2] Implement status updates in the same service
 - [x] T005 Register the handler in `apps/api/src/modules/webhook-events/webhook-events.module.ts` and remove the placeholder
 - [x] T006 Add e2e tests in `apps/api/test/conversations.e2e-spec.ts`
-- [ ] T007 Live WhatsApp message stored as a conversation
+- [x] T007 Live WhatsApp message stored as a conversation
