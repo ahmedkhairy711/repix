@@ -23,4 +23,5 @@ Tracks Execution Plan v2 §21. Do **not** assume `TBD` items inside code; resolv
 | Haptic feedback scope                         | **Resolved**        | `005-ui-refresh`                 | Web Vibration API on Android only; iOS and desktop use visual press feedback                      |
 | Channel credential encryption                 | **Resolved**        | `006-channel-provider-contracts` | AES-256-GCM with `CREDENTIALS_ENCRYPTION_KEY` outside the database; key rotation tooling deferred |
 | Raw webhook payload retention                 | **TBD**             | Commercial Pilot with PII        | Stored in `webhook_events` from `007-webhook-ingestion`; decide retention with the PDPL review    |
+| Knowledge retrieval approach                  | **Resolved**        | `013-knowledge-base`             | PostgreSQL `simple` full-text search over Arabic-normalised text; no embeddings or vector DB      |
 | Meta Graph API version                        | **Resolved**        | `008-whatsapp-cloud-api`         | `v25.0` via `META_GRAPH_API_VERSION`, matching the version Meta's dashboard generated for the app |
