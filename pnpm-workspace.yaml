@@ -23,4 +23,6 @@ allowBuilds:
   '@prisma/engines': true
   '@scarf/scarf': false
   esbuild: true
+  # Optional native speed-up for bullmq's msgpackr; the pure JS fallback is what is tested.
+  msgpackr-extract: false
   prisma: true
