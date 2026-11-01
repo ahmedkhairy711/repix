@@ -4,13 +4,9 @@ import { ConfigService } from '@nestjs/config';
 import { Queue, Worker } from 'bullmq';
 import type { Job } from 'bullmq';
 import { Redis } from 'ioredis';
+import { queuePrefix } from '../../common/queue/queue.util.js';
 import type { Env } from '../../config/env.validation.js';
-import {
-  PROCESS_EVENT_JOB,
-  queuePrefix,
-  SWEEP_JOB,
-  WEBHOOK_EVENT_QUEUE,
-} from './webhook-event.queue.js';
+import { PROCESS_EVENT_JOB, SWEEP_JOB, WEBHOOK_EVENT_QUEUE } from './webhook-event.queue.js';
 import { WebhookEventsService } from './webhook-events.service.js';
 
 const CONCURRENCY = 5;

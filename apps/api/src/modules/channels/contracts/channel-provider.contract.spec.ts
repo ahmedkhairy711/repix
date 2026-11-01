@@ -60,6 +60,18 @@ runChannelProviderContractSuite({
     text: 'hello',
     idempotencyKey: 'send-2',
   },
+  mediaInput: {
+    credentials: { accessToken: 'valid-token' },
+    externalAccountId: 'account-1',
+    mediaId: 'media-1',
+    maxBytes: 1024,
+  },
+  rejectedMediaInput: {
+    credentials: { accessToken: 'expired-token' },
+    externalAccountId: 'account-1',
+    mediaId: 'media-1',
+    maxBytes: 1024,
+  },
   healthyStatusInput: {
     credentials: { accessToken: 'valid-token' },
     externalAccountId: 'account-1',

@@ -15,11 +15,23 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 /** Stands in for the Graph API: `valid-token` succeeds, `expired-token` gets code 190. */
-const graphStub = vi.fn<typeof fetch>((_input, init) => {
+const MEDIA_URL = 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=media-1';
+const MEDIA_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+
+const graphStub = vi.fn<typeof fetch>((input, init) => {
   const auth = new Headers(init?.headers).get('Authorization');
+  const url = input instanceof URL ? input.href : typeof input === 'string' ? input : input.url;
   if (auth === 'Bearer expired-token') {
     return Promise.resolve(
       jsonResponse(401, { error: { code: 190, message: 'Session has expired' } }),
+    );
+  }
+  if (url === MEDIA_URL) {
+    return Promise.resolve(new Response(MEDIA_BYTES, { status: 200 }));
+  }
+  if (url.includes('/media-1')) {
+    return Promise.resolve(
+      jsonResponse(200, { url: MEDIA_URL, mime_type: 'image/jpeg', file_size: MEDIA_BYTES.length }),
     );
   }
   return Promise.resolve(
@@ -117,6 +129,18 @@ runChannelProviderContractSuite({
     externalContactId: CUSTOMER,
     text: 'hello',
     idempotencyKey: 'send-2',
+  },
+  mediaInput: {
+    credentials: credentials('valid-token'),
+    externalAccountId: PHONE_NUMBER_ID,
+    mediaId: 'media-1',
+    maxBytes: 1024,
+  },
+  rejectedMediaInput: {
+    credentials: credentials('expired-token'),
+    externalAccountId: PHONE_NUMBER_ID,
+    mediaId: 'media-1',
+    maxBytes: 1024,
   },
   healthyStatusInput: {
     credentials: credentials('valid-token'),
@@ -287,5 +311,43 @@ describe('WhatsAppProvider', () => {
     await expect(
       createProvider().sendTextMessage({ ...sendInput, credentials: {} }),
     ).resolves.toEqual({ outcome: 'failed', retryable: false, errorCode: 'MISSING_CREDENTIALS' });
+  });
+
+  it('downloads media with the token and refuses download hosts outside Meta', async () => {
+    const mediaInput = {
+      credentials: credentials('valid-token'),
+      externalAccountId: PHONE_NUMBER_ID,
+      mediaId: 'media-1',
+      maxBytes: 1024,
+    };
+    const fetched = await createProvider().fetchMedia(mediaInput);
+    expect(fetched).toEqual({ outcome: 'fetched', contentType: 'image/jpeg', data: MEDIA_BYTES });
+
+    const hostile = createProvider((input) =>
+      Promise.resolve(
+        (input instanceof URL
+          ? input.href
+          : typeof input === 'string'
+            ? input
+            : input.url
+        ).includes('graph.facebook.com')
+          ? jsonResponse(200, { url: 'https://169.254.169.254/latest', mime_type: 'image/jpeg' })
+          : new Response('secret'),
+      ),
+    );
+    await expect(hostile.fetchMedia(mediaInput)).resolves.toEqual({
+      outcome: 'failed',
+      errorCode: 'MEDIA_URL_REJECTED',
+    });
+
+    const tooLarge = createProvider(() =>
+      Promise.resolve(
+        jsonResponse(200, { url: MEDIA_URL, mime_type: 'image/jpeg', file_size: 5_000 }),
+      ),
+    );
+    await expect(tooLarge.fetchMedia(mediaInput)).resolves.toEqual({
+      outcome: 'failed',
+      errorCode: 'MEDIA_TOO_LARGE',
+    });
   });
 });

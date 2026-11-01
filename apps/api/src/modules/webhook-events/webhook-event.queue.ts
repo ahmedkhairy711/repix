@@ -3,6 +3,7 @@ import type { OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
+import { queuePrefix, withTimeout } from '../../common/queue/queue.util.js';
 import type { Env } from '../../config/env.validation.js';
 
 export const WEBHOOK_EVENT_QUEUE = 'webhook-events';
@@ -12,11 +13,6 @@ export const MAX_WEBHOOK_ATTEMPTS = 5;
 const BACKOFF_BASE_MS = 2_000;
 const RETAINED_FAILED_JOBS = 1_000;
 const ENQUEUE_TIMEOUT_MS = 2_000;
-
-/** Separates environments sharing one Redis, so test workers never take development jobs. */
-export function queuePrefix(nodeEnv: string): string {
-  return `repix-${nodeEnv}`;
-}
 
 @Injectable()
 export class WebhookEventQueue implements OnModuleDestroy {
@@ -55,18 +51,7 @@ export class WebhookEventQueue implements OnModuleDestroy {
         removeOnFail: { count: RETAINED_FAILED_JOBS },
       },
     );
-    // BullMQ also waits for a first connection, which the client option above cannot cut short.
-    let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        reject(new Error('Timed out queueing a webhook event'));
-      }, ENQUEUE_TIMEOUT_MS);
-    });
-    try {
-      await Promise.race([added, timeout]);
-    } finally {
-      clearTimeout(timer);
-    }
+    await withTimeout(added, ENQUEUE_TIMEOUT_MS, 'Timed out queueing a webhook event');
   }
 
   async onModuleDestroy(): Promise<void> {

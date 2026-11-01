@@ -95,6 +95,18 @@ export interface ConnectionStatusResult {
   errorCode: string | null;
 }
 
+export interface FetchMediaInput {
+  credentials: ChannelCredentials;
+  externalAccountId: string;
+  mediaId: string;
+  /** Larger media is refused without being fully downloaded. */
+  maxBytes: number;
+}
+
+export type FetchMediaResult =
+  | { outcome: 'fetched'; contentType: string; data: Buffer }
+  | { outcome: 'failed'; errorCode: string };
+
 /** Raised for structurally invalid payloads. The message never includes payload content. */
 export class InvalidChannelPayloadError extends Error {
   constructor(provider: ChannelProviderKind) {
@@ -117,4 +129,6 @@ export interface ChannelProvider {
   parseIncomingEvent(payload: unknown): Promise<NormalizedEvent[]>;
   sendTextMessage(input: SendTextInput): Promise<SendMessageResult>;
   getConnectionStatus(input: ConnectionStatusInput): Promise<ConnectionStatusResult>;
+  /** Downloads inbound media on demand. Media is never stored by Repix. */
+  fetchMedia(input: FetchMediaInput): Promise<FetchMediaResult>;
 }

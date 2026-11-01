@@ -6,6 +6,8 @@ import {
   type ConnectionStatusInput,
   type ConnectionStatusResult,
   type DeliveryStatus,
+  type FetchMediaInput,
+  type FetchMediaResult,
   type NormalizedAttachment,
   type NormalizedEvent,
   type NormalizedMessageEvent,
@@ -27,6 +29,8 @@ const SIGNATURE_PREFIX = 'sha256=';
 const WEBHOOK_OBJECT = 'whatsapp_business_account';
 const MESSAGES_FIELD = 'messages';
 const REQUEST_TIMEOUT_MS = 10_000;
+/** Meta serves media downloads from this domain; anything else is refused (SSRF). */
+const MEDIA_HOST_SUFFIX = '.fbsbx.com';
 const ATTACHMENT_TYPES = new Set(['image', 'audio', 'video', 'document', 'sticker']);
 /** Temporary failures per Meta's error code reference. */
 const RETRYABLE_ERROR_CODES = new Set([1, 2, 4, 80007, 130429, 131016, 133004]);
@@ -173,6 +177,66 @@ export class WhatsAppProvider implements ChannelProvider {
       status: ChannelStatus.NeedsAttention,
       errorCode: code === null ? `HTTP_${String(response.status)}` : `META_${String(code)}`,
     };
+  }
+
+  /** Two steps: resolve the media ID to a short-lived URL, then download it with the token. */
+  async fetchMedia(input: FetchMediaInput): Promise<FetchMediaResult> {
+    const accessToken = input.credentials.accessToken;
+    if (!accessToken) {
+      return { outcome: 'failed', errorCode: 'MISSING_CREDENTIALS' };
+    }
+    const headers = { Authorization: `Bearer ${accessToken}` };
+
+    try {
+      const lookup = await this.fetchFn(
+        `${this.graphUrl}/${encodeURIComponent(input.mediaId)}?phone_number_id=${encodeURIComponent(input.externalAccountId)}`,
+        { headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+      );
+      const meta: unknown = await lookup.json().catch(() => null);
+      if (!lookup.ok) {
+        const code = metaErrorCode(meta);
+        return {
+          outcome: 'failed',
+          errorCode: code === null ? `HTTP_${String(lookup.status)}` : `META_${String(code)}`,
+        };
+      }
+      const record = asRecord(meta);
+      const fileSize = record?.file_size;
+      if (typeof fileSize === 'number' && fileSize > input.maxBytes) {
+        return { outcome: 'failed', errorCode: 'MEDIA_TOO_LARGE' };
+      }
+      const rawUrl = asString(record?.url);
+      const url = rawUrl ? URL.parse(rawUrl) : null;
+      if (!url || url.protocol !== 'https:' || !url.hostname.endsWith(MEDIA_HOST_SUFFIX)) {
+        return { outcome: 'failed', errorCode: 'MEDIA_URL_REJECTED' };
+      }
+
+      const download = await this.fetchFn(url, {
+        headers,
+        redirect: 'error',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!download.ok) {
+        return { outcome: 'failed', errorCode: `HTTP_${String(download.status)}` };
+      }
+      if (Number(download.headers.get('content-length') ?? 0) > input.maxBytes) {
+        return { outcome: 'failed', errorCode: 'MEDIA_TOO_LARGE' };
+      }
+      const data = Buffer.from(await download.arrayBuffer());
+      if (data.length > input.maxBytes) {
+        return { outcome: 'failed', errorCode: 'MEDIA_TOO_LARGE' };
+      }
+      return {
+        outcome: 'fetched',
+        contentType:
+          asString(record?.mime_type) ??
+          download.headers.get('content-type') ??
+          'application/octet-stream',
+        data,
+      };
+    } catch {
+      return { outcome: 'failed', errorCode: 'NETWORK_ERROR' };
+    }
   }
 
   private parse(payload: unknown): NormalizedEvent[] {

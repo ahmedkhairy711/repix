@@ -146,6 +146,25 @@ enum MessageDeliveryStatus {
   @@map("message_delivery_status")
 }
 
+enum LeadStatus {
+  new
+  contacted
+  qualified
+  won
+  lost
+
+  @@map("lead_status")
+}
+
+enum LeadActivityType {
+  created
+  status_changed
+  interest_changed
+  note_added
+
+  @@map("lead_activity_type")
+}
+
 model User {
   id                  String                @id @default(uuid()) @db.Uuid
   email               String                @unique @db.VarChar(255)
@@ -166,6 +185,10 @@ model User {
   passwordResetTokens PasswordResetToken[]
   auditLogs           AuditLog[]
   businessProfileEdits BusinessProfile[]
+  sentMessages        Message[]
+  conversationReads   ConversationReadState[]
+  createdLeads        Lead[]                @relation("LeadCreatedBy")
+  leadActivities      LeadActivity[]
 
   @@map("users")
 }
@@ -206,6 +229,9 @@ model Tenant {
   contacts        Contact[]
   conversations   Conversation[]
   messages        Message[]
+  conversationReads ConversationReadState[]
+  leads           Lead[]
+  leadActivities  LeadActivity[]
 
   @@map("tenants")
 }
@@ -253,6 +279,7 @@ model Channel {
   contacts          Contact[]
   conversations     Conversation[]
   messages          Message[]
+  leads             Lead[]
 
   @@unique([provider, externalAccountId])
   @@index([tenantId, status])
@@ -307,6 +334,7 @@ model Contact {
   tenant            Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   channel           Channel        @relation(fields: [channelId], references: [id], onDelete: Cascade)
   conversations     Conversation[]
+  leads             Lead[]
 
   @@unique([channelId, externalContactId])
   @@index([tenantId])
@@ -329,6 +357,8 @@ model Conversation {
   channel                Channel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
   contact                Contact            @relation(fields: [contactId], references: [id], onDelete: Cascade)
   messages               Message[]
+  readStates             ConversationReadState[]
+  lead                   Lead?
 
   @@unique([channelId, externalConversationId])
   @@index([tenantId, status, lastMessageAt])
@@ -348,17 +378,82 @@ model Message {
   attachments       Json                   @default("[]") @db.JsonB
   deliveryStatus    MessageDeliveryStatus? @map("delivery_status")
   deliveryErrorCode String?                @map("delivery_error_code") @db.VarChar(64)
+  sentByUserId      String?                @map("sent_by_user_id") @db.Uuid
+  clientMessageId   String?                @map("client_message_id") @db.VarChar(64)
+  sendAttempts      Int                    @default(0) @map("send_attempts")
+  sendingAt         DateTime?              @map("sending_at") @db.Timestamptz(6)
   occurredAt        DateTime               @map("occurred_at") @db.Timestamptz(6)
   createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
   tenant            Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   channel           Channel                @relation(fields: [channelId], references: [id], onDelete: Cascade)
   conversation      Conversation           @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sentByUser        User?                  @relation(fields: [sentByUserId], references: [id], onDelete: SetNull)
 
   @@unique([channelId, externalMessageId])
+  @@unique([conversationId, clientMessageId])
+  @@index([deliveryStatus, sendingAt])
   @@index([conversationId, occurredAt])
   @@index([tenantId])
   @@map("messages")
+}
+
+/** A sales opportunity raised from a conversation; at most one per conversation. */
+model Lead {
+  id              String         @id @default(uuid()) @db.Uuid
+  tenantId        String         @map("tenant_id") @db.Uuid
+  channelId       String         @map("channel_id") @db.Uuid
+  contactId       String         @map("contact_id") @db.Uuid
+  conversationId  String         @unique @map("conversation_id") @db.Uuid
+  interest        String?        @db.VarChar(200)
+  status          LeadStatus     @default(new)
+  version         Int            @default(1)
+  createdByUserId String?        @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channel         Channel        @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  contact         Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  conversation    Conversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  createdByUser   User?          @relation("LeadCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  activities      LeadActivity[]
+
+  @@index([tenantId, status, updatedAt])
+  @@map("leads")
+}
+
+model LeadActivity {
+  id          String           @id @default(uuid()) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  leadId      String           @map("lead_id") @db.Uuid
+  actorUserId String?          @map("actor_user_id") @db.Uuid
+  type        LeadActivityType
+  fromStatus  LeadStatus?      @map("from_status")
+  toStatus    LeadStatus?      @map("to_status")
+  body        String?
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead        Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actorUser   User?            @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@map("lead_activities")
+}
+
+/** How far each member has read a conversation; unread counts compare against it. */
+model ConversationReadState {
+  id             String       @id @default(uuid()) @db.Uuid
+  tenantId       String       @map("tenant_id") @db.Uuid
+  conversationId String       @map("conversation_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  lastReadAt     DateTime     @map("last_read_at") @db.Timestamptz(6)
+  tenant         Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_read_states")
 }
 
 model WorkspaceInvitation {

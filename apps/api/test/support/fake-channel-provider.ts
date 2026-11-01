@@ -6,6 +6,8 @@ import {
   type ConnectionStatusInput,
   type ConnectionStatusResult,
   type DeliveryStatus,
+  type FetchMediaInput,
+  type FetchMediaResult,
   type NormalizedEvent,
   type SendMessageResult,
   type SendTextInput,
@@ -15,6 +17,8 @@ import {
 export const FAKE_SIGNATURE_HEADER = 'x-fake-signature';
 export const FAKE_WEBHOOK_SECRET = 'fake-webhook-secret';
 export const FAKE_VERIFY_TOKEN = 'fake-verify-token';
+/** The PNG signature, enough to stand in for an image. */
+export const FAKE_MEDIA_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const EXPIRED_TOKEN = 'expired-token';
 const EXPIRED_ERROR_CODE = 'E_TOKEN_EXPIRED';
 
@@ -44,6 +48,8 @@ function asDeliveryStatus(value: unknown): DeliveryStatus | null {
 export class FakeChannelProvider implements ChannelProvider {
   readonly sent: SendTextInput[] = [];
   statusCheckError: Error | null = null;
+  /** Returned by the next sends instead of the default behavior, in order. */
+  readonly queuedSendResults: SendMessageResult[] = [];
 
   constructor(readonly kind: ChannelProviderKind) {}
 
@@ -77,6 +83,10 @@ export class FakeChannelProvider implements ChannelProvider {
   }
 
   sendTextMessage(input: SendTextInput): Promise<SendMessageResult> {
+    const queued = this.queuedSendResults.shift();
+    if (queued) {
+      return Promise.resolve(queued);
+    }
     if (input.credentials.accessToken === EXPIRED_TOKEN) {
       return Promise.resolve({
         outcome: 'failed',
@@ -99,6 +109,18 @@ export class FakeChannelProvider implements ChannelProvider {
       input.credentials.accessToken === EXPIRED_TOKEN
         ? { status: 'needs_attention', errorCode: EXPIRED_ERROR_CODE }
         : { status: 'connected', errorCode: null },
+    );
+  }
+
+  fetchMedia(input: FetchMediaInput): Promise<FetchMediaResult> {
+    if (input.credentials.accessToken === EXPIRED_TOKEN) {
+      return Promise.resolve({ outcome: 'failed', errorCode: EXPIRED_ERROR_CODE });
+    }
+    const data = Buffer.from(FAKE_MEDIA_BYTES);
+    return Promise.resolve(
+      data.length > input.maxBytes
+        ? { outcome: 'failed', errorCode: 'MEDIA_TOO_LARGE' }
+        : { outcome: 'fetched', contentType: 'image/png', data },
     );
   }
 

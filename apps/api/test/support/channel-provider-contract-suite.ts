@@ -3,6 +3,7 @@ import {
   InvalidChannelPayloadError,
   type ChannelProvider,
   type ConnectionStatusInput,
+  type FetchMediaInput,
   type SendTextInput,
   type WebhookVerificationInput,
 } from '../../src/modules/channels/contracts/channel-provider.js';
@@ -26,6 +27,8 @@ export interface ChannelProviderContractFixtures {
   rejectedSendInput: SendTextInput;
   healthyStatusInput: ConnectionStatusInput;
   unhealthyStatusInput: ConnectionStatusInput;
+  mediaInput: FetchMediaInput;
+  rejectedMediaInput: FetchMediaInput;
 }
 
 /** Every channel provider must pass this suite with its own recorded fixtures. */
@@ -146,6 +149,20 @@ export function runChannelProviderContractSuite(fixtures: ChannelProviderContrac
         status: 'needs_attention',
         errorCode: expect.any(String),
       });
+    });
+
+    it('fetches media as bytes and reports a refusal as a result', async () => {
+      const fetched = await provider.fetchMedia(fixtures.mediaInput);
+      expect(fetched).toMatchObject({ outcome: 'fetched', contentType: expect.any(String) });
+      expect(fetched.outcome === 'fetched' && fetched.data.length > 0).toBe(true);
+
+      await expect(provider.fetchMedia(fixtures.rejectedMediaInput)).resolves.toMatchObject({
+        outcome: 'failed',
+        errorCode: expect.any(String),
+      });
+      await expect(
+        provider.fetchMedia({ ...fixtures.mediaInput, maxBytes: 1 }),
+      ).resolves.toMatchObject({ outcome: 'failed' });
     });
   });
 }
