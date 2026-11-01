@@ -22,7 +22,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { IsIanaTimezone } from '../../tenants/dto/create-workspace.dto.js';
-import { normalizePhoneNumber } from '../phone-number.js';
+import { normalizePhoneNumber } from '../../../common/policies/phone-number.js';
 
 interface TransformInput {
   value: unknown;

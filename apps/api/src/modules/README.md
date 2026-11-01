@@ -17,7 +17,7 @@ Each folder in `apps/api/src/modules/` is an encapsulated NestJS domain module i
 | `channels/`         | `006` (F04–F06)       | `ChannelProvider` contracts, encrypted credentials, `providers/whatsapp` & `providers/facebook` |
 | `webhook-events/`   | `007` (F07)           | Signature verification, raw event persistence, idempotency & BullMQ dispatch                    |
 | `conversations/`    | `009`–`010` (F08–F09) | Contacts, conversations, messages, inbox reads, and queued agent replies                        |
-| `knowledge-base/`   | `010` (F10)           | Verified business facts, FAQs, services/prices, hours & policies                                |
+| `knowledge/`        | `013` (F10)           | Approved services/prices, FAQs, policies, branches, closed days; match preview / retriever      |
 | `ai/`               | `011` (F11)           | Grounded retrieval, safety/fallback policy, test playground & `ai_runs` telemetry               |
 | `assignments/`      | `012` (F12)           | Agent assignment, human takeover, AI stop/resume & handoff history                              |
 | `leads/`            | `012` (F13)           | Leads from conversations, statuses, notes, and activity history                                 |

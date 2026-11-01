@@ -25,6 +25,9 @@ export const AuditAction = {
   ChannelConnected: 'channel.connected',
   ChannelDisconnected: 'channel.disconnected',
   WebhookEventReplayed: 'webhook_event.replayed',
+  KnowledgeEntryApproved: 'knowledge_entry.approved',
+  KnowledgeEntryArchived: 'knowledge_entry.archived',
+  KnowledgeEntryRestored: 'knowledge_entry.restored',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
