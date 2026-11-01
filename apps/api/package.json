@@ -22,6 +22,7 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "whatsapp:poc": "node --env-file-if-exists=.env dist/scripts/whatsapp-poc.js",
     "clean": "rimraf dist coverage .turbo *.tsbuildinfo"
   },
   "dependencies": {
@@ -34,9 +35,11 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@repix/contracts": "workspace:*",
+    "bullmq": "^6.5.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
+    "ioredis": "^6.0.0",
     "nestjs-pino": "^5.3.1",
     "pg": "^8.23.1",
     "pino-http": "^11.0.0",

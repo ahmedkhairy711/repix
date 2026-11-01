@@ -22,6 +22,9 @@ export const AuditAction = {
   MemberRevoked: 'member.revoked',
   BusinessProfileUpdated: 'business_profile.updated',
   BusinessHoursUpdated: 'business_profile.hours_updated',
+  ChannelConnected: 'channel.connected',
+  ChannelDisconnected: 'channel.disconnected',
+  WebhookEventReplayed: 'webhook_event.replayed',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

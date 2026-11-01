@@ -55,6 +55,11 @@ async function createAuthServiceFixture(overrides?: {
     GOOGLE_CLIENT_ID: configured ? 'cid' : '',
     GOOGLE_CLIENT_SECRET: configured ? 'csecret' : '',
     GOOGLE_CALLBACK_URL: 'http://localhost:3000/api/v1/auth/google/callback',
+    CREDENTIALS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+    REDIS_URL: 'redis://localhost:6379',
+    META_APP_SECRET: '',
+    META_WEBHOOK_VERIFY_TOKEN: '',
+    META_GRAPH_API_VERSION: 'v25.0',
   };
 
   const configService = new ConfigService<Env, true>(configValues);

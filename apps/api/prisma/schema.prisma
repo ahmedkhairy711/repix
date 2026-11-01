@@ -78,6 +78,74 @@ enum BusinessCategory {
   @@map("business_category")
 }
 
+enum ChannelProvider {
+  whatsapp
+  messenger
+
+  @@map("channel_provider")
+}
+
+enum ChannelStatus {
+  connected
+  needs_attention
+  disconnected
+
+  @@map("channel_status")
+}
+
+enum WebhookEventStatus {
+  received
+  processing
+  processed
+  failed
+  invalid
+  unroutable
+
+  @@map("webhook_event_status")
+}
+
+enum ConversationStatus {
+  open
+  pending
+  closed
+
+  @@map("conversation_status")
+}
+
+enum MessageDirection {
+  inbound
+  outbound
+
+  @@map("message_direction")
+}
+
+enum MessageSource {
+  customer
+  agent
+  ai
+  external
+
+  @@map("message_source")
+}
+
+enum MessageType {
+  text
+  attachment
+  unsupported
+
+  @@map("message_type")
+}
+
+enum MessageDeliveryStatus {
+  pending
+  sent
+  delivered
+  read
+  failed
+
+  @@map("message_delivery_status")
+}
+
 model User {
   id                  String                @id @default(uuid()) @db.Uuid
   email               String                @unique @db.VarChar(255)
@@ -132,6 +200,12 @@ model Tenant {
   activeSessions  Session[]
   auditLogs       AuditLog[]
   businessProfile BusinessProfile?
+  channels        Channel[]
+  channelCredentials ChannelCredential[]
+  webhookEvents   WebhookEvent[]
+  contacts        Contact[]
+  conversations   Conversation[]
+  messages        Message[]
 
   @@map("tenants")
 }
@@ -159,6 +233,132 @@ model BusinessProfile {
   updatedByUser       User?             @relation(fields: [updatedByUserId], references: [id], onDelete: SetNull)
 
   @@map("business_profiles")
+}
+
+model Channel {
+  id                String             @id @default(uuid()) @db.Uuid
+  tenantId          String             @map("tenant_id") @db.Uuid
+  provider          ChannelProvider
+  externalAccountId String             @map("external_account_id") @db.VarChar(128)
+  displayName       String             @map("display_name") @db.VarChar(120)
+  status            ChannelStatus      @default(connected)
+  statusErrorCode   String?            @map("status_error_code") @db.VarChar(64)
+  lastCheckedAt     DateTime?          @map("last_checked_at") @db.Timestamptz(6)
+  connectedAt       DateTime           @map("connected_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  credential        ChannelCredential?
+  webhookEvents     WebhookEvent[]
+  contacts          Contact[]
+  conversations     Conversation[]
+  messages          Message[]
+
+  @@unique([provider, externalAccountId])
+  @@index([tenantId, status])
+  @@map("channels")
+}
+
+model ChannelCredential {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  channelId  String   @unique @map("channel_id") @db.Uuid
+  ciphertext String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("channel_credentials")
+}
+
+model WebhookEvent {
+  id                String             @id @default(uuid()) @db.Uuid
+  tenantId          String?            @map("tenant_id") @db.Uuid
+  channelId         String?            @map("channel_id") @db.Uuid
+  provider          ChannelProvider
+  externalEventId   String             @map("external_event_id") @db.VarChar(255)
+  externalAccountId String?            @map("external_account_id") @db.VarChar(128)
+  rawPayload        String             @map("raw_payload")
+  status            WebhookEventStatus
+  attempts          Int                @default(0)
+  lastErrorCode     String?            @map("last_error_code") @db.VarChar(64)
+  receivedAt        DateTime           @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt       DateTime?          @map("processed_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant            Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channel           Channel?           @relation(fields: [channelId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, externalEventId])
+  @@index([tenantId, status, receivedAt])
+  @@index([status, updatedAt])
+  @@map("webhook_events")
+}
+
+model Contact {
+  id                String         @id @default(uuid()) @db.Uuid
+  tenantId          String         @map("tenant_id") @db.Uuid
+  channelId         String         @map("channel_id") @db.Uuid
+  externalContactId String         @map("external_contact_id") @db.VarChar(128)
+  displayName       String?        @map("display_name") @db.VarChar(120)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant            Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channel           Channel        @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  conversations     Conversation[]
+
+  @@unique([channelId, externalContactId])
+  @@index([tenantId])
+  @@map("contacts")
+}
+
+model Conversation {
+  id                     String             @id @default(uuid()) @db.Uuid
+  tenantId               String             @map("tenant_id") @db.Uuid
+  channelId              String             @map("channel_id") @db.Uuid
+  contactId              String             @map("contact_id") @db.Uuid
+  externalConversationId String             @map("external_conversation_id") @db.VarChar(128)
+  status                 ConversationStatus @default(open)
+  version                Int                @default(1)
+  lastMessageAt          DateTime?          @map("last_message_at") @db.Timestamptz(6)
+  lastInboundAt          DateTime?          @map("last_inbound_at") @db.Timestamptz(6)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant                 Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channel                Channel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  contact                Contact            @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  messages               Message[]
+
+  @@unique([channelId, externalConversationId])
+  @@index([tenantId, status, lastMessageAt])
+  @@map("conversations")
+}
+
+model Message {
+  id                String                 @id @default(uuid()) @db.Uuid
+  tenantId          String                 @map("tenant_id") @db.Uuid
+  channelId         String                 @map("channel_id") @db.Uuid
+  conversationId    String                 @map("conversation_id") @db.Uuid
+  externalMessageId String?                @map("external_message_id") @db.VarChar(255)
+  direction         MessageDirection
+  source            MessageSource
+  type              MessageType
+  text              String?
+  attachments       Json                   @default("[]") @db.JsonB
+  deliveryStatus    MessageDeliveryStatus? @map("delivery_status")
+  deliveryErrorCode String?                @map("delivery_error_code") @db.VarChar(64)
+  occurredAt        DateTime               @map("occurred_at") @db.Timestamptz(6)
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant            Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channel           Channel                @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  conversation      Conversation           @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, externalMessageId])
+  @@index([conversationId, occurredAt])
+  @@index([tenantId])
+  @@map("messages")
 }
 
 model WorkspaceInvitation {

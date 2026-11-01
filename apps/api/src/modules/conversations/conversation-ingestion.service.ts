@@ -1,0 +1,129 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service.js';
+import type {
+  NormalizedMessageEvent,
+  NormalizedStatusEvent,
+} from '../channels/contracts/channel-provider.js';
+import type {
+  RoutedWebhookEvent,
+  WebhookEventHandler,
+} from '../webhook-events/webhook-event.handler.js';
+import { replaceableDeliveryStatuses } from './delivery-status.policy.js';
+
+/** Writes routed channel events into contacts, conversations, and messages. Safe to repeat. */
+@Injectable()
+export class ConversationIngestionService implements WebhookEventHandler {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async handle({ tenantId, channelId, event }: RoutedWebhookEvent): Promise<void> {
+    if (event.kind === 'message') {
+      await this.recordMessage(tenantId, channelId, event);
+    } else {
+      await this.recordStatus(tenantId, channelId, event);
+    }
+  }
+
+  private async recordMessage(
+    tenantId: string,
+    channelId: string,
+    event: NormalizedMessageEvent,
+  ): Promise<void> {
+    const inbound = event.direction === 'inbound';
+
+    await this.prisma.$transaction(async (tx) => {
+      const contact = await tx.contact.upsert({
+        where: {
+          channelId_externalContactId: { channelId, externalContactId: event.externalContactId },
+        },
+        create: {
+          tenantId,
+          channelId,
+          externalContactId: event.externalContactId,
+          displayName: event.contactDisplayName,
+        },
+        update: event.contactDisplayName ? { displayName: event.contactDisplayName } : {},
+      });
+      const conversation = await tx.conversation.upsert({
+        where: {
+          channelId_externalConversationId: {
+            channelId,
+            externalConversationId: event.externalConversationId,
+          },
+        },
+        create: {
+          tenantId,
+          channelId,
+          contactId: contact.id,
+          externalConversationId: event.externalConversationId,
+        },
+        update: {},
+      });
+      if (contact.tenantId !== tenantId || conversation.tenantId !== tenantId) {
+        throw new Error('Conversation belongs to another workspace');
+      }
+
+      const inserted = await tx.message.createMany({
+        data: {
+          tenantId,
+          channelId,
+          conversationId: conversation.id,
+          externalMessageId: event.externalMessageId,
+          direction: event.direction,
+          source: inbound ? 'customer' : 'external',
+          type: event.messageType,
+          text: event.text,
+          attachments: event.attachments.map((attachment) => ({ ...attachment })),
+          deliveryStatus: inbound ? null : 'sent',
+          occurredAt: event.occurredAt,
+        },
+        skipDuplicates: true,
+      });
+      if (inserted.count === 0) {
+        return;
+      }
+
+      // Conditional updates, so a late-arriving older message never moves times backwards.
+      await tx.conversation.updateMany({
+        where: {
+          id: conversation.id,
+          OR: [{ lastMessageAt: null }, { lastMessageAt: { lt: event.occurredAt } }],
+        },
+        data: { lastMessageAt: event.occurredAt },
+      });
+      if (inbound) {
+        await tx.conversation.updateMany({
+          where: {
+            id: conversation.id,
+            OR: [{ lastInboundAt: null }, { lastInboundAt: { lt: event.occurredAt } }],
+          },
+          data: { lastInboundAt: event.occurredAt },
+        });
+        await tx.conversation.updateMany({
+          where: { id: conversation.id, status: 'closed' },
+          data: { status: 'open', version: { increment: 1 } },
+        });
+      }
+    });
+  }
+
+  /** Statuses for messages Repix did not send match nothing and are ignored. */
+  private async recordStatus(
+    tenantId: string,
+    channelId: string,
+    event: NormalizedStatusEvent,
+  ): Promise<void> {
+    await this.prisma.message.updateMany({
+      where: {
+        tenantId,
+        channelId,
+        externalMessageId: event.externalMessageId,
+        direction: 'outbound',
+        deliveryStatus: { in: replaceableDeliveryStatuses(event.status) },
+      },
+      data: {
+        deliveryStatus: event.status,
+        deliveryErrorCode: event.status === 'failed' ? event.errorCode : null,
+      },
+    });
+  }
+}
