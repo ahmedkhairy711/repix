@@ -5,6 +5,7 @@ import { LoginPage } from '@/features/auth/login-page';
 import { useAuth } from '@/features/auth/auth-provider';
 import { BusinessProfilePage } from '@/features/business/business-profile-page';
 import { InboxPage } from '@/features/inbox/inbox-page';
+import { KnowledgePage } from '@/features/knowledge/knowledge-page';
 import { LeadsPage } from '@/features/leads/leads-page';
 import { AcceptInvitationPage } from '@/features/team/accept-invitation-page';
 import { TeamPage } from '@/features/team/team-page';
@@ -84,6 +85,7 @@ export function AppRoutes(): ReactElement {
           <Route index element={<WorkspaceOverviewPage />} />
           <Route path="inbox" element={<InboxPage />} />
           <Route path="leads" element={<LeadsPage />} />
+          <Route path="knowledge" element={<KnowledgePage />} />
           <Route path="team" element={<TeamPage />} />
           <Route path="settings/business" element={<BusinessProfilePage />} />
         </Route>

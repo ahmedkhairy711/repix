@@ -6,10 +6,18 @@ export interface DrawerProps {
   label: string;
   onClose: () => void;
   children: ReactNode;
+  /** `nav`: narrow menu from the start edge. `panel`: wide card-coloured editor from the end edge. */
+  variant?: 'nav' | 'panel';
 }
 
-/** Modal panel that slides in from the inline-start edge, so it mirrors in RTL. */
-export function Drawer({ open, label, onClose, children }: DrawerProps): ReactElement {
+/** Modal panel that slides in from an inline edge, so it mirrors in RTL. */
+export function Drawer({
+  open,
+  label,
+  onClose,
+  children,
+  variant = 'nav',
+}: DrawerProps): ReactElement {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
@@ -54,7 +62,11 @@ export function Drawer({ open, label, onClose, children }: DrawerProps): ReactEl
           onClose();
         }
       }}
-      className="repix-drawer m-0 me-auto h-dvh max-h-none w-72 max-w-[85vw] bg-sidebar p-0 text-sidebar-foreground backdrop:bg-navy-950/60"
+      className={
+        variant === 'panel'
+          ? 'repix-drawer repix-drawer-end m-0 ms-auto h-dvh max-h-none w-full max-w-xl bg-card p-0 text-card-foreground shadow-lg backdrop:bg-navy-950/60'
+          : 'repix-drawer m-0 me-auto h-dvh max-h-none w-72 max-w-[85vw] bg-sidebar p-0 text-sidebar-foreground backdrop:bg-navy-950/60'
+      }
     >
       {open ? children : null}
     </dialog>

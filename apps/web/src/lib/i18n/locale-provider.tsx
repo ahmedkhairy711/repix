@@ -34,6 +34,24 @@ function readStoredLocale(defaultLocale: LanguageCode): LanguageCode {
   return defaultLocale;
 }
 
+/** True once the member has picked a language themselves; that choice beats workspace defaults. */
+export function hasChosenLocale(): boolean {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    return stored === LanguageCode.Arabic || stored === LanguageCode.English;
+  } catch {
+    return false;
+  }
+}
+
+function rememberLocale(locale: LanguageCode): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, locale);
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
 interface LocaleProviderProps {
   children: ReactNode;
   initialLocale?: LanguageCode;
@@ -50,21 +68,19 @@ export function LocaleProvider({
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = dir;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, locale);
-    } catch {
-      // Ignore storage access errors.
-    }
   }, [locale, dir]);
 
   const setLocale = useCallback((next: LanguageCode) => {
     setLocaleState(next);
   }, []);
 
+  // Only an explicit switch is remembered; `setLocale` applies defaults without overriding a choice.
   const toggleLocale = useCallback(() => {
-    setLocaleState((current) =>
-      current === LanguageCode.Arabic ? LanguageCode.English : LanguageCode.Arabic,
-    );
+    setLocaleState((current) => {
+      const next = current === LanguageCode.Arabic ? LanguageCode.English : LanguageCode.Arabic;
+      rememberLocale(next);
+      return next;
+    });
   }, []);
 
   const t = useCallback((key: MessageKey): string => messages[locale][key], [locale]);

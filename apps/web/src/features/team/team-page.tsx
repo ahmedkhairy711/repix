@@ -34,6 +34,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Listbox } from '@/components/ui/listbox';
+import { SegmentedTabs, type SegmentedTabOption } from '@/components/ui/segmented-tabs';
 import { LtrLine } from '@/components/ui/ltr-line';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -330,11 +331,11 @@ function TeamWorkspaceContent({
     }
   }
 
-  const roleFilterOptions: { key: RoleFilter; label: string; count: number }[] = [
-    { key: 'all', label: t('filterAllRoles'), count: roleCounts.all },
-    { key: TenantRole.Owner, label: t('roleOwner'), count: roleCounts[TenantRole.Owner] },
-    { key: TenantRole.Admin, label: t('roleAdmin'), count: roleCounts[TenantRole.Admin] },
-    { key: TenantRole.Agent, label: t('roleAgent'), count: roleCounts[TenantRole.Agent] },
+  const roleFilterOptions: SegmentedTabOption<RoleFilter>[] = [
+    { value: 'all', label: t('filterAllRoles'), count: roleCounts.all },
+    { value: TenantRole.Owner, label: t('roleOwner'), count: roleCounts[TenantRole.Owner] },
+    { value: TenantRole.Admin, label: t('roleAdmin'), count: roleCounts[TenantRole.Admin] },
+    { value: TenantRole.Agent, label: t('roleAgent'), count: roleCounts[TenantRole.Agent] },
   ];
 
   const memberRoleOptions = [
@@ -398,31 +399,13 @@ function TeamWorkspaceContent({
             <CardHeader>
               <CardTitle>{t('activeMembersHeading')}</CardTitle>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                {roleFilterOptions.map((option) => {
-                  const isActive = roleFilter === option.key;
-                  return (
-                    <button
-                      key={option.key}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => {
-                        haptic('selection');
-                        setRoleFilter(option.key);
-                      }}
-                      className={cn(
-                        'repix-press inline-flex min-h-8 items-center gap-1.5 rounded-pill px-3 py-1 text-xs font-medium transition-colors duration-(--duration-base)',
-                        isActive
-                          ? 'bg-navy-950 text-white dark:bg-lavender-100 dark:text-navy-950'
-                          : 'border border-border text-muted-foreground hover:border-primary/40 hover:text-foreground',
-                      )}
-                    >
-                      <span>{option.label}</span>
-                      <span className="tabular-nums opacity-80">{option.count}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <SegmentedTabs
+                layout="scroll"
+                label={t('roleFilterLabel')}
+                value={roleFilter}
+                options={roleFilterOptions}
+                onChange={setRoleFilter}
+              />
             </CardHeader>
 
             {filteredMembers.length === 0 ? (

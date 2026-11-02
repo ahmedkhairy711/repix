@@ -204,6 +204,14 @@
     @apply outline-2 outline-offset-2 outline-ring;
   }
 
+  /* Mixed-language text keeps its own direction but lines up with its container (Arabic name in an
+     English list, and the reverse). Form fields keep aligning to what is typed. */
+  :where([dir='auto']:not(input, textarea)) {
+    /* Chromium and Safari only know the prefixed value; the standard one follows for Firefox. */
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -517,6 +525,23 @@
 
 [dir='rtl'] .repix-drawer[open] {
   animation-name: repix-drawer-in-rtl;
+}
+
+/* Required mark: visible star, empty alternative text, so the field's name stays "Name" not "Name*".
+   The first `content` is the fallback for browsers without alternative text. */
+.repix-required::after {
+  @apply ms-0.5 text-error;
+  content: '*';
+  content: '*' / '';
+}
+
+/* An end-edge panel enters from the opposite side. */
+.repix-drawer-end[open] {
+  animation-name: repix-drawer-in-rtl;
+}
+
+[dir='rtl'] .repix-drawer-end[open] {
+  animation-name: repix-drawer-in;
 }
 
 .repix-icon-swap {

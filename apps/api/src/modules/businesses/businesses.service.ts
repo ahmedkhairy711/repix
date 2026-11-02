@@ -14,13 +14,14 @@ import type {
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
+import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
 import { TenantsService } from '../tenants/tenants.service.js';
 import type {
   UpdateBusinessProfileDto,
   UpdateWorkingHoursDto,
 } from './dto/business-profile.dto.js';
-import { validateWeeklyHours } from './working-hours.policy.js';
+import { validateWeeklyHours } from '../../common/policies/working-hours.policy.js';
 
 const PROFILE_INCLUDE = { tenant: true, updatedByUser: { select: { fullName: true } } } as const;
 
@@ -101,6 +102,7 @@ export class BusinessesService {
     private readonly tenantsService: TenantsService,
     private readonly membershipsService: MembershipsService,
     private readonly auditService: AuditService,
+    private readonly knowledgeService: KnowledgeService,
   ) {}
 
   private async loadRow(
@@ -235,9 +237,10 @@ export class BusinessesService {
   }
 
   async getOnboardingStatus(workspaceId: string): Promise<OnboardingStatusDto> {
-    const [row, hasTeam] = await Promise.all([
+    const [row, hasTeam, hasKnowledge] = await Promise.all([
       this.loadRow(workspaceId),
       this.membershipsService.hasTeammateOrPendingInvitation(workspaceId),
+      this.knowledgeService.hasApprovedEntry(workspaceId),
     ]);
     const profile = toDto(row);
 
@@ -245,9 +248,9 @@ export class BusinessesService {
       { key: OnboardingStepKey.Profile, status: toStatus(profile.isComplete) },
       { key: OnboardingStepKey.Hours, status: toStatus(profile.workingHours !== null) },
       { key: OnboardingStepKey.Team, status: toStatus(hasTeam) },
-      // These activate when F05/F06 and F10 ship.
+      // Activates when F05/F06 ship a self-serve connection screen.
       { key: OnboardingStepKey.Channels, status: 'coming_soon' },
-      { key: OnboardingStepKey.Knowledge, status: 'coming_soon' },
+      { key: OnboardingStepKey.Knowledge, status: toStatus(hasKnowledge) },
     ];
 
     return {

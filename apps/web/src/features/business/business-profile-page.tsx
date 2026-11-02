@@ -8,15 +8,22 @@ import {
   useState,
   type FormEvent,
   type ReactElement,
-  type ReactNode,
 } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Card, CardTitle } from '@/components/ui/card';
-import { AltArrowLeftIcon, AltArrowRightIcon, RestartIcon } from '@/components/ui/icons';
-import { InfoTip } from '@/components/ui/info-tip';
+import {
+  AltArrowLeftIcon,
+  AltArrowRightIcon,
+  ClockCircleIcon,
+  GlobalIcon,
+  MapPointIcon,
+  PhoneIcon,
+  RestartIcon,
+  ShopIcon,
+} from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Listbox } from '@/components/ui/listbox';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Spinner } from '@/components/ui/spinner';
@@ -28,7 +35,7 @@ import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { businessApi } from './business-api';
-import { fieldErrorKey } from './field-errors';
+import { fieldErrorKey } from '@/lib/field-errors';
 import { OpenStatusLabel } from './open-status-label';
 import { isProfileField, validateProfile, validateProfileField } from './profile-validation';
 import { WorkingHoursCard } from './working-hours-card';
@@ -44,6 +51,14 @@ const SECTION_LABEL_KEYS: Record<Section, MessageKey> = {
   location: 'sectionLocation',
   region: 'sectionRegion',
   hours: 'sectionHours',
+};
+
+const SECTION_ICONS: Record<Section, typeof ShopIcon> = {
+  basics: ShopIcon,
+  contact: PhoneIcon,
+  location: MapPointIcon,
+  region: GlobalIcon,
+  hours: ClockCircleIcon,
 };
 
 const SECTION_DESC_KEYS: Record<Section, MessageKey> = {
@@ -121,41 +136,6 @@ function toFormState(profile: BusinessProfileDto): FormState {
     streetAddress: profile.streetAddress ?? '',
     mapLink: profile.mapLink ?? '',
   };
-}
-
-function Field({
-  id,
-  label,
-  errorKey,
-  required,
-  hint,
-  children,
-}: {
-  id: string;
-  label: string;
-  errorKey: MessageKey | null;
-  required?: boolean;
-  /** A short clarification behind an info icon, only for fields that need one. */
-  hint?: string;
-  children: ReactNode;
-}): ReactElement {
-  const { t } = useLocale();
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id} required={required}>
-          {label}
-        </Label>
-        {hint ? <InfoTip label={`${t('moreInfoAbout')} ${label}`}>{hint}</InfoTip> : null}
-      </div>
-      {children}
-      {errorKey ? (
-        <p id={`${id}-error`} role="alert" className="text-sm text-foreground">
-          {t(errorKey)}
-        </p>
-      ) : null}
-    </div>
-  );
 }
 
 function ReadOnlyRow({ label, value }: { label: string; value: string | null }): ReactElement {
@@ -426,6 +406,7 @@ function BusinessProfileContent({
             options={SECTIONS.map((item) => ({
               value: item,
               label: t(SECTION_LABEL_KEYS[item]),
+              icon: SECTION_ICONS[item],
               attention: sectionsWithErrors.has(item),
             }))}
             onChange={setSection}
@@ -454,16 +435,16 @@ function BusinessProfileContent({
               >
                 {section === 'basics' ? (
                   <>
-                    <Field
+                    <FormField
                       id={inputId('displayName')}
                       label={t('businessDisplayName')}
                       required
                       errorKey={errorKeyFor('displayName')}
                     >
                       <Input {...fieldProps('displayName')} required />
-                    </Field>
+                    </FormField>
 
-                    <Field
+                    <FormField
                       id={inputId('category')}
                       label={t('businessCategory')}
                       errorKey={errorKeyFor('category')}
@@ -477,19 +458,19 @@ function BusinessProfileContent({
                         disabled={saving}
                         onChange={(value) => setField('category', value)}
                       />
-                    </Field>
+                    </FormField>
 
                     {currentForm.category === BusinessCategory.Other ? (
-                      <Field
+                      <FormField
                         id={inputId('categoryCustomLabel')}
                         label={t('businessCategoryCustom')}
                         errorKey={errorKeyFor('categoryCustomLabel')}
                       >
                         <Input {...fieldProps('categoryCustomLabel')} maxLength={60} />
-                      </Field>
+                      </FormField>
                     ) : null}
 
-                    <Field
+                    <FormField
                       id={inputId('description')}
                       label={t('businessDescription')}
                       errorKey={errorKeyFor('description')}
@@ -505,12 +486,12 @@ function BusinessProfileContent({
                       <p className="text-end text-xs text-muted-foreground tabular-nums" dir="ltr">
                         {`${String(currentForm.description.length)} / ${String(DESCRIPTION_LIMIT)}`}
                       </p>
-                    </Field>
+                    </FormField>
                   </>
                 ) : null}
                 {section === 'contact' ? (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Field
+                    <FormField
                       id={inputId('publicPhone')}
                       label={t('businessPhone')}
                       errorKey={errorKeyFor('publicPhone')}
@@ -521,8 +502,8 @@ function BusinessProfileContent({
                         dir="ltr"
                         placeholder="010 1234 5678"
                       />
-                    </Field>
-                    <Field
+                    </FormField>
+                    <FormField
                       id={inputId('publicWhatsapp')}
                       label={t('businessWhatsapp')}
                       hint={t('hintWhatsappNumber')}
@@ -534,53 +515,53 @@ function BusinessProfileContent({
                         dir="ltr"
                         placeholder="010 1234 5678"
                       />
-                    </Field>
-                    <Field
+                    </FormField>
+                    <FormField
                       id={inputId('businessEmail')}
                       label={t('businessEmail')}
                       errorKey={errorKeyFor('businessEmail')}
                     >
                       <Input {...fieldProps('businessEmail')} type="email" dir="ltr" />
-                    </Field>
-                    <Field
+                    </FormField>
+                    <FormField
                       id={inputId('website')}
                       label={t('businessWebsite')}
                       errorKey={errorKeyFor('website')}
                     >
                       <Input {...fieldProps('website')} dir="ltr" placeholder="https://" />
-                    </Field>
+                    </FormField>
                   </div>
                 ) : null}
                 {section === 'location' ? (
                   <>
-                    <Field
+                    <FormField
                       id={inputId('governorateCity')}
                       label={t('businessCity')}
                       errorKey={errorKeyFor('governorateCity')}
                     >
                       <Input {...fieldProps('governorateCity')} maxLength={120} />
-                    </Field>
-                    <Field
+                    </FormField>
+                    <FormField
                       id={inputId('streetAddress')}
                       label={t('businessAddress')}
                       errorKey={errorKeyFor('streetAddress')}
                     >
                       <Input {...fieldProps('streetAddress')} maxLength={250} />
-                    </Field>
-                    <Field
+                    </FormField>
+                    <FormField
                       id={inputId('mapLink')}
                       label={t('businessMapLink')}
                       hint={t('hintMapLink')}
                       errorKey={errorKeyFor('mapLink')}
                     >
                       <Input {...fieldProps('mapLink')} dir="ltr" placeholder="https://" />
-                    </Field>
+                    </FormField>
                   </>
                 ) : null}
                 {section === 'region' ? (
                   <>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <Field
+                      <FormField
                         id={inputId('defaultLanguage')}
                         label={t('workspaceLanguageLabel')}
                         errorKey={errorKeyFor('defaultLanguage')}
@@ -595,8 +576,8 @@ function BusinessProfileContent({
                           ]}
                           onChange={(value) => setField('defaultLanguage', value)}
                         />
-                      </Field>
-                      <Field
+                      </FormField>
+                      <FormField
                         id={inputId('timezone')}
                         label={t('workspaceTimezoneLabel')}
                         errorKey={errorKeyFor('timezone')}
@@ -611,7 +592,7 @@ function BusinessProfileContent({
                           )}
                           onChange={(value) => setField('timezone', value)}
                         />
-                      </Field>
+                      </FormField>
                     </div>
 
                     {currentForm.timezone !== currentProfile.timezone &&

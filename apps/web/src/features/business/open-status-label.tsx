@@ -1,31 +1,13 @@
-import type { Weekday, WeeklyHours } from '@repix/contracts';
+import type { WeeklyHours } from '@repix/contracts';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { CheckCircleIcon, ClockCircleIcon } from '@/components/ui/icons';
+import { formatClock } from '@/lib/format-clock';
 import { useLocale } from '@/lib/i18n/locale-provider';
-import type { MessageKey } from '@/lib/i18n/messages';
+import { WEEKDAY_LABEL_KEYS } from '@/lib/i18n/weekdays';
 import { cn } from '@/lib/utils';
 import { computeOpenStatus } from './open-status';
 
 const REFRESH_MS = 60_000;
-
-export const WEEKDAY_LABEL_KEYS: Record<Weekday, MessageKey> = {
-  sun: 'weekdaySun',
-  mon: 'weekdayMon',
-  tue: 'weekdayTue',
-  wed: 'weekdayWed',
-  thu: 'weekdayThu',
-  fri: 'weekdayFri',
-  sat: 'weekdaySat',
-};
-
-/** Formats a wall-clock `HH:MM` in the member's locale without shifting it across timezones. */
-export function formatClock(time: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'UTC',
-  }).format(new Date(`2026-01-01T${time}:00Z`));
-}
 
 export function OpenStatusLabel({
   hours,

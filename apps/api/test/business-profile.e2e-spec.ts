@@ -509,13 +509,13 @@ describe('Business Profile, Working Hours & Onboarding (e2e)', () => {
 
     expect(await status()).toMatchObject({
       doneCount: 0,
-      availableCount: 3,
+      availableCount: 4,
       steps: [
         { key: 'profile', status: 'todo' },
         { key: 'hours', status: 'todo' },
         { key: 'team', status: 'todo' },
         { key: 'channels', status: 'coming_soon' },
-        { key: 'knowledge', status: 'coming_soon' },
+        { key: 'knowledge', status: 'todo' },
       ],
     });
 
@@ -532,6 +532,18 @@ describe('Business Profile, Working Hours & Onboarding (e2e)', () => {
       .send({ email: 'sara@example.eg', role: TenantRole.Agent })
       .expect(201);
 
-    expect(await status()).toMatchObject({ doneCount: 3, availableCount: 3 });
+    expect(await status()).toMatchObject({ doneCount: 3, availableCount: 4 });
+
+    await request(app.getHttpServer())
+      .post(api(`${workspace.id}/knowledge`))
+      .set('Cookie', sessionCookie)
+      .set(CSRF_HEADER)
+      .send({
+        type: 'faq',
+        approve: true,
+        content: { question: 'Do you deliver?', answer: 'Yes, within Menoufia.' },
+      })
+      .expect(201);
+    expect(await status()).toMatchObject({ doneCount: 4, availableCount: 4 });
   });
 });

@@ -165,30 +165,52 @@ enum LeadActivityType {
   @@map("lead_activity_type")
 }
 
+enum KnowledgeEntryType {
+  service
+  faq
+  policy
+  branch
+  closure
+
+  @@map("knowledge_entry_type")
+}
+
+enum KnowledgeEntryState {
+  draft
+  approved
+  archived
+
+  @@map("knowledge_entry_state")
+}
+
 model User {
-  id                  String                @id @default(uuid()) @db.Uuid
-  email               String                @unique @db.VarChar(255)
-  fullName            String                @map("full_name") @db.VarChar(120)
-  passwordHash        String?               @map("password_hash") @db.VarChar(255)
-  avatarUrl           String?               @map("avatar_url") @db.VarChar(2048)
-  emailVerifiedAt     DateTime?             @map("email_verified_at") @db.Timestamptz(6)
-  preferredLanguage   LanguageCode          @default(ar) @map("preferred_language")
-  status              AccountStatus         @default(active)
-  lastSignedInAt      DateTime?             @map("last_signed_in_at") @db.Timestamptz(6)
-  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
-  oauthAccounts       OAuthAccount[]
-  memberships         TenantMember[]
-  sentInvitations     WorkspaceInvitation[] @relation("InvitedByUser")
-  acceptedInvitations WorkspaceInvitation[] @relation("AcceptedByUser")
-  sessions            Session[]
-  passwordResetTokens PasswordResetToken[]
-  auditLogs           AuditLog[]
+  id                   String                  @id @default(uuid()) @db.Uuid
+  email                String                  @unique @db.VarChar(255)
+  fullName             String                  @map("full_name") @db.VarChar(120)
+  passwordHash         String?                 @map("password_hash") @db.VarChar(255)
+  avatarUrl            String?                 @map("avatar_url") @db.VarChar(2048)
+  emailVerifiedAt      DateTime?               @map("email_verified_at") @db.Timestamptz(6)
+  preferredLanguage    LanguageCode            @default(ar) @map("preferred_language")
+  status               AccountStatus           @default(active)
+  lastSignedInAt       DateTime?               @map("last_signed_in_at") @db.Timestamptz(6)
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  oauthAccounts        OAuthAccount[]
+  memberships          TenantMember[]
+  sentInvitations      WorkspaceInvitation[]   @relation("InvitedByUser")
+  acceptedInvitations  WorkspaceInvitation[]   @relation("AcceptedByUser")
+  sessions             Session[]
+  passwordResetTokens  PasswordResetToken[]
+  auditLogs            AuditLog[]
   businessProfileEdits BusinessProfile[]
-  sentMessages        Message[]
-  conversationReads   ConversationReadState[]
-  createdLeads        Lead[]                @relation("LeadCreatedBy")
-  leadActivities      LeadActivity[]
+  sentMessages         Message[]
+  conversationReads    ConversationReadState[]
+  createdLeads         Lead[]                  @relation("LeadCreatedBy")
+  knowledgeCreated     KnowledgeEntry[]        @relation("KnowledgeCreatedBy")
+  knowledgeUpdated     KnowledgeEntry[]        @relation("KnowledgeUpdatedBy")
+  knowledgeApproved    KnowledgeEntry[]        @relation("KnowledgeApprovedBy")
+  knowledgePending     KnowledgeEntry[]        @relation("KnowledgePendingBy")
+  leadActivities       LeadActivity[]
 
   @@map("users")
 }
@@ -210,28 +232,29 @@ model OAuthAccount {
 }
 
 model Tenant {
-  id              String                @id @default(uuid()) @db.Uuid
-  name            String                @db.VarChar(120)
-  slug            String                @unique @db.VarChar(63)
-  defaultLanguage LanguageCode          @default(ar) @map("default_language")
-  timezone        String                @default("Africa/Cairo") @db.VarChar(64)
-  status          WorkspaceStatus       @default(active)
-  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
-  members         TenantMember[]
-  invitations     WorkspaceInvitation[]
-  activeSessions  Session[]
-  auditLogs       AuditLog[]
-  businessProfile BusinessProfile?
-  channels        Channel[]
+  id                 String                  @id @default(uuid()) @db.Uuid
+  name               String                  @db.VarChar(120)
+  slug               String                  @unique @db.VarChar(63)
+  defaultLanguage    LanguageCode            @default(ar) @map("default_language")
+  timezone           String                  @default("Africa/Cairo") @db.VarChar(64)
+  status             WorkspaceStatus         @default(active)
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  members            TenantMember[]
+  invitations        WorkspaceInvitation[]
+  activeSessions     Session[]
+  auditLogs          AuditLog[]
+  businessProfile    BusinessProfile?
+  channels           Channel[]
   channelCredentials ChannelCredential[]
-  webhookEvents   WebhookEvent[]
-  contacts        Contact[]
-  conversations   Conversation[]
-  messages        Message[]
-  conversationReads ConversationReadState[]
-  leads           Lead[]
-  leadActivities  LeadActivity[]
+  webhookEvents      WebhookEvent[]
+  contacts           Contact[]
+  conversations      Conversation[]
+  messages           Message[]
+  conversationReads  ConversationReadState[]
+  leads              Lead[]
+  leadActivities     LeadActivity[]
+  knowledgeEntries   KnowledgeEntry[]
 
   @@map("tenants")
 }
@@ -342,20 +365,20 @@ model Contact {
 }
 
 model Conversation {
-  id                     String             @id @default(uuid()) @db.Uuid
-  tenantId               String             @map("tenant_id") @db.Uuid
-  channelId              String             @map("channel_id") @db.Uuid
-  contactId              String             @map("contact_id") @db.Uuid
-  externalConversationId String             @map("external_conversation_id") @db.VarChar(128)
-  status                 ConversationStatus @default(open)
-  version                Int                @default(1)
-  lastMessageAt          DateTime?          @map("last_message_at") @db.Timestamptz(6)
-  lastInboundAt          DateTime?          @map("last_inbound_at") @db.Timestamptz(6)
-  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
-  tenant                 Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  channel                Channel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  contact                Contact            @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  id                     String                  @id @default(uuid()) @db.Uuid
+  tenantId               String                  @map("tenant_id") @db.Uuid
+  channelId              String                  @map("channel_id") @db.Uuid
+  contactId              String                  @map("contact_id") @db.Uuid
+  externalConversationId String                  @map("external_conversation_id") @db.VarChar(128)
+  status                 ConversationStatus      @default(open)
+  version                Int                     @default(1)
+  lastMessageAt          DateTime?               @map("last_message_at") @db.Timestamptz(6)
+  lastInboundAt          DateTime?               @map("last_inbound_at") @db.Timestamptz(6)
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant                 Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channel                Channel                 @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  contact                Contact                 @relation(fields: [contactId], references: [id], onDelete: Cascade)
   messages               Message[]
   readStates             ConversationReadState[]
   lead                   Lead?
@@ -398,7 +421,9 @@ model Message {
   @@map("messages")
 }
 
-/** A sales opportunity raised from a conversation; at most one per conversation. */
+/**
+ * A sales opportunity raised from a conversation; at most one per conversation.
+ */
 model Lead {
   id              String         @id @default(uuid()) @db.Uuid
   tenantId        String         @map("tenant_id") @db.Uuid
@@ -440,7 +465,47 @@ model LeadActivity {
   @@map("lead_activities")
 }
 
-/** How far each member has read a conversation; unread counts compare against it. */
+/**
+ * One piece of business knowledge. Only `content` of approved rows is in use (`013`).
+ */
+model KnowledgeEntry {
+  id               String              @id @default(uuid()) @db.Uuid
+  tenantId         String              @map("tenant_id") @db.Uuid
+  type             KnowledgeEntryType
+  state            KnowledgeEntryState @default(draft)
+  content          Json                @db.JsonB
+  pendingContent   Json?               @map("pending_content") @db.JsonB
+  /// Normalised words from approved `content`; empty unless approved.
+  searchText       String              @default("") @map("search_text")
+  startsOn         DateTime?           @map("starts_on") @db.Date
+  endsOn           DateTime?           @map("ends_on") @db.Date
+  branchEntryId    String?             @map("branch_entry_id") @db.Uuid
+  version          Int                 @default(1)
+  createdByUserId  String?             @map("created_by_user_id") @db.Uuid
+  updatedByUserId  String?             @map("updated_by_user_id") @db.Uuid
+  approvedByUserId String?             @map("approved_by_user_id") @db.Uuid
+  approvedAt       DateTime?           @map("approved_at") @db.Timestamptz(6)
+  pendingByUserId  String?             @map("pending_by_user_id") @db.Uuid
+  pendingAt        DateTime?           @map("pending_at") @db.Timestamptz(6)
+  archivedAt       DateTime?           @map("archived_at") @db.Timestamptz(6)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant           Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch           KnowledgeEntry?     @relation("KnowledgeClosureBranch", fields: [branchEntryId], references: [id], onDelete: NoAction)
+  closures         KnowledgeEntry[]    @relation("KnowledgeClosureBranch")
+  createdByUser    User?               @relation("KnowledgeCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  updatedByUser    User?               @relation("KnowledgeUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  approvedByUser   User?               @relation("KnowledgeApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  pendingByUser    User?               @relation("KnowledgePendingBy", fields: [pendingByUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, state, type])
+  @@index([tenantId, type, endsOn])
+  @@map("knowledge_entries")
+}
+
+/**
+ * How far each member has read a conversation; unread counts compare against it.
+ */
 model ConversationReadState {
   id             String       @id @default(uuid()) @db.Uuid
   tenantId       String       @map("tenant_id") @db.Uuid
@@ -547,4 +612,3 @@ model AuditLog {
   @@index([action, createdAt])
   @@map("audit_logs")
 }
-

@@ -3,7 +3,7 @@ import type { LeadActivityDto, LeadDetailDto, LeadStatus } from '@repix/contract
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { CloseCircleIcon, NotesIcon, RestartIcon, TargetIcon } from '@/components/ui/icons';
+import { CloseCircleIcon, NotesIcon, RestartIcon, UserHandUpIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Listbox } from '@/components/ui/listbox';
@@ -181,7 +181,7 @@ export function LeadPanel({
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex items-center justify-between gap-2 border-b border-border/70 p-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <TargetIcon aria-hidden="true" className="size-5 text-primary" />
+          <UserHandUpIcon aria-hidden="true" className="size-5 text-primary" />
           <span>{t('leadPanelTitle')}</span>
         </h2>
         <button
@@ -241,7 +241,7 @@ export function LeadPanel({
               />
             </div>
             <Button type="submit" className="w-full" disabled={busy}>
-              {busy ? <Spinner /> : <TargetIcon aria-hidden="true" className="size-4" />}
+              {busy ? <Spinner /> : <UserHandUpIcon aria-hidden="true" className="size-4" />}
               <span>{t('leadCreateButton')}</span>
             </Button>
           </form>

@@ -14,7 +14,7 @@ export function Label({ className, htmlFor, children, required, ...props }: Labe
       className={cn(
         'block text-start text-sm font-medium text-foreground',
         // Drawn by CSS so the label's text, and so its accessible name, stays the plain label.
-        required && "after:ms-0.5 after:text-error after:content-['*']",
+        required && 'repix-required',
         className,
       )}
       {...props}

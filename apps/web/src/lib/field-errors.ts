@@ -1,7 +1,8 @@
-import { BusinessFieldError } from '@repix/contracts';
+import { BusinessFieldError, KnowledgeFieldError } from '@repix/contracts';
 import type { MessageKey } from '@/lib/i18n/messages';
 
-const FIELD_ERROR_KEYS: Record<BusinessFieldError, MessageKey> = {
+/** Field error codes from the API, shared by every form, mapped to translated messages. */
+const FIELD_ERROR_KEYS: Record<BusinessFieldError | KnowledgeFieldError, MessageKey> = {
   [BusinessFieldError.DisplayNameLength]: 'errorDisplayNameLength',
   [BusinessFieldError.CategoryRequired]: 'errorCategoryRequired',
   [BusinessFieldError.CustomLabelRequired]: 'errorCustomLabelRequired',
@@ -16,6 +17,15 @@ const FIELD_ERROR_KEYS: Record<BusinessFieldError, MessageKey> = {
   [BusinessFieldError.RangeEqual]: 'errorRangeEqual',
   [BusinessFieldError.RangeOverlap]: 'errorRangeOverlap',
   [BusinessFieldError.NextDayOverlap]: 'errorNextDayOverlap',
+  [KnowledgeFieldError.InvalidContent]: 'genericError',
+  [KnowledgeFieldError.TextLength]: 'errorKnowledgeTextLength',
+  [KnowledgeFieldError.InvalidKind]: 'errorKnowledgeInvalidKind',
+  [KnowledgeFieldError.InvalidPrice]: 'errorKnowledgeInvalidPrice',
+  [KnowledgeFieldError.PriceRangeOrder]: 'errorKnowledgePriceRangeOrder',
+  [KnowledgeFieldError.InvalidDuration]: 'errorKnowledgeInvalidDuration',
+  [KnowledgeFieldError.InvalidDate]: 'errorKnowledgeInvalidDate',
+  [KnowledgeFieldError.DateOrder]: 'errorKnowledgeDateOrder',
+  [KnowledgeFieldError.DateSpan]: 'errorKnowledgeDateSpan',
 };
 
 export function fieldErrorKey(code: string | undefined): MessageKey | null {

@@ -27,8 +27,8 @@ import {
   HomeSmileIcon,
   Logout2Icon,
   RestartIcon,
-  StarsMinimalisticIcon,
-  TargetIcon,
+  NotebookBookmarkIcon,
+  UserHandUpIcon,
   UsersGroupRoundedIcon,
 } from '@/components/ui/icons';
 import { Spinner } from '@/components/ui/spinner';
@@ -49,7 +49,8 @@ import { WorkspaceSwitcher } from './workspace-switcher';
 const NAV_ITEMS = [
   { to: '/app', end: true, labelKey: 'navOverview', icon: HomeSmileIcon },
   { to: '/app/inbox', end: false, labelKey: 'navInbox', icon: ChatRoundDotsIcon },
-  { to: '/app/leads', end: false, labelKey: 'navLeads', icon: TargetIcon },
+  { to: '/app/leads', end: false, labelKey: 'navLeads', icon: UserHandUpIcon },
+  { to: '/app/knowledge', end: false, labelKey: 'navKnowledge', icon: NotebookBookmarkIcon },
   { to: '/app/team', end: false, labelKey: 'navTeam', icon: UsersGroupRoundedIcon },
   { to: '/app/settings/business', end: false, labelKey: 'navBusiness', icon: BuildingsIcon },
 ] as const;
@@ -399,8 +400,8 @@ const STEP_META: Record<OnboardingStepKey, StepMeta> = {
   knowledge: {
     titleKey: 'stepKnowledgeTitle',
     descKey: 'stepKnowledgeDesc',
-    icon: StarsMinimalisticIcon,
-    to: '',
+    icon: NotebookBookmarkIcon,
+    to: '/app/knowledge',
   },
 };
 
