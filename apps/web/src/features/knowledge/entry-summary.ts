@@ -15,10 +15,9 @@ function formatDay(date: string, locale: string): string {
 
 /** One short line under an entry's title in lists and preview results. */
 export function entrySummary(
-  entry: KnowledgeTyped,
+  entry: KnowledgeTyped & { branchName?: string | null },
   t: Translate,
   locale: string,
-  branchName?: string | null,
 ): string {
   switch (entry.type) {
     case 'service': {
@@ -49,7 +48,7 @@ export function entrySummary(
         startsOn === endsOn
           ? formatDay(startsOn, locale)
           : `${formatDay(startsOn, locale)} – ${formatDay(endsOn, locale)}`;
-      return `${range} · ${branchName ?? t('knowledgeWholeBusiness')}`;
+      return `${range} · ${entry.branchName ?? t('knowledgeWholeBusiness')}`;
     }
     default: {
       const unreachable: never = entry;

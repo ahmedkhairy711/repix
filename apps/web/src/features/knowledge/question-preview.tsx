@@ -83,7 +83,7 @@ export interface QuestionPreviewProps {
 
 /** "Test a question": shows which approved knowledge a customer question would find (US4). */
 export function QuestionPreview({ workspaceId, onOpen }: QuestionPreviewProps): ReactElement {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<KnowledgePreviewDto | null>(null);
@@ -129,7 +129,9 @@ export function QuestionPreview({ workspaceId, onOpen }: QuestionPreviewProps): 
     }
   }
 
-  const location = [profile?.governorateCity, profile?.streetAddress].filter(Boolean).join('، ');
+  const location = [profile?.governorateCity, profile?.streetAddress]
+    .filter(Boolean)
+    .join(locale === 'ar' ? '، ' : ', ');
 
   return (
     <Card className="space-y-4">
@@ -148,11 +150,11 @@ export function QuestionPreview({ workspaceId, onOpen }: QuestionPreviewProps): 
           void handleSubmit(event);
         }}
       >
-        <label htmlFor="knowledge-question" className="sr-only">
+        <label htmlFor="knowledge-preview-question" className="sr-only">
           {t('knowledgePreviewLabel')}
         </label>
         <Input
-          id="knowledge-question"
+          id="knowledge-preview-question"
           dir="auto"
           value={question}
           maxLength={KNOWLEDGE_QUESTION_MAX_LENGTH}

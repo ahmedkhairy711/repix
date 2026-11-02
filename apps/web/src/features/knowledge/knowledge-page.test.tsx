@@ -20,6 +20,7 @@ const NOW = new Date().toISOString();
 
 const META = {
   closureStatus: null,
+  branchName: null,
   createdByName: 'Mona',
   updatedByName: 'Mona',
   approvedByName: null,
@@ -257,6 +258,20 @@ describe('Knowledge (013-knowledge-base)', () => {
     });
   });
 
+  it('keeps editor labels on their own fields, with no duplicate ids on the page', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(knowledgeApi, 'list').mockResolvedValue(listOf([]));
+    const { container } = renderAs('owner');
+
+    await user.click(await screen.findByRole('tab', { name: 'FAQs' }));
+    await user.click(await screen.findByRole('button', { name: 'Add question' }));
+    const question = screen.getByLabelText('Question');
+    expect(question.closest('dialog')).not.toBeNull();
+
+    const ids = [...container.ownerDocument.querySelectorAll('[id]')].map((node) => node.id);
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+  });
+
   it('renders entry text as plain text, never as markup (FR-016)', async () => {
     vi.spyOn(knowledgeApi, 'list').mockResolvedValue(
       listOf([
@@ -332,6 +347,7 @@ describe('Knowledge (013-knowledge-base)', () => {
       state: 'approved',
       version: 1,
       closureStatus: 'upcoming',
+      branchName: 'Shebin branch',
       content: {
         title: 'Eid holiday',
         startsOn: '2027-03-20',

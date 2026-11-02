@@ -1,6 +1,6 @@
 import { KNOWLEDGE_LIMITS, POLICY_KINDS, PRICE_KINDS, WEEKDAYS } from '@repix/contracts';
 import type { PriceKind, Weekday } from '@repix/contracts';
-import type { ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Listbox } from '@/components/ui/listbox';
@@ -31,8 +31,6 @@ export interface EntryFieldsProps {
   branches: readonly { id: string; name: string }[];
 }
 
-const id = (field: string): string => `knowledge-${field}`;
-
 /** The fields for one entry type. Every control is labelled and points to its own error. */
 export function EntryFields({
   form,
@@ -42,6 +40,9 @@ export function EntryFields({
   branches,
 }: EntryFieldsProps): ReactElement {
   const { t } = useLocale();
+  // Unique per editor, so no label can point at another field on the page.
+  const prefix = useId();
+  const id = (field: string): string => `${prefix}-${field}`;
   const errorKey = (field: string): MessageKey | null =>
     fieldErrorKey(errors[`content.${field}`]?.[0]);
   const control = (field: string) => ({

@@ -175,8 +175,6 @@ function KnowledgeContent({
   }, [workspaceId, needsBranches]);
 
   const ready = data?.key === key ? data : null;
-  const branchName = (id: string | null): string | null =>
-    id ? (branches.find((branch) => branch.id === id)?.name ?? null) : null;
 
   function openEntry(entry: KnowledgeEntryDto): void {
     setNotice(null);
@@ -204,24 +202,11 @@ function KnowledgeContent({
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header>
         <div>
           <h1 className="text-2xl font-semibold text-foreground">{t('knowledgeTitle')}</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t('knowledgeSubtitle')}</p>
         </div>
-        {ready?.list ? (
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {t('knowledgeCount')
-              .replace(
-                '{count}',
-                ready.list.counts.active.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US'),
-              )
-              .replace(
-                '{limit}',
-                ready.list.counts.limit.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US'),
-              )}
-          </p>
-        ) : null}
       </header>
 
       {!canEdit ? <Alert variant="info">{t('knowledgeReadOnlyNotice')}</Alert> : null}
@@ -314,18 +299,6 @@ function KnowledgeContent({
                     <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
                       {canEdit ? t(meta.emptyKey) : t('knowledgeEmptyAgent')}
                     </p>
-                    {canEdit ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="mt-4"
-                        onClick={() => setTarget({ kind: 'new', type })}
-                      >
-                        <AddCircleIcon aria-hidden="true" className="size-4" />
-                        <span>{t(meta.addKey)}</span>
-                      </Button>
-                    ) : null}
                   </>
                 )}
               </div>
@@ -350,12 +323,7 @@ function KnowledgeContent({
                           {entryTitle(entry)}
                         </span>
                         <span dir="auto" className="block truncate text-sm text-muted-foreground">
-                          {entrySummary(
-                            entry,
-                            t,
-                            locale,
-                            entry.type === 'closure' ? branchName(entry.content.branchId) : null,
-                          )}
+                          {entrySummary(entry, t, locale)}
                         </span>
                       </span>
                       <EntryBadges
@@ -373,6 +341,19 @@ function KnowledgeContent({
               </ul>
             )}
           </Card>
+          {ready?.list ? (
+            <p className="px-1 text-xs text-muted-foreground tabular-nums">
+              {t('knowledgeCount')
+                .replace(
+                  '{count}',
+                  ready.list.counts.active.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US'),
+                )
+                .replace(
+                  '{limit}',
+                  ready.list.counts.limit.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US'),
+                )}
+            </p>
+          ) : null}
         </div>
 
         <div className="xl:sticky xl:top-4 xl:col-span-5">
