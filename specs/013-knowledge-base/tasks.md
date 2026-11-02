@@ -66,7 +66,7 @@
 
 ## Phase 7: Polish
 
-- [ ] T031 [P] Keyboard, focus, RTL, and contrast pass on the Knowledge screens with the design gates
+- [x] T031 [P] Keyboard, focus, RTL, and contrast pass on the Knowledge screens with the design gates
 - [x] T032 [P] Update `docs/product/decisions.md` (matching approach) and `apps/api/src/modules/README.md` (module name `knowledge/`, spec `013`)
 - [x] T033 Run the quickstart walkthrough and `pnpm check`
 
