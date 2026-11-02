@@ -55,3 +55,6 @@ temp/
 # Local agent scratch / private state (keep .agents/skills/ tracked)
 .agents/.local/
 .agents/*.local*
+
+# playwright-cli session snapshots and logs
+.playwright-cli/
