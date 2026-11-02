@@ -13,7 +13,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useLocale } from '@/lib/i18n/locale-provider';
+import { hasChosenLocale, useLocale } from '@/lib/i18n/locale-provider';
 import { authApi } from './auth-api';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
@@ -55,9 +55,11 @@ export function AuthProvider({
     (nextSession: SessionStateDto) => {
       setSession(nextSession);
       setStatus('authenticated');
-      const targetLocale =
-        nextSession.activeWorkspace?.defaultLanguage ?? nextSession.user.preferredLanguage;
-      setLocale(targetLocale);
+      if (!hasChosenLocale()) {
+        setLocale(
+          nextSession.activeWorkspace?.defaultLanguage ?? nextSession.user.preferredLanguage,
+        );
+      }
     },
     [setLocale],
   );
