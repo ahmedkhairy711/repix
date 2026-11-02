@@ -658,6 +658,7 @@ describe('Knowledge (e2e)', () => {
 
       const before = await preview(cookie, workspace.id, 'انتم فاتحين؟');
       expect(before.closures.map((entry) => entry.id)).toEqual([tomorrow.id]);
+      expect(before.closures[0]?.branchName).toBe(BRANCH.name);
       expect(before.closures.map((entry) => entry.id)).not.toContain(far.id);
       // Asking about the holiday by name finds the current closure but never the past one.
       const byName = await preview(cookie, workspace.id, 'اجازه العيد');

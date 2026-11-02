@@ -36,6 +36,7 @@ export const knowledgeInclude = {
   updatedByUser: userName,
   approvedByUser: userName,
   pendingByUser: userName,
+  branch: { select: { content: true } },
 } satisfies Prisma.KnowledgeEntryInclude;
 
 export type KnowledgeRow = Prisma.KnowledgeEntryGetPayload<{ include: typeof knowledgeInclude }>;
@@ -186,6 +187,11 @@ function displayName(entry: KnowledgeTyped): string {
   }
 }
 
+function branchNameOf(content: unknown): string | null {
+  const branch = readEntry('branch', content, true);
+  return branch.type === 'branch' ? branch.content.name : null;
+}
+
 function typeOrder(type: KnowledgeEntryType): number {
   return KNOWLEDGE_ENTRY_TYPES.indexOf(type);
 }
@@ -211,6 +217,7 @@ export class KnowledgeService {
         entry.type === 'closure'
           ? closureStatus(entry.content.startsOn, entry.content.endsOn, today)
           : null,
+      branchName: row.branch ? branchNameOf(row.branch.content) : null,
       createdByName: row.createdByUser?.fullName ?? null,
       updatedByName: row.updatedByUser?.fullName ?? null,
       approvedByName: row.approvedByUser?.fullName ?? null,

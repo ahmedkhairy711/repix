@@ -151,6 +151,8 @@ export type KnowledgeEntryDto = KnowledgeTypedWithPending & {
   version: number;
   /** Closures only. */
   closureStatus: ClosureStatus | null;
+  /** Closures on one branch: that branch's name. Null for the whole business and other types. */
+  branchName: string | null;
   createdByName: string | null;
   updatedByName: string | null;
   approvedByName: string | null;
