@@ -345,8 +345,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
       '@solar-icons/react':
-        specifier: ^2.3.3
-        version: 2.3.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^2.5.0
+        version: 2.5.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -1425,12 +1425,16 @@ packages:
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
     engines: {node: '>=10'}
 
-  '@solar-icons/react@2.3.3':
-    resolution: {integrity: sha512-ysV8O4SitjscEnfsuHehHwkQFPZYKk6A9+Zooqw9SmG80n4V/R0ciTkwABHZ3VTlCRtkqQgaDZHkczkujhtcag==}
+  '@solar-icons/react@2.5.0':
+    resolution: {integrity: sha512-RZefAWdwSh6qA38qIViEVip4mkAuwnKa9UidIL8xqkLqDRK+bCwIBgcCUM1S/zXaz0EVis1nL1cEF/po5MJiGQ==}
     engines: {node: '>=16'}
     peerDependencies:
+      '@types/react': '>= 16.8'
       react: '>= 16.8'
       react-dom: '>= 16.8'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -4524,10 +4528,12 @@ snapshots:
 
   '@sindresorhus/is@4.6.0': {}
 
-  '@solar-icons/react@2.3.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@solar-icons/react@2.5.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
+    optionalDependencies:
+      '@types/react': 19.3.0
 
   '@standard-schema/spec@1.1.0': {}
 
