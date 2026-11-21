@@ -35,9 +35,9 @@ function isHostMessage(data: unknown): data is HostToWidgetMessage {
   );
 }
 
-function postToHost(message: WidgetToHostMessage): void {
+function postToHost(message: WidgetToHostMessage, targetOrigin = '*'): void {
   if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
-    window.parent.postMessage(message, '*');
+    window.parent.postMessage(message, targetOrigin);
   }
 }
 
@@ -67,6 +67,7 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
   const [config, setConfig] = useState<EmbedConfig | null>(() => readQueryConfig());
   const [pageContext, setPageContext] = useState<CopilotPageContextDto | undefined>(undefined);
 
+  const hostOriginRef = useRef<string | null>(null);
   const tokenWaitersRef = useRef<Map<string, PendingTokenReply>>(new Map());
   const localFetchWaitersRef = useRef<Map<string, PendingLocalFetchReply>>(new Map());
   const onHostInitRef = useRef(onHostInit);
@@ -79,9 +80,16 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
       if (!isHostMessage(event.data)) {
         return;
       }
+      const incomingOrigin = event.origin && event.origin !== 'null' ? event.origin : null;
+      if (hostOriginRef.current && incomingOrigin && incomingOrigin !== hostOriginRef.current) {
+        return;
+      }
       const msg = event.data;
       switch (msg.type) {
         case 'REPIX_INIT': {
+          if (incomingOrigin && !hostOriginRef.current) {
+            hostOriginRef.current = incomingOrigin;
+          }
           setConfig({
             publicKey: msg.publicKey,
             apiBaseUrl: msg.apiBaseUrl,
@@ -152,7 +160,7 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
           resolve(result);
         },
       });
-      postToHost({ type: 'REPIX_TOKEN_REQUEST', requestId });
+      postToHost({ type: 'REPIX_TOKEN_REQUEST', requestId }, hostOriginRef.current ?? '*');
     });
   }, []);
 
@@ -174,7 +182,10 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
             resolve(result);
           },
         });
-        postToHost({ type: 'REPIX_LOCAL_FETCH_REQUEST', instruction });
+        postToHost(
+          { type: 'REPIX_LOCAL_FETCH_REQUEST', instruction },
+          hostOriginRef.current ?? '*',
+        );
       });
     },
     [],
@@ -187,23 +198,23 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
       status: 'completed' | 'failed';
       resultData?: unknown;
     }): void => {
-      postToHost({ type: 'REPIX_ACTION_COMPLETED', ...payload });
+      postToHost({ type: 'REPIX_ACTION_COMPLETED', ...payload }, hostOriginRef.current ?? '*');
     },
     [],
   );
 
   const navigateHost = useCallback((path: string): void => {
     if (path.startsWith('/') && !path.startsWith('//')) {
-      postToHost({ type: 'REPIX_NAVIGATE', path });
+      postToHost({ type: 'REPIX_NAVIGATE', path }, hostOriginRef.current ?? '*');
     }
   }, []);
 
   const notifyThemeChanged = useCallback((theme: 'light' | 'dark'): void => {
-    postToHost({ type: 'REPIX_THEME_CHANGED', theme });
+    postToHost({ type: 'REPIX_THEME_CHANGED', theme }, hostOriginRef.current ?? '*');
   }, []);
 
   const closeWidget = useCallback((): void => {
-    postToHost({ type: 'REPIX_RESIZE_STATE', open: false });
+    postToHost({ type: 'REPIX_RESIZE_STATE', open: false }, hostOriginRef.current ?? '*');
   }, []);
 
   return {

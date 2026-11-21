@@ -1,6 +1,6 @@
 import { OAuthLoginErrorCode } from '@repix/contracts';
 import { useState, type ReactElement } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { AuthCardLayout } from './auth-card-layout';
@@ -52,6 +52,18 @@ export function LoginPage(): ReactElement {
         />
 
         <p className="text-sm text-muted-foreground">{t('googleOnboardingHint')}</p>
+
+        <nav
+          aria-label="Legal"
+          className="flex flex-wrap items-center gap-4 border-t border-border pt-4 text-xs text-muted-foreground"
+        >
+          <Link to="/privacy" className="hover:text-foreground hover:underline">
+            {t('privacyPolicyLink')}
+          </Link>
+          <Link to="/terms" className="hover:text-foreground hover:underline">
+            {t('termsOfServiceLink')}
+          </Link>
+        </nav>
       </div>
     </AuthCardLayout>
   );

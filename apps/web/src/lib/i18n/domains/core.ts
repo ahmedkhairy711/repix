@@ -23,6 +23,8 @@ export const coreEn = {
     'This account has been disabled. Please contact your workspace administrator.',
   oauthNotConfiguredAlert: 'Google sign-in is unavailable right now. Please try again later.',
   oauthFailedAlert: 'We could not verify your Google sign-in session. Please try signing in again.',
+  privacyPolicyLink: 'Privacy Policy',
+  termsOfServiceLink: 'Terms of Service',
   createWorkspaceTitle: 'Create a business workspace',
   createWorkspaceSubtitle: 'Set up a workspace for your business and your team.',
   createWorkspaceButton: 'Create workspace',
@@ -402,4 +404,6 @@ export const coreAr: Record<keyof typeof coreEn, string> = {
   errorKnowledgeDateSpan: 'يمكن أن يمتد الإغلاق حتى سنة.',
   copyLabel: 'نسخ',
   copiedLabel: 'تم النسخ',
+  privacyPolicyLink: 'سياسة الخصوصية',
+  termsOfServiceLink: 'شروط الاستخدام',
 };

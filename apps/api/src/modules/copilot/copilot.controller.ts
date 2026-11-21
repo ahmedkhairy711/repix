@@ -1,4 +1,13 @@
-import { Body, Controller, HttpCode, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Res,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { ApprovalRequestDto, CopilotSseEvent } from '@repix/contracts';
@@ -28,7 +37,11 @@ export class CopilotController {
   @HttpCode(200)
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Run bounded Copilot planning loop and stream typed SSE events' })
-  async streamRun(@Body() dto: StartCopilotRunDto, @Res() res: Response): Promise<void> {
+  async streamRun(
+    @Body() dto: StartCopilotRunDto,
+    @Res() res: Response,
+    @Headers('origin') requestOrigin?: string,
+  ): Promise<void> {
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
@@ -36,7 +49,7 @@ export class CopilotController {
     res.flushHeaders();
 
     try {
-      for await (const event of this.orchestrator.streamRun(dto)) {
+      for await (const event of this.orchestrator.streamRun(dto, requestOrigin)) {
         res.write(`event: ${event.event}\ndata: ${JSON.stringify(event.data)}\n\n`);
       }
     } catch (error: unknown) {
@@ -56,8 +69,9 @@ export class CopilotController {
   confirmExecution(
     @Param('executionId', ParseUUIDPipe) executionId: string,
     @Body() dto: ConfirmActionExecutionDto,
+    @Headers('origin') requestOrigin?: string,
   ): Promise<CopilotSseEvent> {
-    return this.orchestrator.confirmExecution(executionId, dto);
+    return this.orchestrator.confirmExecution(executionId, dto, requestOrigin);
   }
 
   @Post('executions/:executionId/local-result')
@@ -67,8 +81,9 @@ export class CopilotController {
   submitLocalResult(
     @Param('executionId', ParseUUIDPipe) executionId: string,
     @Body() dto: SubmitLocalFetchResultDto,
+    @Headers('origin') requestOrigin?: string,
   ): Promise<CopilotSseEvent> {
-    return this.orchestrator.submitLocalFetchResult(executionId, dto);
+    return this.orchestrator.submitLocalFetchResult(executionId, dto, requestOrigin);
   }
 
   @Post('approvals/pending')
@@ -77,8 +92,11 @@ export class CopilotController {
   @ApiOperation({
     summary: 'List pending Tier 2 approvals for an external CRM manager inside Widget',
   })
-  listPendingApprovals(@Body() dto: WidgetApprovalsAuthDto): Promise<ApprovalRequestDto[]> {
-    return this.orchestrator.listWidgetPendingApprovals(dto);
+  listPendingApprovals(
+    @Body() dto: WidgetApprovalsAuthDto,
+    @Headers('origin') requestOrigin?: string,
+  ): Promise<ApprovalRequestDto[]> {
+    return this.orchestrator.listWidgetPendingApprovals(dto, requestOrigin);
   }
 
   @Post('approvals/:approvalId/decide')
@@ -90,7 +108,8 @@ export class CopilotController {
   decideApproval(
     @Param('approvalId', ParseUUIDPipe) approvalId: string,
     @Body() dto: WidgetDecideApprovalDto,
+    @Headers('origin') requestOrigin?: string,
   ): Promise<{ approval: ApprovalRequestDto; executionEvent: CopilotSseEvent | null }> {
-    return this.orchestrator.decideWidgetApproval(approvalId, dto);
+    return this.orchestrator.decideWidgetApproval(approvalId, dto, requestOrigin);
   }
 }

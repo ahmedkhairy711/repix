@@ -48,6 +48,14 @@ const ChannelsPage = lazy(() =>
 const AiSettingsPage = lazy(() =>
   import('@/features/ai-settings/ai-settings-page').then((m) => ({ default: m.AiSettingsPage })),
 );
+const PrivacyPolicyPage = lazy(() =>
+  import('@/features/legal/privacy-policy-page').then((m) => ({ default: m.PrivacyPolicyPage })),
+);
+const TermsOfServicePage = lazy(() =>
+  import('@/features/legal/terms-of-service-page').then((m) => ({
+    default: m.TermsOfServicePage,
+  })),
+);
 
 function SessionBootstrapScreen(): ReactElement {
   const { t } = useLocale();
@@ -110,6 +118,10 @@ export function AppRoutes(): ReactElement {
 
         {/* Public isolated iframe route for the Embedded CRM Copilot Widget */}
         <Route path="/embed/copilot" element={<CopilotEmbedPage />} />
+
+        {/* Public legal documents required for Google OAuth & Meta App Review */}
+        <Route path="/privacy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms" element={<TermsOfServicePage />} />
 
         {/* Legacy password auth routes redirect cleanly to Google Sign-In */}
         <Route path="/register" element={<Navigate to="/login" replace />} />

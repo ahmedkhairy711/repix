@@ -1,7 +1,10 @@
+import { ForbiddenException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { ExecutionMode } from '@repix/contracts';
 import { SignJWT } from 'jose';
 import { vi } from 'vitest';
+import { validateEnv, type Env } from '../../config/env.validation.js';
 import { ExternalSystemsService } from '../action-catalog/external-systems.service.js';
 import { SafeHttpTransport } from '../action-executor/safe-http.transport.js';
 import { CopilotIdentityService } from './copilot-identity.service.js';
@@ -106,5 +109,64 @@ describe('CopilotIdentityService', () => {
 
     expect(ctx.actor.externalUserId).toBe('emp_1');
     expect(ctx.actor.roles).toEqual(['sales_agent']);
+  });
+
+  it('enforces server-side Origin allowlist against system allowedDomains and Repix WEB_APP_URL', async () => {
+    const resolveByPublicKey = vi.fn<() => Promise<unknown>>().mockResolvedValue({
+      tenantId: 'tenant-1',
+      system: {
+        id: 'sys-origin',
+        publicKey: 'pk_live_origin',
+        baseUrl: 'https://crm.acme.com',
+        allowedDomains: ['crm.acme.com', 'portal.acme.com'],
+        executionMode: ExecutionMode.BrowserProxy,
+        identityEndpoint: null,
+      },
+      jwtSigningSecret: null,
+      signingSecret: 'hmac-origin',
+      serviceApiKey: null,
+    });
+    const configService = new ConfigService<Env, true>(
+      validateEnv({
+        NODE_ENV: 'development',
+        WEB_APP_URL: 'https://app.repix.ai',
+        CORS_ORIGINS: 'https://app.repix.ai',
+      }),
+    );
+
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        CopilotIdentityService,
+        { provide: ExternalSystemsService, useValue: { resolveByPublicKey } },
+        {
+          provide: SafeHttpTransport,
+          useValue: { verifyIdentityWithUserToken: vi.fn<() => Promise<null>>() },
+        },
+        { provide: ConfigService, useValue: configService },
+      ],
+    }).compile();
+
+    const service = moduleRef.get(CopilotIdentityService);
+
+    await expect(
+      service.verifyContext({
+        publicKey: 'pk_live_origin',
+        requestOrigin: 'https://portal.acme.com',
+      }),
+    ).resolves.toMatchObject({ tenantId: 'tenant-1' });
+
+    await expect(
+      service.verifyContext({
+        publicKey: 'pk_live_origin',
+        requestOrigin: 'https://app.repix.ai',
+      }),
+    ).resolves.toMatchObject({ tenantId: 'tenant-1' });
+
+    await expect(
+      service.verifyContext({
+        publicKey: 'pk_live_origin',
+        requestOrigin: 'https://evil-phishing.example',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

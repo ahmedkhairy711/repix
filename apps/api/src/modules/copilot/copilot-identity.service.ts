@@ -1,6 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuthErrorCode, CopilotBrowserActorContextDto, ExecutionMode } from '@repix/contracts';
 import { jwtVerify } from 'jose';
+import { NodeEnv, type Env } from '../../config/env.validation.js';
 import type { ExternalSystem } from '../../generated/prisma/client.js';
 import { ExternalSystemsService } from '../action-catalog/external-systems.service.js';
 import type {
@@ -32,6 +34,18 @@ function asRecord(val: unknown): Record<string, unknown> {
   return {};
 }
 
+function extractOriginHostname(rawOrigin: string): string | null {
+  try {
+    const parsed = new URL(rawOrigin);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
+    return parsed.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Resolves tenant and verifies end-user identity across all 3 progressive modes:
  * - Level 3 (`server_act_as`): HS256 Host JWT verified with system's decrypted jwtSigningSecret.
@@ -43,12 +57,14 @@ export class CopilotIdentityService {
   constructor(
     private readonly externalSystemsService: ExternalSystemsService,
     private readonly safeHttpTransport: SafeHttpTransport,
+    @Optional() private readonly configService?: ConfigService<Env, true>,
   ) {}
 
   async verifyContext(params: {
     publicKey: string;
     identityToken?: string;
     browserActorContext?: CopilotBrowserActorContextDto;
+    requestOrigin?: string;
   }): Promise<VerifiedCopilotContext> {
     const resolved = await this.externalSystemsService.resolveByPublicKey(params.publicKey.trim());
     if (!resolved) {
@@ -59,6 +75,7 @@ export class CopilotIdentityService {
     }
 
     const { tenantId, system, jwtSigningSecret, signingSecret, serviceApiKey } = resolved;
+    this.assertAllowedRequestOrigin(params.requestOrigin, system);
     const targetSystem: ExecutionTargetSystem = {
       id: system.id,
       baseUrl: system.baseUrl,
@@ -138,6 +155,60 @@ export class CopilotIdentityService {
       },
       actorName: browserCtx?.name ?? null,
     };
+  }
+
+  private assertAllowedRequestOrigin(
+    requestOrigin: string | undefined,
+    system: Pick<ExternalSystem, 'baseUrl' | 'allowedDomains'>,
+  ): void {
+    const trimmed = requestOrigin?.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    const incomingHost = extractOriginHostname(trimmed);
+    if (!incomingHost) {
+      throw new ForbiddenException({
+        code: AuthErrorCode.InsufficientRole,
+        message: 'Origin header is malformed',
+      });
+    }
+
+    const allowedHosts = new Set<string>(
+      system.allowedDomains.map((domain) => domain.trim().toLowerCase()).filter(Boolean),
+    );
+    const baseHost = extractOriginHostname(system.baseUrl);
+    if (baseHost) {
+      allowedHosts.add(baseHost);
+    }
+
+    const webAppUrl = this.configService?.get('WEB_APP_URL', { infer: true });
+    const webAppHost = webAppUrl ? extractOriginHostname(webAppUrl) : null;
+    if (webAppHost) {
+      allowedHosts.add(webAppHost);
+    }
+
+    const corsOrigins = this.configService?.get('CORS_ORIGINS', { infer: true }) ?? [];
+    for (const origin of corsOrigins) {
+      const host = extractOriginHostname(origin);
+      if (host) {
+        allowedHosts.add(host);
+      }
+    }
+
+    const isProd = this.configService?.get('NODE_ENV', { infer: true }) === NodeEnv.Production;
+    const allowLocal =
+      !isProd && this.configService?.get('ALLOW_LOCAL_DEV_EGRESS', { infer: true }) === true;
+    if (allowLocal && (incomingHost === 'localhost' || incomingHost === '127.0.0.1')) {
+      return;
+    }
+
+    if (!allowedHosts.has(incomingHost)) {
+      throw new ForbiddenException({
+        code: AuthErrorCode.InsufficientRole,
+        message: 'Request origin is not authorized for this Copilot system',
+      });
+    }
   }
 
   private async verifyHostJwt(

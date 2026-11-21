@@ -1,8 +1,9 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   ActionRiskTier,
   AuthErrorCode,
   CopilotRunStatus,
+  ExecutionMode,
   type CopilotPageContextDto,
   type CopilotSseEvent,
   type SubmitLocalFetchResultInput,
@@ -206,14 +207,32 @@ export async function processLocalFetchSubmission(
   | { kind: 'resume_planner'; runId: string; locale: 'ar' | 'en'; resumedMessages: AiChatMessage[] }
   | { kind: 'completed'; event: CopilotSseEvent }
 > {
+  if (ctx.system.executionMode !== ExecutionMode.BrowserProxy) {
+    throw new ForbiddenException({
+      code: AuthErrorCode.InsufficientRole,
+      message: 'Local fetch results are only accepted for browser_proxy systems',
+    });
+  }
+
   const execution = await prisma.actionExecution.findFirst({
-    where: { id: executionId, tenantId: ctx.tenantId, systemId: ctx.system.id },
+    where: {
+      id: executionId,
+      tenantId: ctx.tenantId,
+      systemId: ctx.system.id,
+      requestedByExternalUserId: ctx.actor.externalUserId,
+    },
     include: { action: true, run: true },
   });
   if (!execution) {
     throw new NotFoundException({
       code: AuthErrorCode.ActionDefinitionNotFound,
       message: 'Action execution not found',
+    });
+  }
+  if (execution.status !== CopilotRunStatus.AwaitingLocalFetch) {
+    throw new ConflictException({
+      code: AuthErrorCode.ApprovalAlreadyDecided,
+      message: 'Action execution is not awaiting a local fetch result',
     });
   }
 
