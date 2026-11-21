@@ -183,6 +183,115 @@ enum KnowledgeEntryState {
   @@map("knowledge_entry_state")
 }
 
+enum AiProviderId {
+  gemini
+  openai
+  anthropic
+
+  @@map("ai_provider_id")
+}
+
+enum AiConfigMode {
+  managed
+  byo_key
+
+  @@map("ai_config_mode")
+}
+
+enum AiFeatureSource {
+  copilot
+  messaging
+  connection_test
+  eval
+
+  @@map("ai_feature_source")
+}
+
+enum AiUsageOutcome {
+  success
+  auth_error
+  rate_limited
+  quota_exceeded
+  timeout
+  invalid_request
+  provider_not_configured
+  provider_error
+
+  @@map("ai_usage_outcome")
+}
+
+enum ExternalSystemEnvironment {
+  staging
+  production
+
+  @@map("external_system_environment")
+}
+
+enum ExecutionMode {
+  browser_proxy
+  user_token_passthrough
+  server_act_as
+
+  @@map("execution_mode")
+}
+
+enum ExternalSystemStatus {
+  active
+  disabled
+
+  @@map("external_system_status")
+}
+
+enum ActionHttpMethod {
+  GET
+  POST
+  PUT
+  PATCH
+  DELETE
+
+  @@map("action_http_method")
+}
+
+enum ActionRiskTier {
+  tier_0_read
+  tier_1_write_low
+  tier_2_write_high
+  tier_3_blocked
+
+  @@map("action_risk_tier")
+}
+
+enum PolicyRuleEffect {
+  allow
+  confirm
+  require_approval
+  deny
+
+  @@map("policy_rule_effect")
+}
+
+enum ApprovalRequestStatus {
+  pending
+  approved
+  rejected
+  expired
+
+  @@map("approval_request_status")
+}
+
+enum CopilotRunStatus {
+  running
+  needs_clarification
+  awaiting_local_fetch
+  awaiting_confirmation
+  awaiting_approval
+  completed
+  failed
+  cancelled
+
+  @@map("copilot_run_status")
+}
+
 model User {
   id                   String                  @id @default(uuid()) @db.Uuid
   email                String                  @unique @db.VarChar(255)
@@ -211,6 +320,10 @@ model User {
   knowledgeApproved    KnowledgeEntry[]        @relation("KnowledgeApprovedBy")
   knowledgePending     KnowledgeEntry[]        @relation("KnowledgePendingBy")
   leadActivities       LeadActivity[]
+  aiConfigEdits        TenantAiConfig[]
+  aiUsageEvents        AiUsageEvent[]
+  externalSystemEdits  ExternalSystem[]
+  actionDefEdits       ActionDefinition[]
 
   @@map("users")
 }
@@ -255,6 +368,15 @@ model Tenant {
   leads              Lead[]
   leadActivities     LeadActivity[]
   knowledgeEntries   KnowledgeEntry[]
+  aiConfig           TenantAiConfig?
+  aiUsageEvents      AiUsageEvent[]
+  externalSystems    ExternalSystem[]
+  actionDefinitions  ActionDefinition[]
+  policyRules        ActionPolicyRule[]
+  approvalRequests   ApprovalRequest[]
+  copilotSessions    CopilotSession[]
+  copilotRuns        CopilotRun[]
+  actionExecutions   ActionExecution[]
 
   @@map("tenants")
 }
@@ -372,6 +494,8 @@ model Conversation {
   externalConversationId String                  @map("external_conversation_id") @db.VarChar(128)
   status                 ConversationStatus      @default(open)
   version                Int                     @default(1)
+  aiPausedAt             DateTime?               @map("ai_paused_at") @db.Timestamptz(6)
+  aiPauseReason          String?                 @map("ai_pause_reason") @db.VarChar(64)
   lastMessageAt          DateTime?               @map("last_message_at") @db.Timestamptz(6)
   lastInboundAt          DateTime?               @map("last_inbound_at") @db.Timestamptz(6)
   createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -611,4 +735,233 @@ model AuditLog {
   @@index([actorUserId, createdAt])
   @@index([action, createdAt])
   @@map("audit_logs")
+}
+
+model TenantAiConfig {
+  id                String       @id @default(uuid()) @db.Uuid
+  tenantId          String       @unique @map("tenant_id") @db.Uuid
+  mode              AiConfigMode @default(managed)
+  provider          AiProviderId @default(gemini)
+  model             String       @db.VarChar(80)
+  encryptedApiKey   String?      @map("encrypted_api_key") @db.Text
+  apiKeyHint        String?      @map("api_key_hint") @db.VarChar(8)
+  monthlyTokenLimit Int          @default(500000) @map("monthly_token_limit")
+  autoReplyEnabled  Boolean      @default(false) @map("auto_reply_enabled")
+  version           Int          @default(1)
+  updatedByUserId   String?      @map("updated_by_user_id") @db.Uuid
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant            Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  updatedByUser     User?        @relation(fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@map("tenant_ai_configs")
+}
+
+model AiUsageEvent {
+  id                    String          @id @default(uuid()) @db.Uuid
+  tenantId              String          @map("tenant_id") @db.Uuid
+  featureSource         AiFeatureSource @map("feature_source")
+  mode                  AiConfigMode
+  provider              AiProviderId
+  model                 String          @db.VarChar(80)
+  promptTokens          Int             @default(0) @map("prompt_tokens")
+  completionTokens      Int             @default(0) @map("completion_tokens")
+  totalTokens           Int             @default(0) @map("total_tokens")
+  estimatedCostMicroUsd Int             @default(0) @map("estimated_cost_micro_usd")
+  latencyMs             Int             @default(0) @map("latency_ms")
+  outcome               AiUsageOutcome
+  errorCode             String?         @map("error_code") @db.VarChar(64)
+  actorUserId           String?         @map("actor_user_id") @db.Uuid
+  requestId             String?         @map("request_id") @db.VarChar(64)
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant                Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actorUser             User?           @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, featureSource, createdAt])
+  @@map("ai_usage_events")
+}
+
+model ExternalSystem {
+  id                        String                    @id @default(uuid()) @db.Uuid
+  tenantId                  String                    @map("tenant_id") @db.Uuid
+  name                      String                    @db.VarChar(120)
+  environment               ExternalSystemEnvironment
+  executionMode             ExecutionMode             @default(browser_proxy) @map("execution_mode")
+  baseUrl                   String                    @map("base_url") @db.VarChar(2048)
+  allowedDomains            String[]                  @map("allowed_domains")
+  identityEndpoint          String?                   @map("identity_endpoint") @db.VarChar(512)
+  handshakeEndpoint         String?                   @map("handshake_endpoint") @db.VarChar(512)
+  publicKey                 String                    @unique @map("public_key") @db.VarChar(80)
+  encryptedServiceApiKey    String?                   @map("encrypted_service_api_key") @db.Text
+  encryptedJwtSigningSecret String?                   @map("encrypted_jwt_signing_secret") @db.Text
+  encryptedSigningSecret    String?                   @map("encrypted_signing_secret") @db.Text
+  status                    ExternalSystemStatus      @default(active)
+  version                   Int                       @default(1)
+  updatedByUserId           String?                   @map("updated_by_user_id") @db.Uuid
+  createdAt                 DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant                    Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  updatedByUser             User?                     @relation(fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  actions                   ActionDefinition[]
+  approvalRequests          ApprovalRequest[]
+  copilotSessions           CopilotSession[]
+  copilotRuns               CopilotRun[]
+  actionExecutions          ActionExecution[]
+
+  @@index([tenantId, status])
+  @@map("external_systems")
+}
+
+model ActionDefinition {
+  id                    String           @id @default(uuid()) @db.Uuid
+  tenantId              String           @map("tenant_id") @db.Uuid
+  systemId              String           @map("system_id") @db.Uuid
+  slug                  String           @db.VarChar(80)
+  displayNameAr         String           @map("display_name_ar") @db.VarChar(120)
+  displayNameEn         String           @map("display_name_en") @db.VarChar(120)
+  description           String           @db.VarChar(1000)
+  httpMethod            ActionHttpMethod @map("http_method")
+  pathTemplate          String           @map("path_template") @db.VarChar(512)
+  inputSchemaJson       Json             @map("input_schema_json") @db.JsonB
+  requestMappingJson    Json?            @map("request_mapping_json") @db.JsonB
+  responseRootPath      String?          @map("response_root_path") @db.VarChar(200)
+  errorMessagePath      String?          @map("error_message_path") @db.VarChar(200)
+  serverBoundParamsJson Json?            @map("server_bound_params_json") @db.JsonB
+  lookupBindingsJson    Json?            @map("lookup_bindings_json") @db.JsonB
+  outputAllowlist       String[]         @default([]) @map("output_allowlist")
+  riskTier              ActionRiskTier   @default(tier_1_write_low) @map("risk_tier")
+  requiredRoles         String[]         @default([]) @map("required_roles")
+  requiredPermissions   String[]         @default([]) @map("required_permissions")
+  isEnabled             Boolean          @default(false) @map("is_enabled")
+  version               Int              @default(1)
+  updatedByUserId       String?          @map("updated_by_user_id") @db.Uuid
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant                Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  system                ExternalSystem   @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  updatedByUser         User?            @relation(fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  policyRules           ActionPolicyRule[]
+  approvalRequests      ApprovalRequest[]
+  actionExecutions      ActionExecution[]
+
+  @@unique([tenantId, systemId, slug])
+  @@index([tenantId, systemId, isEnabled])
+  @@map("action_definitions")
+}
+
+model ActionPolicyRule {
+  id                String           @id @default(uuid()) @db.Uuid
+  tenantId          String           @map("tenant_id") @db.Uuid
+  actionId          String           @map("action_id") @db.Uuid
+  name              String           @db.VarChar(120)
+  conditionExprJson Json             @map("condition_expr_json") @db.JsonB
+  effect            PolicyRuleEffect
+  approverRoles     String[]         @default([]) @map("approver_roles")
+  priority          Int              @default(100)
+  isEnabled         Boolean          @default(true) @map("is_enabled")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant            Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  action            ActionDefinition @relation(fields: [actionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, actionId, priority])
+  @@map("action_policy_rules")
+}
+
+model ApprovalRequest {
+  id                        String                @id @default(uuid()) @db.Uuid
+  tenantId                  String                @map("tenant_id") @db.Uuid
+  systemId                  String                @map("system_id") @db.Uuid
+  actionId                  String                @map("action_id") @db.Uuid
+  executionId               String                @unique @map("execution_id") @db.VarChar(80)
+  requestedByExternalUserId String                @map("requested_by_external_user_id") @db.VarChar(120)
+  requestedByName           String?               @map("requested_by_name") @db.VarChar(120)
+  requiredApproverRoles     String[]              @default([]) @map("required_approver_roles")
+  summaryText               String                @map("summary_text") @db.VarChar(500)
+  payloadHash               String                @map("payload_hash") @db.Char(64)
+  redactedPayloadJson       Json                  @map("redacted_payload_json") @db.JsonB
+  status                    ApprovalRequestStatus @default(pending)
+  decidedByExternalUserId   String?               @map("decided_by_external_user_id") @db.VarChar(120)
+  decidedByWorkspaceUserId  String?               @map("decided_by_workspace_user_id") @db.Uuid
+  decisionReason            String?               @map("decision_reason") @db.VarChar(500)
+  decidedAt                 DateTime?             @map("decided_at") @db.Timestamptz(6)
+  expiresAt                 DateTime              @map("expires_at") @db.Timestamptz(6)
+  createdAt                 DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant                    Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  system                    ExternalSystem        @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  action                    ActionDefinition      @relation(fields: [actionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, expiresAt])
+  @@index([tenantId, systemId, status])
+  @@map("approval_requests")
+}
+
+model CopilotSession {
+  id                String       @id @default(uuid()) @db.Uuid
+  tenantId          String       @map("tenant_id") @db.Uuid
+  systemId          String       @map("system_id") @db.Uuid
+  externalUserId    String       @map("external_user_id") @db.VarChar(120)
+  externalUserName  String?      @map("external_user_name") @db.VarChar(120)
+  externalUserRoles String[]     @default([]) @map("external_user_roles")
+  locale            LanguageCode @default(ar)
+  lastContextJson   Json?        @map("last_context_json") @db.JsonB
+  expiresAt         DateTime     @map("expires_at") @db.Timestamptz(6)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant            Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  system            ExternalSystem @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  runs              CopilotRun[]
+
+  @@index([tenantId, systemId, externalUserId])
+  @@map("copilot_sessions")
+}
+
+model CopilotRun {
+  id              String            @id @default(uuid()) @db.Uuid
+  tenantId        String            @map("tenant_id") @db.Uuid
+  sessionId       String            @map("session_id") @db.Uuid
+  systemId        String            @map("system_id") @db.Uuid
+  userPrompt      String            @map("user_prompt") @db.Text
+  status          CopilotRunStatus  @default(running)
+  messagesJson    Json              @map("messages_json") @db.JsonB
+  decisionSummary String?           @map("decision_summary") @db.VarChar(500)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant          Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  session         CopilotSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  system          ExternalSystem    @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  executions      ActionExecution[]
+
+  @@index([tenantId, sessionId, createdAt])
+  @@map("copilot_runs")
+}
+
+model ActionExecution {
+  id                        String           @id @default(uuid()) @db.Uuid
+  tenantId                  String           @map("tenant_id") @db.Uuid
+  systemId                  String           @map("system_id") @db.Uuid
+  runId                     String           @map("run_id") @db.Uuid
+  actionId                  String           @map("action_id") @db.Uuid
+  idempotencyKey            String           @unique @map("idempotency_key") @db.VarChar(80)
+  requestedByExternalUserId String           @map("requested_by_external_user_id") @db.VarChar(120)
+  resolvedParamsJson        Json             @map("resolved_params_json") @db.JsonB
+  payloadHash               String           @map("payload_hash") @db.Char(64)
+  status                    CopilotRunStatus @default(awaiting_confirmation)
+  httpStatus                Int?             @map("http_status")
+  redactedResponseJson      Json?            @map("redacted_response_json") @db.JsonB
+  errorMessage              String?          @map("error_message") @db.VarChar(500)
+  durationMs                Int?             @map("duration_ms")
+  executedAt                DateTime?        @map("executed_at") @db.Timestamptz(6)
+  createdAt                 DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant                    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  system                    ExternalSystem   @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  run                       CopilotRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  action                    ActionDefinition @relation(fields: [actionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, runId])
+  @@index([tenantId, systemId, createdAt])
+  @@map("action_executions")
 }

@@ -1,59 +1,45 @@
 import { randomUUID } from 'node:crypto';
 import {
-  BadGatewayException,
   BadRequestException,
   ConflictException,
   Injectable,
-  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { AuthErrorCode, ConversationStatus, PREVIEWABLE_ATTACHMENT_KINDS } from '@repix/contracts';
-import type {
-  ConversationDetailDto,
-  ConversationListDto,
-  ConversationSummaryDto,
-  MessageDto,
-  UnreadSummaryDto,
+import {
+  AiPauseReason,
+  AuthErrorCode,
+  ConversationStatus,
+  type ConversationDetailDto,
+  type ConversationListDto,
+  type ConversationSummaryDto,
+  type MessageDto,
+  type UnreadSummaryDto,
 } from '@repix/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { ChannelProviderRegistry } from '../channels/channel-provider.registry.js';
 import { ChannelsService } from '../channels/channels.service.js';
+import {
+  conversationNotFound,
+  fetchConversationAttachment,
+  retryFailedOutboundMessage,
+  type AttachmentContent,
+} from './conversation-actions.helper.js';
 import { decodeConversationCursor, encodeConversationCursor } from './conversation-cursor.js';
 import {
   conversationSummaryInclude,
   messageInclude,
-  storedAttachments,
   toConversationSummary,
   toMessageDto,
 } from './conversation-mappers.js';
 import { OutboundMessagesService } from './outbound-messages.service.js';
 import { replyWindow } from './reply-window.js';
 
+export type { AttachmentContent };
+
 const PAGE_SIZE = 30;
 const THREAD_LIMIT = 200;
 const UNREAD_CAP = 99;
-const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
-const SHOWABLE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-
-export interface AttachmentContent {
-  contentType: string;
-  data: Buffer;
-}
-
-function attachmentNotFound(): NotFoundException {
-  return new NotFoundException({
-    code: AuthErrorCode.AttachmentNotFound,
-    message: 'Attachment not found.',
-  });
-}
-
-function conversationNotFound(): NotFoundException {
-  return new NotFoundException({
-    code: AuthErrorCode.ConversationNotFound,
-    message: 'Conversation not found.',
-  });
-}
 
 export interface ListConversationsParams {
   status: ConversationStatus;
@@ -144,38 +130,13 @@ export class ConversationsService {
     messageId: string,
     index: number,
   ): Promise<AttachmentContent> {
-    const message = await this.prisma.message.findFirst({
-      where: { id: messageId, conversationId, tenantId },
-      include: { channel: true },
-    });
-    const attachment = message ? storedAttachments(message.attachments)[index] : undefined;
-    const previewable = PREVIEWABLE_ATTACHMENT_KINDS.some((kind) => kind === attachment?.kind);
-    if (!message || !attachment?.externalId || !previewable) {
-      throw attachmentNotFound();
-    }
-
-    const unavailable = new BadGatewayException({
-      code: AuthErrorCode.MediaUnavailable,
-      message: 'This image is no longer available from the channel.',
-    });
-    let credentials;
-    try {
-      credentials = await this.channels.getCredentials(tenantId, message.channelId);
-    } catch {
-      throw unavailable;
-    }
-    const result = await this.registry.get(message.channel.provider).fetchMedia({
-      credentials,
-      externalAccountId: message.channel.externalAccountId,
-      mediaId: attachment.externalId,
-      maxBytes: MAX_MEDIA_BYTES,
-    });
-    const contentType =
-      result.outcome === 'fetched' ? result.contentType.split(';')[0]?.trim() : '';
-    if (result.outcome !== 'fetched' || !contentType || !SHOWABLE_IMAGE_TYPES.has(contentType)) {
-      throw unavailable;
-    }
-    return { contentType, data: result.data };
+    return fetchConversationAttachment(
+      { prisma: this.prisma, channels: this.channels, registry: this.registry },
+      tenantId,
+      conversationId,
+      messageId,
+      index,
+    );
   }
 
   async list(
@@ -322,6 +283,11 @@ export class ConversationsService {
         },
         data: { lastMessageAt: now },
       });
+      // Human takeover stops AI auto-reply immediately (Constitution §3.6).
+      await tx.conversation.updateMany({
+        where: { id: conversationId, tenantId, aiPausedAt: null },
+        data: { aiPausedAt: now, aiPauseReason: AiPauseReason.AgentTakeover },
+      });
     });
 
     const message = await this.findByClientId(conversationId, input.clientMessageId);
@@ -330,7 +296,6 @@ export class ConversationsService {
     }
     if (message.id === id) {
       await this.outbound.enqueue(message);
-      // Replying means the member has seen the conversation.
       await this.markRead(tenantId, conversationId, userId);
     }
     return toMessageDto(message);
@@ -341,53 +306,12 @@ export class ConversationsService {
     conversationId: string,
     messageId: string,
   ): Promise<MessageDto> {
-    const resentAt = new Date();
-    const updated = await this.prisma.message.updateManyAndReturn({
-      where: {
-        id: messageId,
-        conversationId,
-        tenantId,
-        direction: 'outbound',
-        source: 'agent',
-        deliveryStatus: 'failed',
-      },
-      // The customer receives it now, after anything they wrote meanwhile, so it takes this moment.
-      data: {
-        deliveryStatus: 'pending',
-        deliveryErrorCode: null,
-        sendAttempts: 0,
-        sendingAt: null,
-        occurredAt: resentAt,
-      },
-    });
-    const message = updated[0];
-    if (!message) {
-      const exists = await this.prisma.message.count({
-        where: { id: messageId, conversationId, tenantId },
-      });
-      if (exists === 0) {
-        throw conversationNotFound();
-      }
-      throw new ConflictException({
-        code: AuthErrorCode.MessageNotRetryable,
-        message: 'Only failed replies can be sent again.',
-      });
-    }
-    await this.prisma.conversation.updateMany({
-      where: {
-        id: conversationId,
-        tenantId,
-        OR: [{ lastMessageAt: null }, { lastMessageAt: { lt: resentAt } }],
-      },
-      data: { lastMessageAt: resentAt },
-    });
-    // A fresh key, because the failed attempt's job may still be retained.
-    await this.outbound.enqueue({ id: message.id, sendAttempts: Date.now() });
-    const reloaded = await this.prisma.message.findUniqueOrThrow({
-      where: { id: message.id },
-      include: messageInclude,
-    });
-    return toMessageDto(reloaded);
+    return retryFailedOutboundMessage(
+      { prisma: this.prisma, outbound: this.outbound },
+      tenantId,
+      conversationId,
+      messageId,
+    );
   }
 
   async updateStatus(
@@ -397,9 +321,46 @@ export class ConversationsService {
     status: ConversationStatus,
     expectedVersion: number,
   ): Promise<ConversationSummaryDto> {
+    return this.applyVersionedConversationUpdate(
+      tenantId,
+      userId,
+      conversationId,
+      expectedVersion,
+      {
+        status,
+      },
+    );
+  }
+
+  async updateAiState(
+    tenantId: string,
+    userId: string,
+    conversationId: string,
+    aiPaused: boolean,
+    expectedVersion: number,
+  ): Promise<ConversationSummaryDto> {
+    return this.applyVersionedConversationUpdate(
+      tenantId,
+      userId,
+      conversationId,
+      expectedVersion,
+      {
+        aiPausedAt: aiPaused ? new Date() : null,
+        aiPauseReason: aiPaused ? AiPauseReason.AgentManualPause : null,
+      },
+    );
+  }
+
+  private async applyVersionedConversationUpdate(
+    tenantId: string,
+    userId: string,
+    conversationId: string,
+    expectedVersion: number,
+    data: Prisma.ConversationUpdateManyMutationInput,
+  ): Promise<ConversationSummaryDto> {
     const updated = await this.prisma.conversation.updateMany({
       where: { id: conversationId, tenantId, version: expectedVersion },
-      data: { status, version: { increment: 1 } },
+      data: { ...data, version: { increment: 1 } },
     });
     if (updated.count === 0) {
       const exists = await this.prisma.conversation.count({

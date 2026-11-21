@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type {
   NormalizedMessageEvent,
@@ -9,11 +10,17 @@ import type {
   WebhookEventHandler,
 } from '../webhook-events/webhook-event.handler.js';
 import { replaceableDeliveryStatuses } from './delivery-status.policy.js';
+import { InboxAiReplyQueue } from './inbox-ai-reply.queue.js';
 
 /** Writes routed channel events into contacts, conversations, and messages. Safe to repeat. */
 @Injectable()
 export class ConversationIngestionService implements WebhookEventHandler {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(ConversationIngestionService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly aiReplyQueue?: InboxAiReplyQueue,
+  ) {}
 
   async handle({ tenantId, channelId, event }: RoutedWebhookEvent): Promise<void> {
     if (event.kind === 'message') {
@@ -29,8 +36,9 @@ export class ConversationIngestionService implements WebhookEventHandler {
     event: NormalizedMessageEvent,
   ): Promise<void> {
     const inbound = event.direction === 'inbound';
+    const messageId = randomUUID();
 
-    await this.prisma.$transaction(async (tx) => {
+    const enqueuedTarget = await this.prisma.$transaction(async (tx) => {
       const contact = await tx.contact.upsert({
         where: {
           channelId_externalContactId: { channelId, externalContactId: event.externalContactId },
@@ -64,6 +72,7 @@ export class ConversationIngestionService implements WebhookEventHandler {
 
       const inserted = await tx.message.createMany({
         data: {
+          id: messageId,
           tenantId,
           channelId,
           conversationId: conversation.id,
@@ -79,7 +88,7 @@ export class ConversationIngestionService implements WebhookEventHandler {
         skipDuplicates: true,
       });
       if (inserted.count === 0) {
-        return;
+        return null;
       }
 
       // Conditional updates, so a late-arriving older message never moves times backwards.
@@ -103,7 +112,37 @@ export class ConversationIngestionService implements WebhookEventHandler {
           data: { status: 'open', version: { increment: 1 } },
         });
       }
+
+      if (
+        inbound &&
+        event.messageType === 'text' &&
+        Boolean(event.text?.trim()) &&
+        conversation.aiPausedAt === null
+      ) {
+        return { conversationId: conversation.id, inboundMessageId: messageId };
+      }
+      return null;
     });
+
+    if (enqueuedTarget && this.aiReplyQueue) {
+      const aiConfig = await this.prisma.tenantAiConfig.findUnique({
+        where: { tenantId },
+        select: { autoReplyEnabled: true },
+      });
+      if (aiConfig?.autoReplyEnabled) {
+        await this.aiReplyQueue
+          .enqueue({
+            tenantId,
+            conversationId: enqueuedTarget.conversationId,
+            inboundMessageId: enqueuedTarget.inboundMessageId,
+          })
+          .catch((error: unknown) => {
+            this.logger.warn(
+              `Could not queue AI auto-reply for conversation ${enqueuedTarget.conversationId}: ${error instanceof Error ? error.name : 'Error'}`,
+            );
+          });
+      }
+    }
   }
 
   /** Statuses for messages Repix did not send match nothing and are ignored. */

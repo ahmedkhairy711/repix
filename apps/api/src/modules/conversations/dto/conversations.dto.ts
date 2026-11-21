@@ -1,7 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ConversationStatus, MESSAGE_TEXT_MAX_LENGTH } from '@repix/contracts';
-import type { SendMessageInput, UpdateConversationStatusInput } from '@repix/contracts';
+import type {
+  SendMessageInput,
+  SuggestAiReplyInput,
+  UpdateConversationAiStateInput,
+  UpdateConversationStatusInput,
+} from '@repix/contracts';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -49,6 +55,28 @@ export class UpdateConversationStatusDto implements UpdateConversationStatusInpu
   @ApiProperty({ enum: STATUSES })
   @IsIn(STATUSES)
   status: ConversationStatus;
+
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  expectedVersion: number;
+}
+
+export class SuggestAiReplyDto implements SuggestAiReplyInput {
+  @ApiPropertyOptional({
+    minimum: 1,
+    description: 'Optional optimistic concurrency check against conversation version',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  expectedVersion?: number;
+}
+
+export class UpdateConversationAiStateDto implements UpdateConversationAiStateInput {
+  @ApiProperty({ description: 'Pause or resume automatic AI replies on this conversation' })
+  @IsBoolean()
+  aiPaused: boolean;
 
   @ApiProperty({ minimum: 1 })
   @IsInt()

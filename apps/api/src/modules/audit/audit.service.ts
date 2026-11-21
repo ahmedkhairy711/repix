@@ -28,6 +28,23 @@ export const AuditAction = {
   KnowledgeEntryApproved: 'knowledge_entry.approved',
   KnowledgeEntryArchived: 'knowledge_entry.archived',
   KnowledgeEntryRestored: 'knowledge_entry.restored',
+  AiConfigUpdated: 'ai_config.updated',
+  AiConfigKeyRotated: 'ai_config.key_rotated',
+  AiConfigKeyRemoved: 'ai_config.key_removed',
+  AiConfigConnectionTested: 'ai_config.connection_tested',
+  ExternalSystemCreated: 'external_system.created',
+  ExternalSystemUpdated: 'external_system.updated',
+  ExternalSystemSecretsRotated: 'external_system.secrets_rotated',
+  ExternalSystemHandshakeTested: 'external_system.handshake_tested',
+  ActionDefinitionCreated: 'action_definition.created',
+  ActionDefinitionUpdated: 'action_definition.updated',
+  ActionDefinitionDeleted: 'action_definition.deleted',
+  ActionDefinitionOpenApiImported: 'action_definition.openapi_imported',
+  PolicyRuleCreated: 'policy_rule.created',
+  PolicyRuleDeleted: 'policy_rule.deleted',
+  ApprovalRequested: 'approval.requested',
+  ApprovalApproved: 'approval.approved',
+  ApprovalRejected: 'approval.rejected',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

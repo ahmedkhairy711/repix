@@ -60,6 +60,13 @@ async function createAuthServiceFixture(overrides?: {
     META_APP_SECRET: '',
     META_WEBHOOK_VERIFY_TOKEN: '',
     META_GRAPH_API_VERSION: 'v25.0',
+    AI_DEFAULT_PROVIDER: 'gemini',
+    AI_DEFAULT_MODEL: 'gemini-2.5-flash',
+    AI_REQUEST_TIMEOUT_MS: 30_000,
+    AI_GEMINI_API_KEY: '',
+    AI_OPENAI_API_KEY: '',
+    AI_ANTHROPIC_API_KEY: '',
+    ALLOW_LOCAL_DEV_EGRESS: false,
   };
 
   const configService = new ConfigService<Env, true>(configValues);

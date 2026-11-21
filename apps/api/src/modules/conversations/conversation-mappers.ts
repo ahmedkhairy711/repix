@@ -82,6 +82,8 @@ export function toConversationSummary(
     replyWindowClosesAt: window.closesAt?.toISOString() ?? null,
     replyWindowOpen: window.open,
     unreadCount,
+    aiPaused: conversation.aiPausedAt !== null,
+    aiPauseReason: conversation.aiPauseReason,
   };
 }
 

@@ -21,6 +21,7 @@ import {
   ApiSecurity,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { ConversationStatus, TenantRole } from '@repix/contracts';
 import type {
   AuthUserDto,
@@ -28,6 +29,7 @@ import type {
   ConversationListDto,
   ConversationSummaryDto,
   MessageDto,
+  SuggestAiReplyResultDto,
   UnreadSummaryDto,
   WorkspaceSummaryDto,
 } from '@repix/contracts';
@@ -40,8 +42,11 @@ import { ConversationsService } from './conversations.service.js';
 import {
   ListConversationsQueryDto,
   SendMessageDto,
+  SuggestAiReplyDto,
+  UpdateConversationAiStateDto,
   UpdateConversationStatusDto,
 } from './dto/conversations.dto.js';
+import { InboxAiService } from './inbox-ai.service.js';
 
 const ALL_ROLES = [TenantRole.Owner, TenantRole.Admin, TenantRole.Agent] as const;
 
@@ -51,7 +56,10 @@ const ALL_ROLES = [TenantRole.Owner, TenantRole.Admin, TenantRole.Agent] as cons
 @UseGuards(SessionAuthGuard, WorkspaceMembershipGuard, WorkspaceRoleGuard)
 @Controller('workspaces/:workspaceId/conversations')
 export class ConversationsController {
-  constructor(private readonly service: ConversationsService) {}
+  constructor(
+    private readonly service: ConversationsService,
+    private readonly inboxAi: InboxAiService,
+  ) {}
 
   @Get()
   @Roles(...ALL_ROLES)
@@ -174,5 +182,45 @@ export class ConversationsController {
       dto.status,
       dto.expectedVersion,
     );
+  }
+
+  @Patch(':conversationId/ai-state')
+  @Roles(...ALL_ROLES)
+  @ApiSecurity('csrf-header')
+  @ApiOperation({ summary: 'Pause or resume automatic AI replies on this conversation' })
+  @ApiResponse({ status: 409, description: 'Stale version' })
+  updateAiState(
+    @CurrentWorkspace() workspace: WorkspaceSummaryDto,
+    @CurrentUser() user: AuthUserDto,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Body() dto: UpdateConversationAiStateDto,
+  ): Promise<ConversationSummaryDto> {
+    return this.service.updateAiState(
+      workspace.id,
+      user.id,
+      conversationId,
+      dto.aiPaused,
+      dto.expectedVersion,
+    );
+  }
+
+  @Post(':conversationId/ai-suggest')
+  @HttpCode(200)
+  @Roles(...ALL_ROLES)
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiSecurity('csrf-header')
+  @ApiOperation({
+    summary: 'Draft a reply grounded strictly in approved workspace knowledge entries',
+  })
+  @ApiResponse({ status: 200, description: 'Grounded draft or human-handoff recommendation' })
+  @ApiResponse({ status: 404, description: 'Conversation not in this workspace' })
+  @ApiResponse({ status: 409, description: 'Conversation changed while drafting (stale version)' })
+  suggestAiReply(
+    @CurrentWorkspace() workspace: WorkspaceSummaryDto,
+    @CurrentUser() user: AuthUserDto,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @Body() dto: SuggestAiReplyDto,
+  ): Promise<SuggestAiReplyResultDto> {
+    return this.inboxAi.suggestReply(workspace.id, user.id, conversationId, dto.expectedVersion);
   }
 }

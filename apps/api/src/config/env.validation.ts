@@ -1,3 +1,5 @@
+import { AI_DEFAULT_MODEL, AI_DEFAULT_PROVIDER, AiProviderId, findAiModel } from '@repix/contracts';
+
 /**
  * Environment validation. The app refuses to boot with an invalid config
  * (fail fast — constitution §II Security & Privacy by Default).
@@ -44,6 +46,27 @@ export interface Env {
   META_APP_SECRET: string;
   META_WEBHOOK_VERIFY_TOKEN: string;
   META_GRAPH_API_VERSION: string;
+  AI_DEFAULT_PROVIDER: AiProviderId;
+  AI_DEFAULT_MODEL: string;
+  AI_REQUEST_TIMEOUT_MS: number;
+  AI_GEMINI_API_KEY: string;
+  AI_OPENAI_API_KEY: string;
+  AI_ANTHROPIC_API_KEY: string;
+  /** Dev/test-only opt-in to allow loopback (`localhost` / `127.0.0.1`) external systems. Hard-forbidden in production. */
+  ALLOW_LOCAL_DEV_EGRESS: boolean;
+}
+
+function parseAiProvider(value: unknown): AiProviderId | null {
+  const candidate =
+    typeof value === 'string' && value.trim().length > 0 ? value.trim() : AI_DEFAULT_PROVIDER;
+  switch (candidate) {
+    case AiProviderId.Gemini:
+    case AiProviderId.OpenAi:
+    case AiProviderId.Anthropic:
+      return candidate;
+    default:
+      return null;
+  }
 }
 
 function parseNodeEnv(value: unknown): NodeEnv | null {
@@ -184,7 +207,46 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push('META_GRAPH_API_VERSION must look like v25.0');
   }
 
-  if (errors.length > 0 || nodeEnv === null) {
+  const aiDefaultProvider = parseAiProvider(raw.AI_DEFAULT_PROVIDER);
+  if (aiDefaultProvider === null) {
+    errors.push(`AI_DEFAULT_PROVIDER must be one of: ${Object.values(AiProviderId).join(', ')}`);
+  }
+
+  const aiDefaultModel =
+    typeof raw.AI_DEFAULT_MODEL === 'string' && raw.AI_DEFAULT_MODEL.trim().length > 0
+      ? raw.AI_DEFAULT_MODEL.trim()
+      : AI_DEFAULT_MODEL;
+  if (aiDefaultProvider !== null && !findAiModel(aiDefaultProvider, aiDefaultModel)) {
+    errors.push(
+      `AI_DEFAULT_MODEL (${aiDefaultModel}) is not a supported model for provider ${aiDefaultProvider}`,
+    );
+  }
+
+  const aiRequestTimeoutMs = Number(raw.AI_REQUEST_TIMEOUT_MS ?? 30_000);
+  if (
+    !Number.isInteger(aiRequestTimeoutMs) ||
+    aiRequestTimeoutMs < 5_000 ||
+    aiRequestTimeoutMs > 120_000
+  ) {
+    errors.push('AI_REQUEST_TIMEOUT_MS must be an integer between 5000 and 120000');
+  }
+
+  const aiGeminiApiKey =
+    typeof raw.AI_GEMINI_API_KEY === 'string' ? raw.AI_GEMINI_API_KEY.trim() : '';
+  const aiOpenAiApiKey =
+    typeof raw.AI_OPENAI_API_KEY === 'string' ? raw.AI_OPENAI_API_KEY.trim() : '';
+  const aiAnthropicApiKey =
+    typeof raw.AI_ANTHROPIC_API_KEY === 'string' ? raw.AI_ANTHROPIC_API_KEY.trim() : '';
+
+  const allowLocalDevEgress =
+    raw.ALLOW_LOCAL_DEV_EGRESS === true ||
+    (typeof raw.ALLOW_LOCAL_DEV_EGRESS === 'string' &&
+      raw.ALLOW_LOCAL_DEV_EGRESS.trim().toLowerCase() === 'true');
+  if (isProd && allowLocalDevEgress) {
+    errors.push('ALLOW_LOCAL_DEV_EGRESS cannot be enabled in production');
+  }
+
+  if (errors.length > 0 || nodeEnv === null || aiDefaultProvider === null) {
     throw new Error(`Invalid environment configuration:\n- ${errors.join('\n- ')}`);
   }
 
@@ -205,5 +267,12 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     META_APP_SECRET: metaAppSecret,
     META_WEBHOOK_VERIFY_TOKEN: metaVerifyToken,
     META_GRAPH_API_VERSION: metaGraphApiVersion,
+    AI_DEFAULT_PROVIDER: aiDefaultProvider,
+    AI_DEFAULT_MODEL: aiDefaultModel,
+    AI_REQUEST_TIMEOUT_MS: aiRequestTimeoutMs,
+    AI_GEMINI_API_KEY: aiGeminiApiKey,
+    AI_OPENAI_API_KEY: aiOpenAiApiKey,
+    AI_ANTHROPIC_API_KEY: aiAnthropicApiKey,
+    ALLOW_LOCAL_DEV_EGRESS: allowLocalDevEgress,
   };
 }

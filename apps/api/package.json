@@ -23,9 +23,13 @@
     "test:cov": "vitest run --coverage",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "whatsapp:poc": "node --env-file-if-exists=.env dist/scripts/whatsapp-poc.js",
+    "ai:eval": "node --env-file-if-exists=.env dist/scripts/ai-eval.js",
     "clean": "rimraf dist coverage .turbo *.tsbuildinfo"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.106",
+    "@ai-sdk/google": "^4.0.122",
+    "@ai-sdk/openai": "^4.0.121",
     "@nestjs/common": "^12.3.2",
     "@nestjs/config": "^12.0.1",
     "@nestjs/core": "^12.3.2",
@@ -35,16 +39,19 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@repix/contracts": "workspace:*",
+    "ai": "^7.0.177",
     "bullmq": "^6.5.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
     "ioredis": "^6.0.0",
+    "jose": "^6.2.18",
     "nestjs-pino": "^5.3.1",
     "pg": "^8.23.1",
     "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.11",

@@ -21,6 +21,13 @@ describe('validateEnv', () => {
       META_APP_SECRET: '',
       META_WEBHOOK_VERIFY_TOKEN: '',
       META_GRAPH_API_VERSION: 'v25.0',
+      AI_DEFAULT_PROVIDER: 'gemini',
+      AI_DEFAULT_MODEL: 'gemini-3.5-flash-lite',
+      AI_REQUEST_TIMEOUT_MS: 30_000,
+      AI_GEMINI_API_KEY: '',
+      AI_OPENAI_API_KEY: '',
+      AI_ANTHROPIC_API_KEY: '',
+      ALLOW_LOCAL_DEV_EGRESS: false,
     });
   });
 
@@ -70,6 +77,31 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ META_GRAPH_API_VERSION: '25' })).toThrow(/META_GRAPH_API_VERSION/);
     const env = validateEnv({ META_APP_SECRET: 'secret', META_WEBHOOK_VERIFY_TOKEN: 'verify' });
     expect(env.META_APP_SECRET).toBe('secret');
+  });
+
+  it('validates AI provider defaults and timeout bounds', () => {
+    expect(() => validateEnv({ AI_DEFAULT_PROVIDER: 'unknown' })).toThrow(/AI_DEFAULT_PROVIDER/);
+    expect(() =>
+      validateEnv({ AI_DEFAULT_PROVIDER: 'gemini', AI_DEFAULT_MODEL: 'gpt-4.1' }),
+    ).toThrow(/AI_DEFAULT_MODEL/);
+    expect(() => validateEnv({ AI_REQUEST_TIMEOUT_MS: '1000' })).toThrow(/AI_REQUEST_TIMEOUT_MS/);
+    const env = validateEnv({
+      AI_DEFAULT_PROVIDER: 'openai',
+      AI_DEFAULT_MODEL: 'gpt-4.1-mini',
+      AI_REQUEST_TIMEOUT_MS: '45000',
+      AI_OPENAI_API_KEY: 'sk-test-key',
+    });
+    expect(env.AI_DEFAULT_PROVIDER).toBe('openai');
+    expect(env.AI_DEFAULT_MODEL).toBe('gpt-4.1-mini');
+    expect(env.AI_REQUEST_TIMEOUT_MS).toBe(45_000);
+    expect(env.AI_OPENAI_API_KEY).toBe('sk-test-key');
+  });
+
+  it('allows ALLOW_LOCAL_DEV_EGRESS only outside production and hard-rejects it in production', () => {
+    expect(validateEnv({ ALLOW_LOCAL_DEV_EGRESS: 'true' }).ALLOW_LOCAL_DEV_EGRESS).toBe(true);
+    expect(() => validateEnv({ NODE_ENV: 'production', ALLOW_LOCAL_DEV_EGRESS: 'true' })).toThrow(
+      /ALLOW_LOCAL_DEV_EGRESS/,
+    );
   });
 
   it('fails fast on invalid values', () => {
