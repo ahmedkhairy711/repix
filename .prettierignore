@@ -20,6 +20,7 @@ pnpm-lock.yaml
 **/prisma/migrations/**/*.sql
 **/prisma/migrations/migration_lock.toml
 apps/api/src/generated
+apps/web/public/copilot-widget.v1.js
 
 # Verbatim Arabic master plan (Pandoc grid tables)
 docs/product/execution-plan.md
