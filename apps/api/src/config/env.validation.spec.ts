@@ -28,6 +28,9 @@ describe('validateEnv', () => {
       AI_OPENAI_API_KEY: '',
       AI_ANTHROPIC_API_KEY: '',
       ALLOW_LOCAL_DEV_EGRESS: false,
+      RESEND_API_KEY: '',
+      MAIL_FROM: 'Repix <no-reply@repix.ai>',
+      RESEND_API_URL: 'https://api.resend.com/emails',
     });
   });
 
@@ -102,6 +105,24 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ NODE_ENV: 'production', ALLOW_LOCAL_DEV_EGRESS: 'true' })).toThrow(
       /ALLOW_LOCAL_DEV_EGRESS/,
     );
+  });
+
+  it('validates transactional mail settings and requires HTTPS Resend URL in production', () => {
+    expect(() => validateEnv({ MAIL_FROM: 'invalid-sender' })).toThrow(/MAIL_FROM/);
+    expect(() => validateEnv({ RESEND_API_URL: 'ftp://api.resend.com/emails' })).toThrow(
+      /RESEND_API_URL/,
+    );
+    expect(() =>
+      validateEnv({ NODE_ENV: 'production', RESEND_API_URL: 'http://api.resend.com/emails' }),
+    ).toThrow(/RESEND_API_URL must start with https:\/\//);
+
+    const env = validateEnv({
+      RESEND_API_KEY: 're_live_example',
+      MAIL_FROM: 'Repix Team <hello@repix.ai>',
+      RESEND_API_URL: 'https://api.resend.com/emails',
+    });
+    expect(env.RESEND_API_KEY).toBe('re_live_example');
+    expect(env.MAIL_FROM).toBe('Repix Team <hello@repix.ai>');
   });
 
   it('fails fast on invalid values', () => {

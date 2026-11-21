@@ -25,6 +25,8 @@ const DEFAULT_DEV_CREDENTIALS_ENCRYPTION_KEY = Buffer.from(
 const CREDENTIALS_KEY_BYTES = 32;
 const DEFAULT_DEV_REDIS_URL = 'redis://localhost:6379';
 const DEFAULT_META_GRAPH_API_VERSION = 'v25.0';
+const DEFAULT_MAIL_FROM = 'Repix <no-reply@repix.ai>';
+const DEFAULT_RESEND_API_URL = 'https://api.resend.com/emails';
 
 export interface Env {
   NODE_ENV: NodeEnv;
@@ -54,6 +56,10 @@ export interface Env {
   AI_ANTHROPIC_API_KEY: string;
   /** Dev/test-only opt-in to allow loopback (`localhost` / `127.0.0.1`) external systems. Hard-forbidden in production. */
   ALLOW_LOCAL_DEV_EGRESS: boolean;
+  /** Empty falls back to LogOutboxMailSender; non-empty enables Resend outside NODE_ENV=test. */
+  RESEND_API_KEY: string;
+  MAIL_FROM: string;
+  RESEND_API_URL: string;
 }
 
 function parseAiProvider(value: unknown): AiProviderId | null {
@@ -246,6 +252,24 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push('ALLOW_LOCAL_DEV_EGRESS cannot be enabled in production');
   }
 
+  const resendApiKey = typeof raw.RESEND_API_KEY === 'string' ? raw.RESEND_API_KEY.trim() : '';
+  const mailFrom =
+    typeof raw.MAIL_FROM === 'string' && raw.MAIL_FROM.trim().length > 0
+      ? raw.MAIL_FROM.trim()
+      : DEFAULT_MAIL_FROM;
+  if (!mailFrom.includes('@')) {
+    errors.push('MAIL_FROM must contain a valid sender email address');
+  }
+  const resendApiUrl =
+    typeof raw.RESEND_API_URL === 'string' && raw.RESEND_API_URL.trim().length > 0
+      ? raw.RESEND_API_URL.trim()
+      : DEFAULT_RESEND_API_URL;
+  if (isProd && !resendApiUrl.startsWith('https://')) {
+    errors.push('RESEND_API_URL must start with https:// in production');
+  } else if (!isHttpUrl(resendApiUrl)) {
+    errors.push('RESEND_API_URL must start with http:// or https://');
+  }
+
   if (errors.length > 0 || nodeEnv === null || aiDefaultProvider === null) {
     throw new Error(`Invalid environment configuration:\n- ${errors.join('\n- ')}`);
   }
@@ -274,5 +298,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     AI_OPENAI_API_KEY: aiOpenAiApiKey,
     AI_ANTHROPIC_API_KEY: aiAnthropicApiKey,
     ALLOW_LOCAL_DEV_EGRESS: allowLocalDevEgress,
+    RESEND_API_KEY: resendApiKey,
+    MAIL_FROM: mailFrom,
+    RESEND_API_URL: resendApiUrl,
   };
 }

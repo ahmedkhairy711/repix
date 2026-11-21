@@ -67,6 +67,9 @@ async function createAuthServiceFixture(overrides?: {
     AI_OPENAI_API_KEY: '',
     AI_ANTHROPIC_API_KEY: '',
     ALLOW_LOCAL_DEV_EGRESS: false,
+    RESEND_API_KEY: '',
+    MAIL_FROM: 'Repix <no-reply@repix.ai>',
+    RESEND_API_URL: 'https://api.resend.com/emails',
   };
 
   const configService = new ConfigService<Env, true>(configValues);
