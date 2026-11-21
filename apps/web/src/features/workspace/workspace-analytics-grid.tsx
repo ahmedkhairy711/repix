@@ -15,6 +15,7 @@ import {
   TagPriceIcon,
 } from '@/components/ui/icons';
 import { ProgressBar } from '@/components/ui/progress-bar';
+import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { useWorkspaceAnalytics } from './use-workspace-analytics';
 
@@ -91,62 +92,72 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
         </div>
       ) : data ? (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Link to="/app/inbox" className="group block">
-              <Card className="h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t('analyticsConversationsTitle')}
-                  </span>
-                  <ChatRoundDotsIcon aria-hidden="true" className="size-4 text-primary" />
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-                    {String(activeConversations)}
-                  </span>
-                  {data.conversations.unreadConversationsCount > 0 ? (
-                    <Badge variant="success">
-                      {t('analyticsUnreadLabel').replace(
-                        '{count}',
-                        String(data.conversations.unreadConversationsCount),
-                      )}
-                    </Badge>
-                  ) : null}
-                </div>
-                <p className="text-[11px] text-muted-foreground tabular-nums">
-                  {t('analyticsOpenPendingMeta')
-                    .replace('{open}', String(data.conversations.openCount))
-                    .replace('{pending}', String(data.conversations.pendingCount))
-                    .replace('{closed}', String(data.conversations.closedCount))}
-                </p>
-              </Card>
-            </Link>
+          <div
+            className={
+              MESSAGING_CHANNELS_ENABLED
+                ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'
+                : 'grid grid-cols-1 gap-3 sm:grid-cols-2'
+            }
+          >
+            {MESSAGING_CHANNELS_ENABLED ? (
+              <>
+                <Link to="/app/inbox" className="group block">
+                  <Card className="h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {t('analyticsConversationsTitle')}
+                      </span>
+                      <ChatRoundDotsIcon aria-hidden="true" className="size-4 text-primary" />
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                        {String(activeConversations)}
+                      </span>
+                      {data.conversations.unreadConversationsCount > 0 ? (
+                        <Badge variant="success">
+                          {t('analyticsUnreadLabel').replace(
+                            '{count}',
+                            String(data.conversations.unreadConversationsCount),
+                          )}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground tabular-nums">
+                      {t('analyticsOpenPendingMeta')
+                        .replace('{open}', String(data.conversations.openCount))
+                        .replace('{pending}', String(data.conversations.pendingCount))
+                        .replace('{closed}', String(data.conversations.closedCount))}
+                    </p>
+                  </Card>
+                </Link>
 
-            <Link to="/app/leads" className="group block">
-              <Card className="h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t('analyticsLeadsTitle')}
-                  </span>
-                  <TagPriceIcon aria-hidden="true" className="size-4 text-primary" />
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-                    {String(data.leads.totalCount)}
-                  </span>
-                  <Badge variant="outline">
-                    {t('analyticsNewLeadsMeta')
-                      .replace('{count}', String(data.leads.newInWindowCount))
-                      .replace('{days}', String(data.windowDays))}
-                  </Badge>
-                </div>
-                <p className="text-[11px] text-muted-foreground tabular-nums">
-                  {t('analyticsLeadsBreakdown')
-                    .replace('{qualified}', String(data.leads.qualifiedCount))
-                    .replace('{won}', String(data.leads.wonCount))}
-                </p>
-              </Card>
-            </Link>
+                <Link to="/app/leads" className="group block">
+                  <Card className="h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {t('analyticsLeadsTitle')}
+                      </span>
+                      <TagPriceIcon aria-hidden="true" className="size-4 text-primary" />
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                        {String(data.leads.totalCount)}
+                      </span>
+                      <Badge variant="outline">
+                        {t('analyticsNewLeadsMeta')
+                          .replace('{count}', String(data.leads.newInWindowCount))
+                          .replace('{days}', String(data.windowDays))}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground tabular-nums">
+                      {t('analyticsLeadsBreakdown')
+                        .replace('{qualified}', String(data.leads.qualifiedCount))
+                        .replace('{won}', String(data.leads.wonCount))}
+                    </p>
+                  </Card>
+                </Link>
+              </>
+            ) : null}
 
             <Link to="/app/settings/ai" className="group block">
               <Card className="h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45">
@@ -178,7 +189,7 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
               </Card>
             </Link>
 
-            <Link to="/app/action-studio" className="group block">
+            <Link to="/app/copilot" className="group block">
               <Card className="h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-muted-foreground">
@@ -214,29 +225,37 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Link
-              to="/app/channels"
-              className="flex items-center justify-between gap-3 rounded-sm border border-border bg-card px-4 py-2.5 text-xs transition-colors hover:border-primary/45"
-            >
-              <span className="flex items-center gap-2 font-medium text-foreground">
-                <GlobalIcon aria-hidden="true" className="size-4 text-primary" />
-                <span>
-                  {t('analyticsChannelsHealth')
-                    .replace('{total}', String(data.channels.connectedCount))
-                    .replace('{wa}', String(data.channels.whatsappCount))
-                    .replace('{fb}', String(data.channels.messengerCount))}
+          <div
+            className={
+              MESSAGING_CHANNELS_ENABLED
+                ? 'grid grid-cols-1 gap-3 md:grid-cols-2'
+                : 'grid grid-cols-1 gap-3'
+            }
+          >
+            {MESSAGING_CHANNELS_ENABLED ? (
+              <Link
+                to="/app/settings/channels"
+                className="flex items-center justify-between gap-3 rounded-sm border border-border bg-card px-4 py-2.5 text-xs transition-colors hover:border-primary/45"
+              >
+                <span className="flex items-center gap-2 font-medium text-foreground">
+                  <GlobalIcon aria-hidden="true" className="size-4 text-primary" />
+                  <span>
+                    {t('analyticsChannelsHealth')
+                      .replace('{total}', String(data.channels.connectedCount))
+                      .replace('{wa}', String(data.channels.whatsappCount))
+                      .replace('{fb}', String(data.channels.messengerCount))}
+                  </span>
                 </span>
-              </span>
-              {data.channels.errorCount > 0 ? (
-                <Badge variant="warning">
-                  {t('analyticsChannelsErrorBadge').replace(
-                    '{count}',
-                    String(data.channels.errorCount),
-                  )}
-                </Badge>
-              ) : null}
-            </Link>
+                {data.channels.errorCount > 0 ? (
+                  <Badge variant="warning">
+                    {t('analyticsChannelsErrorBadge').replace(
+                      '{count}',
+                      String(data.channels.errorCount),
+                    )}
+                  </Badge>
+                ) : null}
+              </Link>
+            ) : null}
 
             <Link
               to="/app/knowledge"

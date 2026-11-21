@@ -11,6 +11,7 @@ import {
   useUnreadAttention,
   useUnreadConversations,
 } from '@/features/inbox/use-unread-conversations';
+import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
 import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { WORKSPACE_ROLE_LABEL_KEYS, WorkspaceSideNav } from './workspace-side-nav';
@@ -27,7 +28,9 @@ export function WorkspaceLayout(): ReactElement | null {
   const { pathname } = useLocation();
   const [signingOut, setSigningOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const unreadCount = useUnreadConversations(session?.activeWorkspace?.id ?? '');
+  const unreadCount = useUnreadConversations(
+    MESSAGING_CHANNELS_ENABLED ? (session?.activeWorkspace?.id ?? '') : '',
+  );
   useUnreadAttention(unreadCount, t('notifyNewMessageTitle'), t('notifyNewMessageBody'));
 
   useEffect(() => {

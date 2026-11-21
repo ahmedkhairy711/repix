@@ -18,23 +18,88 @@ import {
   UsersGroupRoundedIcon,
 } from '@/components/ui/icons';
 import { LtrLine } from '@/components/ui/ltr-line';
+import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
 import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { cn } from '@/lib/utils';
 
-const NAV_ITEMS = [
-  { to: '/app', end: true, labelKey: 'navOverview', icon: HomeSmileIcon },
-  { to: '/app/inbox', end: false, labelKey: 'navInbox', icon: ChatRoundDotsIcon },
-  { to: '/app/leads', end: false, labelKey: 'navLeads', icon: UserHandUpIcon },
-  { to: '/app/knowledge', end: false, labelKey: 'navKnowledge', icon: NotebookBookmarkIcon },
-  { to: '/app/team', end: false, labelKey: 'navTeam', icon: UsersGroupRoundedIcon },
-  { to: '/app/assistant', end: false, labelKey: 'navAssistant', icon: StarsMinimalisticIcon },
-  { to: '/app/copilot', end: false, labelKey: 'navCopilotStudio', icon: BoltIcon },
-  { to: '/app/settings/business', end: false, labelKey: 'navBusiness', icon: BuildingsIcon },
-  { to: '/app/settings/channels', end: false, labelKey: 'navChannels', icon: GlobalIcon },
-  { to: '/app/settings/ai', end: false, labelKey: 'navAiSettings', icon: CpuBoltIcon },
+const ALL_NAV_ITEMS = [
+  {
+    to: '/app',
+    end: true,
+    labelKey: 'navOverview',
+    icon: HomeSmileIcon,
+    requiresChannels: false,
+  },
+  {
+    to: '/app/assistant',
+    end: false,
+    labelKey: 'navAssistant',
+    icon: StarsMinimalisticIcon,
+    requiresChannels: false,
+  },
+  {
+    to: '/app/copilot',
+    end: false,
+    labelKey: 'navCopilotStudio',
+    icon: BoltIcon,
+    requiresChannels: false,
+  },
+  {
+    to: '/app/inbox',
+    end: false,
+    labelKey: 'navInbox',
+    icon: ChatRoundDotsIcon,
+    requiresChannels: true,
+  },
+  {
+    to: '/app/leads',
+    end: false,
+    labelKey: 'navLeads',
+    icon: UserHandUpIcon,
+    requiresChannels: true,
+  },
+  {
+    to: '/app/knowledge',
+    end: false,
+    labelKey: 'navKnowledge',
+    icon: NotebookBookmarkIcon,
+    requiresChannels: false,
+  },
+  {
+    to: '/app/team',
+    end: false,
+    labelKey: 'navTeam',
+    icon: UsersGroupRoundedIcon,
+    requiresChannels: false,
+  },
+  {
+    to: '/app/settings/business',
+    end: false,
+    labelKey: 'navBusiness',
+    icon: BuildingsIcon,
+    requiresChannels: false,
+  },
+  {
+    to: '/app/settings/channels',
+    end: false,
+    labelKey: 'navChannels',
+    icon: GlobalIcon,
+    requiresChannels: true,
+  },
+  {
+    to: '/app/settings/ai',
+    end: false,
+    labelKey: 'navAiSettings',
+    icon: CpuBoltIcon,
+    requiresChannels: false,
+  },
 ] as const;
+
+const NAV_ITEMS = ALL_NAV_ITEMS.filter(
+  (item) => MESSAGING_CHANNELS_ENABLED || !item.requiresChannels,
+);
 
 export const WORKSPACE_ROLE_LABEL_KEYS: Record<TenantRole, MessageKey> = {
   owner: 'roleOwner',
