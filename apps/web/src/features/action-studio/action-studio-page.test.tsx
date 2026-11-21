@@ -1,0 +1,180 @@
+import {
+  ActionHttpMethod,
+  ActionRiskTier,
+  ExecutionMode,
+  ExternalSystemEnvironment,
+  ExternalSystemStatus,
+  TenantRole,
+} from '@repix/contracts';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LocaleProvider } from '@/lib/i18n/locale-provider';
+import { ActionStudioPage } from './action-studio-page';
+import { actionStudioApi } from './action-studio-api';
+
+vi.mock('@/features/auth/auth-provider', () => ({
+  useAuth: () => ({
+    session: {
+      user: { id: 'u-1', fullName: 'Ahmed Owner', email: 'owner@repix.ai', avatarUrl: null },
+      activeWorkspace: {
+        id: 'ws-1',
+        name: 'Acme CRM',
+        slug: 'acme',
+        role: TenantRole.Owner,
+        timezone: 'Africa/Cairo',
+      },
+      workspaces: [],
+    },
+  }),
+}));
+
+vi.mock('./action-studio-api', () => ({
+  actionStudioApi: {
+    listSystems: vi.fn<() => Promise<unknown>>(),
+    createSystem: vi.fn<() => Promise<unknown>>(),
+    updateSystem: vi.fn<() => Promise<unknown>>(),
+    rotateSecrets: vi.fn<() => Promise<unknown>>(),
+    testHandshake: vi.fn<() => Promise<unknown>>(),
+    deleteSystem: vi.fn<() => Promise<unknown>>(),
+    listActions: vi.fn<() => Promise<unknown>>(),
+    createAction: vi.fn<() => Promise<unknown>>(),
+    updateAction: vi.fn<() => Promise<unknown>>(),
+    deleteAction: vi.fn<() => Promise<unknown>>(),
+    importOpenApi: vi.fn<() => Promise<unknown>>(),
+    bulkToggleActions: vi.fn<() => Promise<unknown>>(),
+    getSystemAudit: vi.fn<() => Promise<unknown>>(),
+    dryRunAction: vi.fn<() => Promise<unknown>>(),
+    listPolicyRules: vi.fn<() => Promise<unknown>>(),
+    createPolicyRule: vi.fn<() => Promise<unknown>>(),
+    deletePolicyRule: vi.fn<() => Promise<unknown>>(),
+    listApprovals: vi.fn<() => Promise<unknown>>(),
+    decideApproval: vi.fn<() => Promise<unknown>>(),
+  },
+}));
+
+describe('ActionStudioPage (018-embedded-copilot-widget)', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('lists connected systems, shows Laravel setup snippet, and renders system actions', async () => {
+    vi.mocked(actionStudioApi.listSystems).mockResolvedValue([
+      {
+        id: 'sys-1',
+        name: 'Laravel CRM Staging',
+        environment: ExternalSystemEnvironment.Staging,
+        executionMode: ExecutionMode.BrowserProxy,
+        baseUrl: 'https://crm.example.com',
+        allowedDomains: ['crm.example.com'],
+        identityEndpoint: null,
+        handshakeEndpoint: null,
+        publicKey: 'pk_live_laravel_123',
+        hasServiceApiKey: false,
+        hasJwtSigningSecret: false,
+        hasSigningSecret: false,
+        status: ExternalSystemStatus.Active,
+        version: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ]);
+    vi.mocked(actionStudioApi.listApprovals).mockResolvedValue([]);
+    vi.mocked(actionStudioApi.listActions).mockResolvedValue([
+      {
+        id: 'act-1',
+        systemId: 'sys-1',
+        slug: 'search_customers',
+        displayNameAr: 'بحث عن عميل',
+        displayNameEn: 'Search Customers',
+        description: 'Search CRM customers',
+        httpMethod: ActionHttpMethod.Get,
+        pathTemplate: '/api/customers',
+        inputSchemaJson: { type: 'object', properties: {} },
+        requestMappingJson: null,
+        responseRootPath: 'data',
+        errorMessagePath: null,
+        serverBoundParamsJson: null,
+        lookupBindingsJson: null,
+        outputAllowlist: ['id', 'name'],
+        riskTier: ActionRiskTier.Tier0Read,
+        requiredRoles: [],
+        requiredPermissions: [],
+        isEnabled: true,
+        version: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ]);
+    vi.mocked(actionStudioApi.listPolicyRules).mockResolvedValue([]);
+
+    render(
+      <LocaleProvider>
+        <ActionStudioPage />
+      </LocaleProvider>,
+    );
+
+    expect(await screen.findByText('Laravel CRM Staging')).toBeInTheDocument();
+    expect(screen.getByText('pk_live_laravel_123')).toBeInTheDocument();
+
+    // Dual-Persona Guide: Non-Technical 3-step accordion & AnimatedButton copy actions are present
+    expect(
+      screen.getByRole('button', {
+        name: /Copy Ready Message for Your Developer|نسخ رسالة جاهزة لإرسالها للمطور/i,
+      }),
+    ).toBeInTheDocument();
+
+    // Persona switcher can filter between Non-Technical and Developer guides
+    await userEvent.click(
+      screen.getByRole('button', { name: /For Non-Technical Users|لغير التقنيين/i }),
+    );
+    expect(screen.queryByRole('tab', { name: 'Laravel' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /For Developers|للمطورين/i }));
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Laravel' }));
+    expect(screen.getByText(/routes\/api\.php/i)).toBeInTheDocument();
+
+    const actionsTab = screen.getByRole('tab', { name: /Actions & Policies|الأكشنز والسياسات/ });
+    await userEvent.click(actionsTab);
+
+    await waitFor(() => {
+      expect(screen.getByText('/api/customers')).toBeInTheDocument();
+    });
+
+    vi.mocked(actionStudioApi.updateAction).mockResolvedValue({
+      id: 'act-1',
+      systemId: 'sys-1',
+      slug: 'search_customers',
+      displayNameAr: 'بحث عن عميل',
+      displayNameEn: 'Search Customers',
+      description: 'Search CRM customers',
+      httpMethod: ActionHttpMethod.Get,
+      pathTemplate: '/api/customers',
+      inputSchemaJson: { type: 'object', properties: {} },
+      requestMappingJson: null,
+      responseRootPath: 'data',
+      errorMessagePath: null,
+      serverBoundParamsJson: null,
+      lookupBindingsJson: null,
+      outputAllowlist: ['id', 'name'],
+      riskTier: ActionRiskTier.Tier0Read,
+      requiredRoles: [],
+      requiredPermissions: [],
+      isEnabled: false,
+      version: 2,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /Disable|تعطيل/ }));
+    await waitFor(() => {
+      expect(actionStudioApi.updateAction).toHaveBeenCalledWith(
+        'ws-1',
+        'sys-1',
+        'act-1',
+        expect.objectContaining({ isEnabled: false, expectedVersion: 1 }),
+      );
+    });
+  });
+});

@@ -2,7 +2,7 @@
 
 Canonical implementation lives in [`apps/web/src/styles/globals.css`](../../apps/web/src/styles/globals.css). Update tokens in `globals.css` — never hard-code hex values or pixel radii inside components.
 
-> **Note:** Light/dark surface pairs require final WCAG contrast sign-off before commercial release (`docs/product/decisions.md`).
+> **WCAG 2.1 AA Verified (`029-web-code-splitting-and-wcag-audit`):** All Light and Dark text/surface pairs (≥ 4.5:1) and interactive form input borders (≥ 3.0:1, WCAG 1.4.11) are verified automatically by `apps/web/src/styles/contrast-audit.test.ts`.
 
 ## 1. Color Palette
 
@@ -35,12 +35,16 @@ Canonical implementation lives in [`apps/web/src/styles/globals.css`](../../apps
 
 ### Semantic Status Colors (State Only — Never Branding)
 
-| State               | CSS Variable      | Hex       |
-| :------------------ | :---------------- | :-------- |
-| Success             | `--color-success` | `#22C55E` |
-| Warning             | `--color-warning` | `#F59E0B` |
-| Error / Destructive | `--color-error`   | `#EF4444` |
-| Info                | `--color-info`    | `#3B82F6` |
+Theme-aware semantic tokens (`@theme inline`) meeting WCAG 2.1 AA (≥ 4.5:1) across both Light (`#FFFFFF` / `#F5F1EF` / `#E9E4E0`) and Dark (`#17182B` / `#0F1020`) surfaces:
+
+| State               | CSS Variable      | Light Hex | Dark Hex  |
+| :------------------ | :---------------- | :-------- | :-------- |
+| Success             | `--color-success` | `#166534` | `#4ADE80` |
+| Warning             | `--color-warning` | `#92400E` | `#FBBF24` |
+| Error               | `--color-error`   | `#B91C1C` | `#F87171` |
+| Info                | `--color-info`    | `#1D4ED8` | `#60A5FA` |
+| Destructive Surface | `--destructive`   | `#B91C1C` | `#DC2626` |
+| Input Border        | `--input`         | `#8C8680` | `#6B6D8F` |
 
 ## 2. Corner Radius System (2027 Scale)
 

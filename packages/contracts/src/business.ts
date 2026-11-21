@@ -91,6 +91,43 @@ export interface OnboardingStatusDto {
   workingHours: WeeklyHours | null;
 }
 
+export interface WorkspaceOverviewAnalyticsDto {
+  windowDays: 7 | 30;
+  conversations: {
+    openCount: number;
+    pendingCount: number;
+    closedCount: number;
+    unreadConversationsCount: number;
+    inboundMessagesWindow: number;
+    aiRepliesWindow: number;
+    agentRepliesWindow: number;
+    aiPausedCount: number;
+  };
+  leads: {
+    totalCount: number;
+    newInWindowCount: number;
+    qualifiedCount: number;
+    wonCount: number;
+  };
+  channels: {
+    connectedCount: number;
+    whatsappCount: number;
+    messengerCount: number;
+    errorCount: number;
+  };
+  knowledge: {
+    approvedCount: number;
+    draftCount: number;
+  };
+  copilot: {
+    connectedSystemsCount: number;
+    enabledActionsCount: number;
+    executionsWindow: number;
+    completedExecutionsWindow: number;
+    pendingApprovalsCount: number;
+  };
+}
+
 /** Stable field error codes returned in `ApiErrorBody.details`; the web localizes them. */
 export const BusinessFieldError = {
   DisplayNameLength: 'DISPLAY_NAME_LENGTH',

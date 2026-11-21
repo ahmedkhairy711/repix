@@ -7,7 +7,12 @@ import type { Options, StdSerializedResults } from 'pino-http';
 export const REDACTED_LOG_PATHS: string[] = [
   'req.headers.cookie',
   'req.headers.authorization',
+  'req.headers["x-api-key"]',
+  'req.headers["x-goog-api-key"]',
   'res.headers["set-cookie"]',
+  'req.body.apiKey',
+  '*.apiKey',
+  '*.encryptedApiKey',
   '*.password',
   '*.newPassword',
   '*.token',

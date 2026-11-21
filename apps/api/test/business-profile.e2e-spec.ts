@@ -383,6 +383,10 @@ describe('Business Profile, Working Hours & Onboarding (e2e)', () => {
       .get(api(`${workspaceA.id}/onboarding-status`))
       .set('Cookie', ownerB)
       .expect(403);
+    await request(app.getHttpServer())
+      .get(api(`${workspaceA.id}/overview-analytics`))
+      .set('Cookie', ownerB)
+      .expect(403);
 
     const unchanged: BusinessProfileDto = (await getProfile(ownerA, workspaceA.id).expect(200))
       .body;
@@ -509,12 +513,12 @@ describe('Business Profile, Working Hours & Onboarding (e2e)', () => {
 
     expect(await status()).toMatchObject({
       doneCount: 0,
-      availableCount: 4,
+      availableCount: 5,
       steps: [
         { key: 'profile', status: 'todo' },
         { key: 'hours', status: 'todo' },
         { key: 'team', status: 'todo' },
-        { key: 'channels', status: 'coming_soon' },
+        { key: 'channels', status: 'todo' },
         { key: 'knowledge', status: 'todo' },
       ],
     });
@@ -532,7 +536,7 @@ describe('Business Profile, Working Hours & Onboarding (e2e)', () => {
       .send({ email: 'sara@example.eg', role: TenantRole.Agent })
       .expect(201);
 
-    expect(await status()).toMatchObject({ doneCount: 3, availableCount: 4 });
+    expect(await status()).toMatchObject({ doneCount: 3, availableCount: 5 });
 
     await request(app.getHttpServer())
       .post(api(`${workspace.id}/knowledge`))
@@ -544,6 +548,176 @@ describe('Business Profile, Working Hours & Onboarding (e2e)', () => {
         content: { question: 'Do you deliver?', answer: 'Yes, within Menoufia.' },
       })
       .expect(201);
-    expect(await status()).toMatchObject({ doneCount: 4, availableCount: 4 });
+    expect(await status()).toMatchObject({ doneCount: 4, availableCount: 5 });
+
+    await prisma.channel.create({
+      data: {
+        tenantId: workspace.id,
+        provider: 'whatsapp',
+        externalAccountId: 'wa-onboard-1',
+        displayName: 'Clinic WhatsApp',
+        status: 'connected',
+        connectedAt: new Date(),
+      },
+    });
+    expect(await status()).toMatchObject({ doneCount: 5, availableCount: 5 });
+  });
+
+  it('returns live tenant-isolated overview analytics across conversations, leads, channels, knowledge, and copilot', async () => {
+    const { sessionCookie: ownerA, workspace: workspaceA } = await createOwnerWorkspace(
+      namedIdentity('analytics-a'),
+      'Analytics Clinic A',
+    );
+    const { workspace: workspaceB } = await createOwnerWorkspace(
+      namedIdentity('analytics-b'),
+      'Other Clinic B',
+    );
+
+    const waChannel = await prisma.channel.create({
+      data: {
+        tenantId: workspaceA.id,
+        provider: 'whatsapp',
+        externalAccountId: 'wa-an-1',
+        displayName: 'WhatsApp Main',
+        status: 'connected',
+        connectedAt: new Date(),
+      },
+    });
+    await prisma.channel.create({
+      data: {
+        tenantId: workspaceA.id,
+        provider: 'messenger',
+        externalAccountId: 'fb-an-1',
+        displayName: 'FB Page',
+        status: 'needs_attention',
+        connectedAt: new Date(),
+      },
+    });
+    // Noise in workspace B MUST never leak into workspace A counts
+    await prisma.channel.create({
+      data: {
+        tenantId: workspaceB.id,
+        provider: 'whatsapp',
+        externalAccountId: 'wa-noise-b',
+        displayName: 'Noise WA',
+        status: 'connected',
+        connectedAt: new Date(),
+      },
+    });
+
+    const contact = await prisma.contact.create({
+      data: {
+        tenantId: workspaceA.id,
+        channelId: waChannel.id,
+        externalContactId: '201001112222',
+        displayName: 'Omar',
+      },
+    });
+    const convOpen = await prisma.conversation.create({
+      data: {
+        tenantId: workspaceA.id,
+        channelId: waChannel.id,
+        contactId: contact.id,
+        externalConversationId: 'conv-an-1',
+        status: 'open',
+        lastMessageAt: new Date(),
+        lastInboundAt: new Date(),
+      },
+    });
+    await prisma.message.createMany({
+      data: [
+        {
+          tenantId: workspaceA.id,
+          channelId: waChannel.id,
+          conversationId: convOpen.id,
+          direction: 'inbound',
+          source: 'customer',
+          type: 'text',
+          text: 'Hello',
+          occurredAt: new Date(),
+        },
+        {
+          tenantId: workspaceA.id,
+          channelId: waChannel.id,
+          conversationId: convOpen.id,
+          direction: 'outbound',
+          source: 'ai',
+          type: 'text',
+          text: 'Hi from AI',
+          occurredAt: new Date(),
+        },
+        {
+          tenantId: workspaceA.id,
+          channelId: waChannel.id,
+          conversationId: convOpen.id,
+          direction: 'outbound',
+          source: 'agent',
+          type: 'text',
+          text: 'Hi from agent',
+          occurredAt: new Date(),
+        },
+      ],
+    });
+    await prisma.lead.create({
+      data: {
+        tenantId: workspaceA.id,
+        channelId: waChannel.id,
+        contactId: contact.id,
+        conversationId: convOpen.id,
+        status: 'qualified',
+        interest: 'Dental consultation',
+      },
+    });
+    await prisma.knowledgeEntry.create({
+      data: {
+        tenantId: workspaceA.id,
+        type: 'faq',
+        state: 'approved',
+        content: { question: 'Hours?', answer: '9-5' },
+        searchText: 'hours 9 5',
+      },
+    });
+
+    const res = await request(app.getHttpServer())
+      .get(api(`${workspaceA.id}/overview-analytics?days=7`))
+      .set('Cookie', ownerA)
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      windowDays: 7,
+      conversations: {
+        openCount: 1,
+        pendingCount: 0,
+        closedCount: 0,
+        unreadConversationsCount: 1,
+        inboundMessagesWindow: 1,
+        aiRepliesWindow: 1,
+        agentRepliesWindow: 1,
+        aiPausedCount: 0,
+      },
+      leads: {
+        totalCount: 1,
+        newInWindowCount: 1,
+        qualifiedCount: 1,
+        wonCount: 0,
+      },
+      channels: {
+        connectedCount: 2,
+        whatsappCount: 1,
+        messengerCount: 1,
+        errorCount: 1,
+      },
+      knowledge: {
+        approvedCount: 1,
+        draftCount: 0,
+      },
+      copilot: {
+        connectedSystemsCount: 0,
+        enabledActionsCount: 0,
+        executionsWindow: 0,
+        completedExecutionsWindow: 0,
+        pendingApprovalsCount: 0,
+      },
+    });
   });
 });

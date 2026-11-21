@@ -8,15 +8,20 @@ import { createPinoLoggerParams } from './common/logging/pino-config.js';
 import { PrismaModule } from './common/prisma/prisma.module.js';
 import { NodeEnv, validateEnv } from './config/env.validation.js';
 import type { Env } from './config/env.validation.js';
+import { ActionCatalogModule } from './modules/action-catalog/action-catalog.module.js';
+import { ActionExecutorModule } from './modules/action-executor/action-executor.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
+import { AiModule } from './modules/ai/ai.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { SessionsModule } from './modules/auth/sessions.module.js';
 import { BusinessesModule } from './modules/businesses/businesses.module.js';
 import { ChannelsModule } from './modules/channels/channels.module.js';
+import { CopilotModule } from './modules/copilot/copilot.module.js';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MembershipsModule } from './modules/memberships/memberships.module.js';
+import { PolicyEngineModule } from './modules/policy-engine/policy-engine.module.js';
 import { TenantsModule } from './modules/tenants/tenants.module.js';
 import { WebhookEventsModule } from './modules/webhook-events/webhook-events.module.js';
 
@@ -54,6 +59,11 @@ import { WebhookEventsModule } from './modules/webhook-events/webhook-events.mod
     WebhookEventsModule,
     LeadsModule,
     KnowledgeModule,
+    AiModule,
+    ActionExecutorModule,
+    ActionCatalogModule,
+    PolicyEngineModule,
+    CopilotModule,
     AuthModule,
   ],
   providers: [

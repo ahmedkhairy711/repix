@@ -13,6 +13,17 @@ export interface WorkspaceInvitationMailPayload {
   preferredLanguage: LanguageCode;
 }
 
+export interface ApprovalNotificationMailPayload {
+  toEmail: string;
+  workspaceName: string;
+  actionSlug: string;
+  actionDisplayName: string;
+  requestedBy: string;
+  summaryText: string;
+  approvalUrl: string;
+}
+
 export interface MailSender {
   sendWorkspaceInvitationEmail(payload: WorkspaceInvitationMailPayload): Promise<void>;
+  sendApprovalNotificationEmail?(payload: ApprovalNotificationMailPayload): Promise<void>;
 }

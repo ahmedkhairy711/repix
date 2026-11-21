@@ -8,6 +8,7 @@ import {
   DangerCircleIcon,
   GalleryIcon,
   RestartIcon,
+  StarsMinimalisticIcon,
 } from '@/components/ui/icons';
 import { UserAvatar } from '@/components/ui/avatar';
 import { Spinner } from '@/components/ui/spinner';
@@ -109,9 +110,11 @@ export function MessageBubble({
   const sender =
     message.source === 'agent'
       ? message.sentByName
-      : message.source === 'external'
-        ? t('inboxSentOutside')
-        : null;
+      : message.source === 'ai'
+        ? t('inboxSentByAi')
+        : message.source === 'external'
+          ? t('inboxSentOutside')
+          : null;
 
   return (
     <li className={cn('flex flex-col gap-1', outbound ? 'items-end' : 'items-start')}>
@@ -124,6 +127,8 @@ export function MessageBubble({
               size="sm"
               className="size-5 text-[0.625rem]"
             />
+          ) : message.source === 'ai' ? (
+            <StarsMinimalisticIcon aria-hidden="true" className="size-3.5 text-primary" />
           ) : null}
           <span>{sender}</span>
         </span>

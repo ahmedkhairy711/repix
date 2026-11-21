@@ -1,3 +1,5 @@
+import { AI_DEFAULT_MODEL, AI_DEFAULT_PROVIDER, AiProviderId, findAiModel } from '@repix/contracts';
+
 /**
  * Environment validation. The app refuses to boot with an invalid config
  * (fail fast — constitution §II Security & Privacy by Default).
@@ -23,6 +25,8 @@ const DEFAULT_DEV_CREDENTIALS_ENCRYPTION_KEY = Buffer.from(
 const CREDENTIALS_KEY_BYTES = 32;
 const DEFAULT_DEV_REDIS_URL = 'redis://localhost:6379';
 const DEFAULT_META_GRAPH_API_VERSION = 'v25.0';
+const DEFAULT_MAIL_FROM = 'Repix <no-reply@repix.ai>';
+const DEFAULT_RESEND_API_URL = 'https://api.resend.com/emails';
 
 export interface Env {
   NODE_ENV: NodeEnv;
@@ -44,6 +48,31 @@ export interface Env {
   META_APP_SECRET: string;
   META_WEBHOOK_VERIFY_TOKEN: string;
   META_GRAPH_API_VERSION: string;
+  AI_DEFAULT_PROVIDER: AiProviderId;
+  AI_DEFAULT_MODEL: string;
+  AI_REQUEST_TIMEOUT_MS: number;
+  AI_GEMINI_API_KEY: string;
+  AI_OPENAI_API_KEY: string;
+  AI_ANTHROPIC_API_KEY: string;
+  /** Dev/test-only opt-in to allow loopback (`localhost` / `127.0.0.1`) external systems. Hard-forbidden in production. */
+  ALLOW_LOCAL_DEV_EGRESS: boolean;
+  /** Empty falls back to LogOutboxMailSender; non-empty enables Resend outside NODE_ENV=test. */
+  RESEND_API_KEY: string;
+  MAIL_FROM: string;
+  RESEND_API_URL: string;
+}
+
+function parseAiProvider(value: unknown): AiProviderId | null {
+  const candidate =
+    typeof value === 'string' && value.trim().length > 0 ? value.trim() : AI_DEFAULT_PROVIDER;
+  switch (candidate) {
+    case AiProviderId.Gemini:
+    case AiProviderId.OpenAi:
+    case AiProviderId.Anthropic:
+      return candidate;
+    default:
+      return null;
+  }
 }
 
 function parseNodeEnv(value: unknown): NodeEnv | null {
@@ -184,7 +213,64 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push('META_GRAPH_API_VERSION must look like v25.0');
   }
 
-  if (errors.length > 0 || nodeEnv === null) {
+  const aiDefaultProvider = parseAiProvider(raw.AI_DEFAULT_PROVIDER);
+  if (aiDefaultProvider === null) {
+    errors.push(`AI_DEFAULT_PROVIDER must be one of: ${Object.values(AiProviderId).join(', ')}`);
+  }
+
+  const aiDefaultModel =
+    typeof raw.AI_DEFAULT_MODEL === 'string' && raw.AI_DEFAULT_MODEL.trim().length > 0
+      ? raw.AI_DEFAULT_MODEL.trim()
+      : AI_DEFAULT_MODEL;
+  if (aiDefaultProvider !== null && !findAiModel(aiDefaultProvider, aiDefaultModel)) {
+    errors.push(
+      `AI_DEFAULT_MODEL (${aiDefaultModel}) is not a supported model for provider ${aiDefaultProvider}`,
+    );
+  }
+
+  const aiRequestTimeoutMs = Number(raw.AI_REQUEST_TIMEOUT_MS ?? 30_000);
+  if (
+    !Number.isInteger(aiRequestTimeoutMs) ||
+    aiRequestTimeoutMs < 5_000 ||
+    aiRequestTimeoutMs > 120_000
+  ) {
+    errors.push('AI_REQUEST_TIMEOUT_MS must be an integer between 5000 and 120000');
+  }
+
+  const aiGeminiApiKey =
+    typeof raw.AI_GEMINI_API_KEY === 'string' ? raw.AI_GEMINI_API_KEY.trim() : '';
+  const aiOpenAiApiKey =
+    typeof raw.AI_OPENAI_API_KEY === 'string' ? raw.AI_OPENAI_API_KEY.trim() : '';
+  const aiAnthropicApiKey =
+    typeof raw.AI_ANTHROPIC_API_KEY === 'string' ? raw.AI_ANTHROPIC_API_KEY.trim() : '';
+
+  const allowLocalDevEgress =
+    raw.ALLOW_LOCAL_DEV_EGRESS === true ||
+    (typeof raw.ALLOW_LOCAL_DEV_EGRESS === 'string' &&
+      raw.ALLOW_LOCAL_DEV_EGRESS.trim().toLowerCase() === 'true');
+  if (isProd && allowLocalDevEgress) {
+    errors.push('ALLOW_LOCAL_DEV_EGRESS cannot be enabled in production');
+  }
+
+  const resendApiKey = typeof raw.RESEND_API_KEY === 'string' ? raw.RESEND_API_KEY.trim() : '';
+  const mailFrom =
+    typeof raw.MAIL_FROM === 'string' && raw.MAIL_FROM.trim().length > 0
+      ? raw.MAIL_FROM.trim()
+      : DEFAULT_MAIL_FROM;
+  if (!mailFrom.includes('@')) {
+    errors.push('MAIL_FROM must contain a valid sender email address');
+  }
+  const resendApiUrl =
+    typeof raw.RESEND_API_URL === 'string' && raw.RESEND_API_URL.trim().length > 0
+      ? raw.RESEND_API_URL.trim()
+      : DEFAULT_RESEND_API_URL;
+  if (isProd && !resendApiUrl.startsWith('https://')) {
+    errors.push('RESEND_API_URL must start with https:// in production');
+  } else if (!isHttpUrl(resendApiUrl)) {
+    errors.push('RESEND_API_URL must start with http:// or https://');
+  }
+
+  if (errors.length > 0 || nodeEnv === null || aiDefaultProvider === null) {
     throw new Error(`Invalid environment configuration:\n- ${errors.join('\n- ')}`);
   }
 
@@ -205,5 +291,15 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     META_APP_SECRET: metaAppSecret,
     META_WEBHOOK_VERIFY_TOKEN: metaVerifyToken,
     META_GRAPH_API_VERSION: metaGraphApiVersion,
+    AI_DEFAULT_PROVIDER: aiDefaultProvider,
+    AI_DEFAULT_MODEL: aiDefaultModel,
+    AI_REQUEST_TIMEOUT_MS: aiRequestTimeoutMs,
+    AI_GEMINI_API_KEY: aiGeminiApiKey,
+    AI_OPENAI_API_KEY: aiOpenAiApiKey,
+    AI_ANTHROPIC_API_KEY: aiAnthropicApiKey,
+    ALLOW_LOCAL_DEV_EGRESS: allowLocalDevEgress,
+    RESEND_API_KEY: resendApiKey,
+    MAIL_FROM: mailFrom,
+    RESEND_API_URL: resendApiUrl,
   };
 }

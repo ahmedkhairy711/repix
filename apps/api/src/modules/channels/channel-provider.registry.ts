@@ -1,15 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ChannelProviderKind } from '@repix/contracts';
 import type { ChannelProvider } from './contracts/channel-provider.js';
+import { UnsupportedChannelProviderError } from './unsupported-channel-provider.error.js';
+
+export { UnsupportedChannelProviderError } from './unsupported-channel-provider.error.js';
 
 export const CHANNEL_PROVIDERS = Symbol('CHANNEL_PROVIDERS');
-
-export class UnsupportedChannelProviderError extends Error {
-  constructor(kind: ChannelProviderKind) {
-    super(`No channel provider is registered for ${kind}`);
-    this.name = 'UnsupportedChannelProviderError';
-  }
-}
 
 @Injectable()
 export class ChannelProviderRegistry {

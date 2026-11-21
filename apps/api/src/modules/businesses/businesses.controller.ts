@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Put, Query, Req, UseGuards } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiSecurity,
   ApiTags,
@@ -12,6 +13,7 @@ import type {
   AuthUserDto,
   BusinessProfileDto,
   OnboardingStatusDto,
+  WorkspaceOverviewAnalyticsDto,
   WorkspaceSummaryDto,
 } from '@repix/contracts';
 import type { Request } from 'express';
@@ -26,6 +28,7 @@ import { WorkspaceMembershipGuard } from '../../common/guards/workspace-membersh
 import { WorkspaceRoleGuard } from '../../common/guards/workspace-role.guard.js';
 import { BusinessesService } from './businesses.service.js';
 import { UpdateBusinessProfileDto, UpdateWorkingHoursDto } from './dto/business-profile.dto.js';
+import { WorkspaceAnalyticsService } from './workspace-analytics.service.js';
 
 @ApiTags('Business Profile')
 @ApiCookieAuth()
@@ -33,7 +36,10 @@ import { UpdateBusinessProfileDto, UpdateWorkingHoursDto } from './dto/business-
 @UseGuards(SessionAuthGuard, WorkspaceMembershipGuard, WorkspaceRoleGuard)
 @Controller('workspaces/:workspaceId')
 export class BusinessesController {
-  constructor(private readonly businessesService: BusinessesService) {}
+  constructor(
+    private readonly businessesService: BusinessesService,
+    private readonly workspaceAnalyticsService: WorkspaceAnalyticsService,
+  ) {}
 
   @Get('business-profile')
   @Roles(TenantRole.Owner, TenantRole.Admin, TenantRole.Agent)
@@ -93,5 +99,19 @@ export class BusinessesController {
     @CurrentWorkspace() workspace: WorkspaceSummaryDto,
   ): Promise<OnboardingStatusDto> {
     return this.businessesService.getOnboardingStatus(workspace.id);
+  }
+
+  @Get('overview-analytics')
+  @Roles(TenantRole.Owner, TenantRole.Admin, TenantRole.Agent)
+  @ApiOperation({ summary: 'Read live tenant-isolated workspace overview metrics' })
+  @ApiQuery({ name: 'days', required: false, enum: [7, 30] })
+  @ApiResponse({ status: 200, description: 'Workspace overview analytics' })
+  async getOverviewAnalytics(
+    @CurrentWorkspace() workspace: WorkspaceSummaryDto,
+    @CurrentUser() user: AuthUserDto,
+    @Query('days') rawDays?: string,
+  ): Promise<WorkspaceOverviewAnalyticsDto> {
+    const parsedDays = rawDays === '30' ? 30 : 7;
+    return this.workspaceAnalyticsService.getOverviewAnalytics(workspace.id, user.id, parsedDays);
   }
 }

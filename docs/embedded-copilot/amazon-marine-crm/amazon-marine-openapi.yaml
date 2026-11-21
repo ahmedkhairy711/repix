@@ -1,0 +1,271 @@
+openapi: '3.0.3'
+info:
+  title: Amazon Marine CRM — Repix Copilot Action Catalog
+  version: '1.0.0'
+  description: Ready-to-import OpenAPI 3.0 spec for Amazon Marine CRM (Laravel 12 + Sanctum + Spatie Permission). All imported actions start disabled in Repix Action Studio for review.
+servers:
+  - url: https://crm-backend.amazonmarine.ltd
+paths:
+  /api/v1/search:
+    get:
+      operationId: global_search
+      summary: بحث عام في العملاء والشحنات والتذاكر
+      description: Search across clients, shipments, SD forms, and tickets in Amazon Marine CRM.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Search query (client name, company, shipment BL/number, phone).
+      responses:
+        '200':
+          description: Search results
+  /api/v1/clients:
+    get:
+      operationId: list_clients
+      summary: البحث في قائمة العملاء
+      description: List and filter CRM clients/leads by search query or status.
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Client name, company name, phone, or email.
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [10, 20, 50]
+      responses:
+        '200':
+          description: Paginated client list
+  /api/v1/clients/{client}:
+    get:
+      operationId: get_client_details
+      summary: عرض تفاصيل عميل
+      description: Fetch full profile, contacts, and summary for a specific client ID.
+      parameters:
+        - name: client
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Client numeric ID.
+      responses:
+        '200':
+          description: Client details
+  /api/v1/clients/{client}/notes:
+    get:
+      operationId: list_client_notes
+      summary: عرض ملاحظات عميل
+      description: List quick sales notes for a given client.
+      parameters:
+        - name: client
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Client notes
+    post:
+      operationId: add_client_note
+      summary: إضافة ملاحظة لعميل
+      description: Add a quick note (ملاحظة سريعة) on a client record.
+      parameters:
+        - name: client
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - content
+              properties:
+                content:
+                  type: string
+                  description: The note text to save on the client.
+      responses:
+        '201':
+          description: Note created
+  /api/v1/shipments:
+    get:
+      operationId: list_shipments
+      summary: البحث في الشحنات
+      description: List and search sea/inland shipments by query, status, or client.
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [10, 20, 50]
+      responses:
+        '200':
+          description: Paginated shipments
+  /api/v1/shipments/{shipment}:
+    get:
+      operationId: get_shipment_details
+      summary: عرض تفاصيل شحنة
+      description: Get details, tracking, and status of a specific shipment ID.
+      parameters:
+        - name: shipment
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Shipment details
+  /api/v1/tasks:
+    get:
+      operationId: list_my_tasks
+      summary: عرض مهامي المفتوحة
+      description: List open sales tasks assigned to the employee.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [10, 20, 50]
+      responses:
+        '200':
+          description: Task list
+    post:
+      operationId: create_sales_task
+      summary: إنشاء مهمة مبيعات جديدة
+      description: Create a new sales task (follow-up, call, quote, etc.).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - type
+              properties:
+                title:
+                  type: string
+                  description: Task title.
+                type:
+                  type: string
+                  description: Task type (e.g. call, follow_up, meeting, quote, general).
+                priority:
+                  type: string
+                  description: Priority (low, medium, high, urgent).
+                due_at:
+                  type: string
+                  description: ISO-8601 due date/time.
+                notes:
+                  type: string
+                  description: Additional task notes.
+                related_type:
+                  type: string
+                  description: Optional related entity type (client, shipment).
+                related_id:
+                  type: integer
+                  description: Optional related entity ID.
+      responses:
+        '201':
+          description: Task created
+  /api/v1/tickets:
+    get:
+      operationId: list_tickets
+      summary: عرض تذاكر خدمة العملاء
+      description: List customer support tickets.
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ticket list
+    post:
+      operationId: create_ticket
+      summary: إنشاء تذكرة دعم لعميل
+      description: Create a customer service support ticket for a client.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - client_id
+                - ticket_type_id
+                - priority_id
+                - subject
+              properties:
+                client_id:
+                  type: integer
+                shipment_id:
+                  type: integer
+                ticket_type_id:
+                  type: integer
+                priority_id:
+                  type: integer
+                subject:
+                  type: string
+                description:
+                  type: string
+      responses:
+        '201':
+          description: Ticket created
+  /api/v1/invoices:
+    get:
+      operationId: list_invoices
+      summary: البحث في الفواتير
+      description: List client invoices and statuses.
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Invoice list
+  /api/v1/pricing/offers:
+    get:
+      operationId: list_pricing_offers
+      summary: عرض عروض أسعار الشحن
+      description: List active sea and inland freight pricing offers.
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pricing offers list
+  /api/v1/accounting/approvals:
+    get:
+      operationId: list_accounting_approvals
+      summary: عرض طلبات الموافقات المالية المعلّقة
+      description: List pending financial payment and settlement approvals.
+      responses:
+        '200':
+          description: Pending accounting approvals

@@ -1,0 +1,207 @@
+import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import {
+  AiConfigMode,
+  AiFeatureSource,
+  AiProviderId,
+  AiUsageOutcome,
+  AuthErrorCode,
+} from '@repix/contracts';
+import { vi } from 'vitest';
+import type { Env } from '../../config/env.validation.js';
+import { AuditService } from '../audit/audit.service.js';
+import { AiConfigService } from './ai-config.service.js';
+import { AiExecutionService } from './ai-execution.service.js';
+import { AI_PROVIDER_FACTORY, AiExecutionError } from './ai-provider.port.js';
+import { AiUsageService } from './ai-usage.service.js';
+import { MockAiAdapter } from './providers/mock-ai.adapter.js';
+
+async function createHarness() {
+  const adapter = new MockAiAdapter();
+  const createProvider = vi.fn<(provider: AiProviderId, apiKey: string) => MockAiAdapter>(
+    () => adapter,
+  );
+  const assertWithinMonthlyQuota = vi
+    .fn<(tenantId: string, limit?: number) => Promise<void>>()
+    .mockResolvedValue(undefined);
+  const recordEvent = vi.fn<() => Promise<number>>().mockResolvedValue(800);
+  const recordAudit = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+
+  const configValues: Env = {
+    NODE_ENV: 'test',
+    PORT: 3000,
+    CORS_ORIGINS: [],
+    DATABASE_URL: 'postgresql://repix:repix@localhost:5433/repix',
+    SESSION_COOKIE_NAME: 'repix_session',
+    SESSION_TTL_DAYS: 30,
+    WEB_APP_URL: 'http://localhost:5173',
+    OAUTH_STATE_SECRET: 'unit-test-oauth-state-secret-min-32-chars!',
+    GOOGLE_CLIENT_ID: '',
+    GOOGLE_CLIENT_SECRET: '',
+    GOOGLE_CALLBACK_URL: 'http://localhost:3000/api/v1/auth/google/callback',
+    CREDENTIALS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+    REDIS_URL: 'redis://localhost:6379',
+    META_APP_SECRET: '',
+    META_WEBHOOK_VERIFY_TOKEN: '',
+    META_GRAPH_API_VERSION: 'v25.0',
+    AI_DEFAULT_PROVIDER: AiProviderId.Gemini,
+    AI_DEFAULT_MODEL: 'gemini-2.5-flash',
+    AI_REQUEST_TIMEOUT_MS: 30_000,
+    AI_GEMINI_API_KEY: '',
+    AI_OPENAI_API_KEY: '',
+    AI_ANTHROPIC_API_KEY: '',
+    ALLOW_LOCAL_DEV_EGRESS: false,
+    RESEND_API_KEY: '',
+    MAIL_FROM: 'Repix <no-reply@repix.ai>',
+    RESEND_API_URL: 'https://api.resend.com/emails',
+  };
+
+  const moduleRef = await Test.createTestingModule({
+    providers: [
+      AiExecutionService,
+      { provide: AI_PROVIDER_FACTORY, useValue: { create: createProvider } },
+      {
+        provide: AiConfigService,
+        useValue: {
+          resolveCredentialsForExecution: vi.fn<() => Promise<unknown>>().mockResolvedValue({
+            mode: AiConfigMode.Managed,
+            provider: AiProviderId.Gemini,
+            model: 'gemini-2.5-flash',
+            apiKey: 'managed-secret',
+            monthlyTokenLimit: 1000,
+          }),
+          resolveDraftOrSavedCredentialsForTest: vi.fn<() => Promise<unknown>>().mockResolvedValue({
+            mode: AiConfigMode.ByoKey,
+            provider: AiProviderId.OpenAi,
+            model: 'gpt-4.1-mini',
+            apiKey: 'sk-draft-12345678',
+          }),
+        },
+      },
+      {
+        provide: AiUsageService,
+        useValue: { assertWithinMonthlyQuota, recordEvent },
+      },
+      {
+        provide: AuditService,
+        useValue: { record: recordAudit },
+      },
+      {
+        provide: ConfigService,
+        useValue: new ConfigService<Env, true>(configValues),
+      },
+    ],
+  }).compile();
+
+  return {
+    service: moduleRef.get(AiExecutionService),
+    adapter,
+    createProvider,
+    assertWithinMonthlyQuota,
+    recordEvent,
+    recordAudit,
+  };
+}
+
+describe('AiExecutionService', () => {
+  it('blocks execution before calling the provider adapter when monthly quota is exceeded', async () => {
+    const { service, adapter, createProvider, assertWithinMonthlyQuota, recordEvent } =
+      await createHarness();
+    assertWithinMonthlyQuota.mockRejectedValue(
+      new AiExecutionError(
+        AiUsageOutcome.QuotaExceeded,
+        AuthErrorCode.AiQuotaExceeded,
+        'Quota reached',
+      ),
+    );
+
+    await expect(
+      service.generate({
+        tenantId: 't-1',
+        featureSource: AiFeatureSource.Copilot,
+        messages: [{ role: 'user', content: 'مرحبا' }],
+      }),
+    ).rejects.toMatchObject({
+      outcome: AiUsageOutcome.QuotaExceeded,
+      errorCode: AuthErrorCode.AiQuotaExceeded,
+    });
+
+    expect(createProvider).not.toHaveBeenCalled();
+    expect(adapter.calls).toHaveLength(0);
+    expect(recordEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 't-1',
+        outcome: AiUsageOutcome.QuotaExceeded,
+        totalTokens: 0,
+      }),
+    );
+  });
+
+  it('records usage and returns normalized result on successful generate() and stream()', async () => {
+    const { service, adapter, recordEvent } = await createHarness();
+    adapter.enqueueResult({
+      text: 'تم العثور على العميل',
+      toolCalls: [],
+      finishReason: 'stop',
+      promptTokens: 100,
+      completionTokens: 50,
+      totalTokens: 150,
+    });
+
+    const result = await service.generate({
+      tenantId: 't-1',
+      featureSource: AiFeatureSource.Copilot,
+      messages: [{ role: 'user', content: 'ابحث عن عميل' }],
+    });
+
+    expect(result.text).toBe('تم العثور على العميل');
+    expect(result.usage.estimatedCostMicroUsd).toBe(800);
+    expect(recordEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 't-1',
+        outcome: AiUsageOutcome.Success,
+        totalTokens: 150,
+      }),
+    );
+
+    adapter.enqueueResult({
+      text: 'أهلاً بك',
+      toolCalls: [],
+      finishReason: 'stop',
+      promptTokens: 20,
+      completionTokens: 10,
+      totalTokens: 30,
+    });
+
+    const chunks = [];
+    for await (const ev of service.stream({
+      tenantId: 't-1',
+      featureSource: AiFeatureSource.Messaging,
+      messages: [{ role: 'user', content: 'سلام' }],
+    })) {
+      chunks.push(ev);
+    }
+    expect(chunks.at(-1)?.type).toBe('completed');
+  });
+
+  it('returns structured failure result on testConnection() auth error and records audit', async () => {
+    const { service, adapter, recordAudit } = await createHarness();
+    adapter.setPingError(
+      Object.assign(new Error('Invalid API key sk-draft-12345678'), { statusCode: 401 }),
+    );
+
+    const result = await service.testConnection('t-1', 'u-1', {
+      mode: AiConfigMode.ByoKey,
+      provider: AiProviderId.OpenAi,
+      model: 'gpt-4.1-mini',
+      apiKey: 'sk-draft-12345678',
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.outcome).toBe(AiUsageOutcome.AuthError);
+    expect(result.errorCode).toBe('AI_AUTH_ERROR');
+    expect(recordAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'ai_config.connection_tested' }),
+    );
+  });
+});

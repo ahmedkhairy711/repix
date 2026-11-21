@@ -62,6 +62,10 @@ export interface ConversationSummaryDto {
   replyWindowOpen: boolean;
   /** Customer messages this member has not seen, capped at 99. */
   unreadCount: number;
+  /** True when automatic AI replies are paused on this conversation (e.g. human takeover). */
+  aiPaused?: boolean;
+  /** Why AI auto-reply was paused on this conversation, when paused. */
+  aiPauseReason?: string | null;
 }
 
 export interface ConversationListDto {
@@ -112,3 +116,63 @@ export interface UpdateConversationStatusInput {
   status: ConversationStatus;
   expectedVersion: number;
 }
+
+/** Deterministic reason why AI refused to draft and recommended human takeover (`021-inbox-grounded-ai-reply`). */
+export const AiHandoffReason = {
+  None: 'none',
+  CustomerRequestedHuman: 'customer_requested_human',
+  NoGroundedKnowledge: 'no_grounded_knowledge',
+  SensitiveOrMedical: 'sensitive_or_medical',
+  ConversationClosed: 'conversation_closed',
+} as const;
+export type AiHandoffReason = (typeof AiHandoffReason)[keyof typeof AiHandoffReason];
+
+export interface AiDraftSourceDto {
+  id: string;
+  type: string;
+  title: string;
+}
+
+export interface SuggestAiReplyInput {
+  /** Optimistic concurrency guard: rejects stale requests if human takeover/status changed. */
+  expectedVersion?: number;
+}
+
+/** Reasons why automatic AI replies can be paused on a conversation (`022-inbox-ai-auto-reply`). */
+export const AiPauseReason = {
+  AgentTakeover: 'agent_takeover',
+  AgentManualPause: 'agent_manual_pause',
+  CustomerRequestedHuman: 'customer_requested_human',
+  NoGroundedKnowledge: 'no_grounded_knowledge',
+  SensitiveOrMedical: 'sensitive_or_medical',
+  ConversationClosed: 'conversation_closed',
+} as const;
+export type AiPauseReason = (typeof AiPauseReason)[keyof typeof AiPauseReason];
+
+export interface UpdateConversationAiStateInput {
+  aiPaused: boolean;
+  expectedVersion: number;
+}
+
+export interface SuggestAiReplyResultDto {
+  conversationId: string;
+  conversationVersion: number;
+  suggestedReply: string | null;
+  grounded: boolean;
+  handoffRecommended: boolean;
+  handoffReason: AiHandoffReason;
+  sources: AiDraftSourceDto[];
+  extractedLeadSignals: {
+    phone: string | null;
+  };
+  provider: string | null;
+  model: string | null;
+  latencyMs: number;
+}
+
+/** Lightweight tenant-scoped SSE notification (`026-inbox-realtime-sse`); carries IDs only, never PII. */
+export type InboxRealtimeEvent =
+  | { type: 'message.created'; conversationId: string; messageId?: string }
+  | { type: 'message.status_updated'; conversationId?: string }
+  | { type: 'conversation.updated'; conversationId: string }
+  | { type: 'heartbeat'; timestamp: string };

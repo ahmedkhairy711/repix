@@ -706,4 +706,19 @@ describe('Unified inbox (e2e)', () => {
     ]);
     expect(detail.conversation.lastMessage?.text).toBe('hello');
   });
+
+  it('denies cross-tenant access to the real-time SSE inbox stream (026-inbox-realtime-sse)', async () => {
+    const ownerA = await setup('sse-owner-a', 'wa-sse-a');
+    const ownerB = await setup('sse-owner-b', 'wa-sse-b');
+
+    const denied = await request(app.getHttpServer())
+      .get(`${base(ownerA.workspace.id)}/events`)
+      .set('Cookie', ownerB.cookie)
+      .expect(403);
+    expect(denied.body.code).toBe(AuthErrorCode.TenantAccessDenied);
+
+    await request(app.getHttpServer())
+      .get(`${base(ownerA.workspace.id)}/events`)
+      .expect(401);
+  });
 });

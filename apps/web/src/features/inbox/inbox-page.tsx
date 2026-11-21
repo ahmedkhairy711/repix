@@ -1,3 +1,4 @@
+import type { InboxRealtimeEvent } from '@repix/contracts';
 import { useCallback, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 import { ConversationFlowFigure } from '@/components/brand/conversation-flow-figure';
@@ -6,6 +7,7 @@ import { useLocale } from '@/lib/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { ConversationList } from './conversation-list';
 import { ConversationThread } from './conversation-thread';
+import { useInboxEvents } from './use-inbox-events';
 
 /** The selection lives in `?c=`, so switching conversations keeps the page mounted. */
 const SELECTED_PARAM = 'c';
@@ -16,16 +18,33 @@ export function InboxPage(): ReactElement | null {
   const { t } = useLocale();
   const [searchParams, setSearchParams] = useSearchParams();
   const [refreshKey, setRefreshKey] = useState(0);
+  const [threadRefreshKey, setThreadRefreshKey] = useState(0);
   const refreshList = useCallback(() => {
     setRefreshKey((key) => key + 1);
   }, []);
   const workspace = session?.activeWorkspace;
+  const selectedId = searchParams.get(SELECTED_PARAM);
+  const leadOpen = searchParams.get(LEAD_PARAM) === '1';
+
+  const handleRealtimeEvent = useCallback(
+    (event: InboxRealtimeEvent) => {
+      setRefreshKey((key) => key + 1);
+      if (
+        selectedId &&
+        (event.type === 'message.status_updated' ||
+          ('conversationId' in event && event.conversationId === selectedId))
+      ) {
+        setThreadRefreshKey((key) => key + 1);
+      }
+    },
+    [selectedId],
+  );
+
+  useInboxEvents(workspace?.id, handleRealtimeEvent);
+
   if (!workspace) {
     return null;
   }
-
-  const selectedId = searchParams.get(SELECTED_PARAM);
-  const leadOpen = searchParams.get(LEAD_PARAM) === '1';
 
   function select(conversationId: string | null): void {
     setSearchParams(conversationId ? { [SELECTED_PARAM]: conversationId } : {});
@@ -65,6 +84,7 @@ export function InboxPage(): ReactElement | null {
             key={`${workspace.id}:${selectedId}`}
             workspaceId={workspace.id}
             conversationId={selectedId}
+            liveRefreshKey={threadRefreshKey}
             leadOpen={leadOpen}
             onLeadOpenChange={setLeadOpen}
             onBack={() => select(null)}

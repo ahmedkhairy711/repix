@@ -5,7 +5,10 @@ import type {
   ConversationSummaryDto,
   MessageDto,
   SendMessageInput,
+  SuggestAiReplyInput,
+  SuggestAiReplyResultDto,
   UnreadSummaryDto,
+  UpdateConversationAiStateInput,
   UpdateConversationStatusInput,
 } from '@repix/contracts';
 import { apiRequest, apiRequestVoid, resolveApiUrl } from '@/lib/api-client';
@@ -89,6 +92,28 @@ export const inboxApi = {
   ): Promise<ConversationSummaryDto> {
     return apiRequest<ConversationSummaryDto>(
       `${base(workspaceId)}/${encodeURIComponent(conversationId)}`,
+      { method: 'PATCH', body: input },
+    );
+  },
+
+  suggestAiReply(
+    workspaceId: string,
+    conversationId: string,
+    input: SuggestAiReplyInput = {},
+  ): Promise<SuggestAiReplyResultDto> {
+    return apiRequest<SuggestAiReplyResultDto>(
+      `${base(workspaceId)}/${encodeURIComponent(conversationId)}/ai-suggest`,
+      { method: 'POST', body: input },
+    );
+  },
+
+  updateAiState(
+    workspaceId: string,
+    conversationId: string,
+    input: UpdateConversationAiStateInput,
+  ): Promise<ConversationSummaryDto> {
+    return apiRequest<ConversationSummaryDto>(
+      `${base(workspaceId)}/${encodeURIComponent(conversationId)}/ai-state`,
       { method: 'PATCH', body: input },
     );
   },

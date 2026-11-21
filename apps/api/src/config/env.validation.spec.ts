@@ -21,6 +21,16 @@ describe('validateEnv', () => {
       META_APP_SECRET: '',
       META_WEBHOOK_VERIFY_TOKEN: '',
       META_GRAPH_API_VERSION: 'v25.0',
+      AI_DEFAULT_PROVIDER: 'gemini',
+      AI_DEFAULT_MODEL: 'gemini-3.5-flash-lite',
+      AI_REQUEST_TIMEOUT_MS: 30_000,
+      AI_GEMINI_API_KEY: '',
+      AI_OPENAI_API_KEY: '',
+      AI_ANTHROPIC_API_KEY: '',
+      ALLOW_LOCAL_DEV_EGRESS: false,
+      RESEND_API_KEY: '',
+      MAIL_FROM: 'Repix <no-reply@repix.ai>',
+      RESEND_API_URL: 'https://api.resend.com/emails',
     });
   });
 
@@ -70,6 +80,49 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ META_GRAPH_API_VERSION: '25' })).toThrow(/META_GRAPH_API_VERSION/);
     const env = validateEnv({ META_APP_SECRET: 'secret', META_WEBHOOK_VERIFY_TOKEN: 'verify' });
     expect(env.META_APP_SECRET).toBe('secret');
+  });
+
+  it('validates AI provider defaults and timeout bounds', () => {
+    expect(() => validateEnv({ AI_DEFAULT_PROVIDER: 'unknown' })).toThrow(/AI_DEFAULT_PROVIDER/);
+    expect(() =>
+      validateEnv({ AI_DEFAULT_PROVIDER: 'gemini', AI_DEFAULT_MODEL: 'gpt-4.1' }),
+    ).toThrow(/AI_DEFAULT_MODEL/);
+    expect(() => validateEnv({ AI_REQUEST_TIMEOUT_MS: '1000' })).toThrow(/AI_REQUEST_TIMEOUT_MS/);
+    const env = validateEnv({
+      AI_DEFAULT_PROVIDER: 'openai',
+      AI_DEFAULT_MODEL: 'gpt-4.1-mini',
+      AI_REQUEST_TIMEOUT_MS: '45000',
+      AI_OPENAI_API_KEY: 'sk-test-key',
+    });
+    expect(env.AI_DEFAULT_PROVIDER).toBe('openai');
+    expect(env.AI_DEFAULT_MODEL).toBe('gpt-4.1-mini');
+    expect(env.AI_REQUEST_TIMEOUT_MS).toBe(45_000);
+    expect(env.AI_OPENAI_API_KEY).toBe('sk-test-key');
+  });
+
+  it('allows ALLOW_LOCAL_DEV_EGRESS only outside production and hard-rejects it in production', () => {
+    expect(validateEnv({ ALLOW_LOCAL_DEV_EGRESS: 'true' }).ALLOW_LOCAL_DEV_EGRESS).toBe(true);
+    expect(() => validateEnv({ NODE_ENV: 'production', ALLOW_LOCAL_DEV_EGRESS: 'true' })).toThrow(
+      /ALLOW_LOCAL_DEV_EGRESS/,
+    );
+  });
+
+  it('validates transactional mail settings and requires HTTPS Resend URL in production', () => {
+    expect(() => validateEnv({ MAIL_FROM: 'invalid-sender' })).toThrow(/MAIL_FROM/);
+    expect(() => validateEnv({ RESEND_API_URL: 'ftp://api.resend.com/emails' })).toThrow(
+      /RESEND_API_URL/,
+    );
+    expect(() =>
+      validateEnv({ NODE_ENV: 'production', RESEND_API_URL: 'http://api.resend.com/emails' }),
+    ).toThrow(/RESEND_API_URL must start with https:\/\//);
+
+    const env = validateEnv({
+      RESEND_API_KEY: 're_live_example',
+      MAIL_FROM: 'Repix Team <hello@repix.ai>',
+      RESEND_API_URL: 'https://api.resend.com/emails',
+    });
+    expect(env.RESEND_API_KEY).toBe('re_live_example');
+    expect(env.MAIL_FROM).toBe('Repix Team <hello@repix.ai>');
   });
 
   it('fails fast on invalid values', () => {

@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "properties": {
+    "widgetBaseUrl": {
+      "type": "string",
+      "title": "Repix Widget Origin URL",
+      "description": "Base URL serving copilot-widget.v1.js (e.g. https://app.repix.ai)"
+    },
+    "apiBaseUrl": {
+      "type": "string",
+      "title": "Repix API Origin URL",
+      "description": "Base URL for Repix API (e.g. https://api.repix.ai)"
+    },
+    "systems": {
+      "type": "array",
+      "title": "Configured CRM Systems",
+      "description": "List of company CRM domains and their Repix Copilot public keys.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "domain": { "type": "string" },
+          "publicKey": { "type": "string" },
+          "locale": { "type": "string", "enum": ["ar", "en"] },
+          "theme": { "type": "string", "enum": ["light", "dark", "auto"] },
+          "tokenStorageKey": { "type": "string" },
+          "authTokenStorageKey": { "type": "string" }
+        },
+        "required": ["domain", "publicKey"]
+      }
+    }
+  }
+}

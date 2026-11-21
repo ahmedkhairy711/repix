@@ -28,3 +28,12 @@ export interface ChannelDto {
 export interface ChannelListDto {
   items: ChannelDto[];
 }
+
+export interface ConnectChannelInputDto {
+  provider: ChannelProviderKind;
+  /** WhatsApp Phone Number ID or Facebook Page ID. */
+  externalAccountId: string;
+  displayName: string;
+  /** Encrypted at rest by the API and never returned. */
+  accessToken: string;
+}

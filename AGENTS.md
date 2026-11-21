@@ -35,8 +35,18 @@ Do **not** implement product features ad hoc. Every feature follows the GitHub S
 6. **Grounded AI & Human Override:** AI answers strictly from approved tenant Knowledge Entries, never fabricates prices/availability/policies/medical advice, stops immediately on human takeover or customer request, and re-checks conversation state/version before sending so stale queued jobs cannot fire after handoff.
 7. **No Premature Complexity:** Modular monolith only. Do not introduce microservices, GraphQL, Kubernetes, extra event buses, Next.js SSR, or Vector DB/RAG without a measured need and an approved ADR in `docs/adr/`.
 
-## 4. Code Quality, Naming & Git Standards
+## 4. Code Quality, Clean Code / SOLID, Naming & Git Standards
 
+- **Clean Code & SOLID Architecture (Mandatory — Enforced by `oxlint`):**
+  - **Single Responsibility & File Size Cap:** Never build 1,000+ line god-files. Target **≤ 350–400 logical lines** per production file (`max-lines` is enforced globally as an error in `.oxlintrc.json` with a hard ceiling of `max: 420` across all packages). Never add `oxlint-disable` to bypass `max-lines`, `max-depth`, `max-nested-callbacks`, or `max-classes-per-file` — decompose the module instead.
+  - **Senior Frontend Patterns (`apps/web`):**
+    - Separate page shells (`*-page.tsx`) from state/IO logic via focused **custom hooks** (`use-*.ts`, e.g., `use-host-bridge.ts`, `use-copilot-chat.ts`, `use-action-studio-data.ts`).
+    - Extract **pure presentational components** per cohesive UI block (cards, tabs, editors, drawers) and **pure helper/formatter modules** (`.ts`) with co-located unit tests.
+    - Prefer `key`-based state resets over `useEffect` state syncing; keep components shallow (`max-depth: 4`, `max-nested-callbacks: 3`).
+    - Keep i18n dictionaries modular by feature domain under `apps/web/src/lib/i18n/domains/`.
+  - **Backend Clean Modularity (`apps/api`):**
+    - One class per production file (`max-classes-per-file: 1`, except grouped Swagger `**/dto/*.dto.ts`).
+    - Extract pure domain builders, policies, session stores, and execution runners from NestJS orchestrator services so services stay focused and easy to unit-test.
 - **File naming:** `kebab-case` for all files and folders (enforced by `oxlint` `unicorn/filename-case`).
 - **Brand Logo (Vector SVG Only):** Never use `.png` or raster images for the Repix logo or app icon anywhere in the codebase. Always use the animatable vector `<RepixLogo />` / `<RepixMark />` components (`apps/web/src/components/brand/repix-logo.tsx`) or static vector `/logo.svg` and `/favicon.svg`.
 - **TypeScript:** Strict mode (`strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`). No `any` (`typescript/no-explicit-any` is an error), no floating promises, exhaustive `switch` checks.

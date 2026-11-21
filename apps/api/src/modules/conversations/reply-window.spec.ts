@@ -15,7 +15,12 @@ describe('replyWindow', () => {
     expect(replyWindow('whatsapp', null, now)).toEqual({ closesAt: null, open: false });
   });
 
-  it('applies no window to channels without a verified one', () => {
-    expect(replyWindow('messenger', null, now)).toEqual({ closesAt: null, open: true });
+  it('applies the same 24-hour standard messaging window to Messenger', () => {
+    expect(replyWindow('messenger', new Date('2026-11-01T12:00:01.000Z'), now)).toEqual({
+      closesAt: new Date('2026-11-02T12:00:01.000Z'),
+      open: true,
+    });
+    expect(replyWindow('messenger', new Date('2026-11-01T12:00:00.000Z'), now).open).toBe(false);
+    expect(replyWindow('messenger', null, now)).toEqual({ closesAt: null, open: false });
   });
 });

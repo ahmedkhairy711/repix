@@ -38,7 +38,7 @@
     "turbo": "^2.11.10"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,mjs,cjs}": [
+    "!(copilot-widget.v1).{ts,tsx,js,mjs,cjs}": [
       "oxlint --fix",
       "prettier --write"
     ],

@@ -1,0 +1,268 @@
+import type { INestApplication, OnApplicationShutdown } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { getStorageToken, ThrottlerStorageService } from '@nestjs/throttler';
+import type { ThrottlerStorage } from '@nestjs/throttler';
+import { ExecutionMode, ExternalSystemEnvironment } from '@repix/contracts';
+import type {
+  CopilotPortalSessionDto,
+  ExternalSystemWithSecretsDto,
+  WorkspaceSummaryDto,
+} from '@repix/contracts';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.AI_GEMINI_API_KEY = 'managed-gemini-test-key-0001';
+});
+
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { PrismaService } from '../src/common/prisma/prisma.service.js';
+import { AI_PROVIDER_FACTORY } from '../src/modules/ai/ai-provider.port.js';
+import { MockAiAdapter } from '../src/modules/ai/providers/mock-ai.adapter.js';
+import { GOOGLE_OAUTH_CLIENT } from '../src/modules/auth/google/google-oauth.client.js';
+import type {
+  GoogleAuthorizationUrlParams,
+  GoogleExchangeCodeParams,
+  GoogleOAuthClient,
+  GoogleVerifiedIdentity,
+} from '../src/modules/auth/google/google-oauth.client.js';
+
+const CSRF_HEADER = { 'X-Repix-Client': 'web' } as const;
+
+function extractNamedCookie(
+  setCookieHeader: string | string[] | undefined,
+  cookieName: string,
+): string {
+  const list = Array.isArray(setCookieHeader)
+    ? setCookieHeader
+    : typeof setCookieHeader === 'string'
+      ? [setCookieHeader]
+      : [];
+  const match = list.find(
+    (cookie) => cookie.startsWith(`${cookieName}=`) && !cookie.startsWith(`${cookieName}=;`),
+  );
+  const pair = match?.split(';')[0];
+  if (!pair) {
+    throw new Error(`Expected Set-Cookie header containing non-empty ${cookieName}`);
+  }
+  return pair;
+}
+
+class FakeGoogleOAuthClient implements GoogleOAuthClient {
+  private readonly codeMap = new Map<string, GoogleVerifiedIdentity>();
+
+  isConfigured(): boolean {
+    return true;
+  }
+
+  buildAuthorizationUrl(params: GoogleAuthorizationUrlParams): string {
+    const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    url.searchParams.set('state', params.state);
+    return url.toString();
+  }
+
+  registerCode(code: string, identity: GoogleVerifiedIdentity): void {
+    this.codeMap.set(code, identity);
+  }
+
+  exchangeCodeForIdentity(params: GoogleExchangeCodeParams): Promise<GoogleVerifiedIdentity> {
+    const found = this.codeMap.get(params.code);
+    return found ? Promise.resolve(found) : Promise.reject(new Error('Invalid code'));
+  }
+}
+
+class ResettableThrottlerStorage implements ThrottlerStorage, OnApplicationShutdown {
+  private inner = new ThrottlerStorageService();
+
+  increment(key: string, ttl: number, limit: number, blockDuration: number, throttlerName: string) {
+    return this.inner.increment(key, ttl, limit, blockDuration, throttlerName);
+  }
+
+  reset(): void {
+    this.inner.onApplicationShutdown();
+    this.inner = new ThrottlerStorageService();
+  }
+
+  onApplicationShutdown(): void {
+    this.inner.onApplicationShutdown();
+  }
+}
+
+describe('Standalone Copilot Portal Session (024-copilot-enterprise-deployment) (e2e)', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  const fakeGoogle = new FakeGoogleOAuthClient();
+  const throttlerStorage = new ResettableThrottlerStorage();
+  const mockAiAdapter = new MockAiAdapter();
+  let seq = 0;
+
+  async function signIn(name: string): Promise<string> {
+    seq += 1;
+    const code = `code-portal-${String(seq)}`;
+    fakeGoogle.registerCode(code, {
+      providerAccountId: `sub-portal-${String(seq)}`,
+      email: `${name}-${String(seq)}@example.eg`,
+      emailVerified: true,
+      fullName: name,
+      avatarUrl: null,
+    });
+    const start = await request(app.getHttpServer()).get('/api/v1/auth/google/start').expect(302);
+    const state = new URL(String(start.headers.location)).searchParams.get('state') ?? '';
+    const stateCookie = extractNamedCookie(start.headers['set-cookie'], 'repix_oauth_state');
+    const cb = await request(app.getHttpServer())
+      .get(`/api/v1/auth/google/callback?code=${code}&state=${state}`)
+      .set('Cookie', stateCookie)
+      .expect(302);
+    return extractNamedCookie(cb.headers['set-cookie'], 'repix_session');
+  }
+
+  async function createOwner(name: string) {
+    const cookie = await signIn(name);
+    const wsRes = await request(app.getHttpServer())
+      .post('/api/v1/workspaces')
+      .set('Cookie', cookie)
+      .set(CSRF_HEADER)
+      .send({ name: `${name} Corp`, defaultLanguage: 'ar', timezone: 'Africa/Cairo' })
+      .expect(201);
+    const workspace: WorkspaceSummaryDto = wsRes.body;
+    return { cookie, workspace };
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(GOOGLE_OAUTH_CLIENT)
+      .useValue(fakeGoogle)
+      .overrideProvider(AI_PROVIDER_FACTORY)
+      .useValue({ create: () => mockAiAdapter })
+      .overrideProvider(getStorageToken())
+      .useValue(throttlerStorage)
+      .compile();
+
+    app = moduleRef.createNestApplication();
+    configureApp(app, ['http://localhost:5174']);
+    await app.init();
+
+    prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
+    throttlerStorage.reset();
+    mockAiAdapter.reset();
+    await prisma.actionExecution.deleteMany();
+    await prisma.copilotRun.deleteMany();
+    await prisma.copilotSession.deleteMany();
+    await prisma.approvalRequest.deleteMany();
+    await prisma.actionPolicyRule.deleteMany();
+    await prisma.actionDefinition.deleteMany();
+    await prisma.externalSystem.deleteMany();
+    await prisma.aiUsageEvent.deleteMany();
+    await prisma.auditLog.deleteMany();
+    await prisma.workspaceInvitation.deleteMany();
+    await prisma.oAuthAccount.deleteMany();
+    await prisma.session.deleteMany();
+    await prisma.tenantMember.deleteMany();
+    await prisma.tenant.deleteMany();
+    await prisma.user.deleteMany();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('mints a verified HS256 Host JWT for Level 3 systems, streams a real run, reports Level 1 non-portal mode, and blocks cross-tenant access', async () => {
+    const tenantA = await createOwner('Alpha');
+    const tenantB = await createOwner('Beta');
+
+    // Create Level 3 system (server_act_as)
+    const l3Res = await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantA.workspace.id}/external-systems`)
+      .set('Cookie', tenantA.cookie)
+      .set(CSRF_HEADER)
+      .send({
+        name: 'Alpha ERP L3',
+        environment: ExternalSystemEnvironment.Production,
+        executionMode: ExecutionMode.ServerActAs,
+        baseUrl: 'https://erp.alpha.example',
+      })
+      .expect(201);
+    const l3System: ExternalSystemWithSecretsDto = l3Res.body;
+
+    // Create Level 1 system (browser_proxy)
+    const l1Res = await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantA.workspace.id}/external-systems`)
+      .set('Cookie', tenantA.cookie)
+      .set(CSRF_HEADER)
+      .send({
+        name: 'Alpha Browser CRM',
+        environment: ExternalSystemEnvironment.Production,
+        executionMode: ExecutionMode.BrowserProxy,
+        baseUrl: 'https://crm.alpha.example',
+      })
+      .expect(201);
+    const l1System: ExternalSystemWithSecretsDto = l1Res.body;
+
+    // 1. Level 3 mints a real short-lived Host JWT
+    const portalRes = await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantA.workspace.id}/copilot/portal-session`)
+      .set('Cookie', tenantA.cookie)
+      .set(CSRF_HEADER)
+      .send({ systemId: l3System.system.id })
+      .expect(200);
+    const session: CopilotPortalSessionDto = portalRes.body;
+    expect(session.portalReady).toBe(true);
+    expect(session.requiresUserToken).toBe(false);
+    expect(session.identityToken).toBeTruthy();
+    expect(session.expiresAt).toBeTruthy();
+
+    // 2. Use the minted JWT directly with POST /api/v1/copilot/runs/stream
+    mockAiAdapter.enqueueResult({
+      text: 'أهلاً بك في بوابة المساعد المستقلة!',
+      toolCalls: [],
+      finishReason: 'stop',
+      promptTokens: 50,
+      completionTokens: 15,
+      totalTokens: 65,
+    });
+
+    const streamRes = await request(app.getHttpServer())
+      .post('/api/v1/copilot/runs/stream')
+      .send({
+        publicKey: session.publicKey,
+        identityToken: session.identityToken ?? undefined,
+        prompt: 'مرحبا',
+        locale: 'ar',
+      })
+      .expect(200);
+    expect(streamRes.text).toContain('run.completed');
+    expect(streamRes.text).toContain('أهلاً بك في بوابة المساعد المستقلة!');
+
+    // 3. Level 1 reports portalReady = false cleanly
+    const l1PortalRes = await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantA.workspace.id}/copilot/portal-session`)
+      .set('Cookie', tenantA.cookie)
+      .set(CSRF_HEADER)
+      .send({ systemId: l1System.system.id })
+      .expect(200);
+    expect(l1PortalRes.body.portalReady).toBe(false);
+    expect(l1PortalRes.body.identityToken).toBeNull();
+
+    // 4. Cross-tenant isolation (403 on foreign workspace, 404 on foreign systemId)
+    await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantA.workspace.id}/copilot/portal-session`)
+      .set('Cookie', tenantB.cookie)
+      .set(CSRF_HEADER)
+      .send({ systemId: l3System.system.id })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantB.workspace.id}/copilot/portal-session`)
+      .set('Cookie', tenantB.cookie)
+      .set(CSRF_HEADER)
+      .send({ systemId: l3System.system.id })
+      .expect(404);
+  });
+});
