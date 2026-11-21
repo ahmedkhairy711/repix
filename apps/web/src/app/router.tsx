@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState, type ReactElement } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { RepixMark } from '@/components/brand/repix-logo';
+import { FlipFadeText } from '@/components/ui/flip-fade-text';
 import { useAuth } from '@/features/auth/auth-provider';
 import { LoginPage } from '@/features/auth/login-page';
 import { CreateWorkspacePage } from '@/features/workspace/create-workspace-page';
@@ -73,7 +74,16 @@ function SessionBootstrapScreen(): ReactElement {
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6 text-center">
       <RepixMark className="h-14" animate="assemble" decorative />
       <output aria-live="polite" className="text-sm font-medium text-muted-foreground">
-        {t('loadingSession')}
+        <FlipFadeText
+          words={[
+            t('loadingSession'),
+            t('motionBootWord1'),
+            t('motionBootWord2'),
+            t('motionBootWord3'),
+          ]}
+          intervalMs={2000}
+          textClassName="justify-center text-sm font-semibold tracking-wide text-muted-foreground"
+        />
       </output>
       {slowWake ? (
         <p className="max-w-xs text-xs text-muted-foreground/80">{t('loadingServerWakeHint')}</p>

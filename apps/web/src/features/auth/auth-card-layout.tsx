@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { RepixLogo, RepixMark } from '@/components/brand/repix-logo';
 import { Button } from '@/components/ui/button';
+import { FlipFadeText } from '@/components/ui/flip-fade-text';
 import { GlobalIcon } from '@/components/ui/icons';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle';
+import { WaveGridCanvas } from '@/components/ui/wave-grid-canvas';
 import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
 import { useLocale } from '@/lib/i18n/locale-provider';
 
@@ -20,20 +22,33 @@ export function AuthCardLayout({ title, subtitle, children, footer }: AuthCardLa
     <main className="grid min-h-dvh w-full grid-cols-1 bg-card lg:grid-cols-2">
       <div className="hidden p-3 lg:flex">
         <aside className="repix-brand-panel relative flex w-full flex-col justify-between overflow-hidden rounded-xl p-10 text-start text-white xl:p-14">
+          <WaveGridCanvas className="opacity-85" />
+
           <RepixLogo
             variant="inverted"
             animate="entrance"
-            className="relative z-10 h-9 self-start"
+            className="pointer-events-none relative z-10 h-9 self-start"
           />
 
           <RepixMark
             variant="inverted"
             animate="idle"
             decorative
-            className="absolute end-10 top-1/2 h-56 -translate-y-2/3 xl:end-14 xl:h-72"
+            className="pointer-events-none absolute end-10 top-1/2 h-56 -translate-y-2/3 opacity-90 xl:end-14 xl:h-72"
           />
 
-          <div className="relative z-10">
+          <div className="pointer-events-none relative z-10">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 backdrop-blur-xs">
+              <span className="relative flex size-2 items-center justify-center">
+                <span className="repix-pulse-ring absolute inset-0 rounded-full bg-purple-300/70" />
+                <span className="size-1.5 rounded-full bg-purple-300" />
+              </span>
+              <FlipFadeText
+                words={[t('motionHeroTicker1'), t('motionHeroTicker2'), t('motionHeroTicker3')]}
+                intervalMs={2600}
+                textClassName="text-xs font-semibold tracking-wide text-purple-100"
+              />
+            </div>
             <p className="max-w-xl text-4xl leading-tight font-semibold tracking-tight text-balance xl:text-5xl xl:leading-tight">
               {t(MESSAGING_CHANNELS_ENABLED ? 'brandTagline' : 'brandTaglineAi')}
             </p>

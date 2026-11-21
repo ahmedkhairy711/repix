@@ -3,6 +3,7 @@ import type { OnboardingStepKey, WorkspaceSummaryDto } from '@repix/contracts';
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { ConversationFlowFigure } from '@/components/brand/conversation-flow-figure';
+import { AgentPipelineCard } from '@/components/ui/agent-pipeline-card';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -149,11 +150,15 @@ function OverviewContent({
             ) : null}
           </div>
 
-          <ConversationFlowFigure
-            label={t(MESSAGING_CHANNELS_ENABLED ? 'heroFigureLabel' : 'heroFigureLabelAi')}
-            markVariant="inverted"
-            className="repix-flow mx-auto max-w-sm"
-          />
+          {MESSAGING_CHANNELS_ENABLED ? (
+            <ConversationFlowFigure
+              label={t('heroFigureLabel')}
+              markVariant="inverted"
+              className="repix-flow mx-auto max-w-sm"
+            />
+          ) : (
+            <AgentPipelineCard variant="dark" className="w-full" />
+          )}
 
           {canEdit && nextMeta ? (
             <Link
