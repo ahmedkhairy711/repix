@@ -11,6 +11,7 @@ import { CopilotOrchestratorService } from './copilot-orchestrator.service.js';
 import { CopilotPortalService } from './copilot-portal.service.js';
 import { CopilotController } from './copilot.controller.js';
 import { WorkspaceCopilotPortalController } from './workspace-copilot-portal.controller.js';
+import { WorkspaceKnowledgeChatService } from './workspace-knowledge-chat.service.js';
 
 @Module({
   imports: [
@@ -23,7 +24,12 @@ import { WorkspaceCopilotPortalController } from './workspace-copilot-portal.con
     MembershipsModule,
   ],
   controllers: [CopilotController, WorkspaceCopilotPortalController],
-  providers: [CopilotIdentityService, CopilotOrchestratorService, CopilotPortalService],
+  providers: [
+    CopilotIdentityService,
+    CopilotOrchestratorService,
+    CopilotPortalService,
+    WorkspaceKnowledgeChatService,
+  ],
   exports: [CopilotOrchestratorService],
 })
 export class CopilotModule {}

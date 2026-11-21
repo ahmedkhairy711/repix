@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import {
   BoltIcon,
   CheckCircleIcon,
+  NotebookBookmarkIcon,
   PlaneIcon,
   RestartIcon,
   StarsMinimalisticIcon,
@@ -22,7 +23,7 @@ import {
 import { CopilotMarkdown } from '@/features/copilot-embed/copilot-markdown';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { cn } from '@/lib/utils';
-import { useAssistantPortal } from './use-assistant-portal';
+import { WORKSPACE_KNOWLEDGE_SYSTEM_ID, useAssistantPortal } from './use-assistant-portal';
 
 export function AssistantPage(): ReactElement {
   const { session } = useAuth();
@@ -48,6 +49,16 @@ export function AssistantPage(): ReactElement {
     );
   }
 
+  const selectorOptions = [
+    { value: WORKSPACE_KNOWLEDGE_SYSTEM_ID, label: t('assistantKnowledgeModeLabel') },
+    ...portal.systems.map((sys) => ({ value: sys.id, label: sys.name })),
+  ];
+  const knowledgeSuggestions = [
+    t('assistantPromptSuggestion1'),
+    t('assistantPromptSuggestion2'),
+    t('assistantPromptSuggestion3'),
+  ];
+
   return (
     <div className="mx-auto flex h-full max-w-4xl flex-col gap-4 p-4 text-start sm:p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -55,50 +66,56 @@ export function AssistantPage(): ReactElement {
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
             <StarsMinimalisticIcon aria-hidden="true" className="size-6 text-primary" />
             <span>{t('assistantTitle')}</span>
+            {portal.isKnowledgeMode ? (
+              <Badge variant="outline">{t('assistantKnowledgeModeBadge')}</Badge>
+            ) : null}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('assistantSubtitle')}</p>
         </div>
 
-        {portal.systems.length > 0 ? (
-          <div className="flex items-center gap-2">
-            <Listbox
-              size="sm"
-              align="end"
-              title={t('assistantSelectSystem')}
-              value={portal.selectedSystemId}
-              className="w-56"
-              options={portal.systems.map((sys) => ({ value: sys.id, label: sys.name }))}
-              onChange={portal.setSelectedSystemId}
-            />
-            {portal.messages.length > 0 ? (
-              <Button type="button" variant="outline" size="sm" onClick={portal.resetChat}>
-                <RestartIcon aria-hidden="true" className="size-4" />
-                <span>{t('assistantNewChat')}</span>
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
+        <div className="flex items-center gap-2">
+          <Listbox
+            size="sm"
+            align="end"
+            title={t('assistantSelectSystem')}
+            value={portal.selectedSystemId}
+            className="w-60"
+            options={selectorOptions}
+            onChange={portal.setSelectedSystemId}
+          />
+          {portal.messages.length > 0 ? (
+            <Button type="button" variant="outline" size="sm" onClick={portal.resetChat}>
+              <RestartIcon aria-hidden="true" className="size-4" />
+              <span>{t('assistantNewChat')}</span>
+            </Button>
+          ) : null}
+        </div>
       </header>
 
       {portal.loadError ? <Alert variant="error">{t('assistantLoadError')}</Alert> : null}
-      {portal.errorMsg ? <Alert variant="error">{portal.errorMsg}</Alert> : null}
-
-      {portal.systems.length === 0 ? (
-        <Card className="space-y-3 p-6">
-          <p className="text-sm text-muted-foreground">{t('assistantNoSystems')}</p>
-          <div>
-            <Link to="/app/copilot" className={buttonVariants({ variant: 'primary', size: 'sm' })}>
-              <BoltIcon aria-hidden="true" className="size-4" />
-              <span>{t('navCopilotStudio')}</span>
-            </Link>
+      {portal.errorMsg ? (
+        <Alert variant="error">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{portal.errorMsg}</span>
+            {portal.needsAiConfig ? (
+              <Link
+                to="/app/settings/ai"
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                {t('assistantConfigureAiLink')}
+              </Link>
+            ) : null}
           </div>
-        </Card>
-      ) : portal.bootstrapping || (!portal.portalSession && !portal.errorMsg) ? (
+        </Alert>
+      ) : null}
+
+      {!portal.isKnowledgeMode &&
+      (portal.bootstrapping || (!portal.portalSession && !portal.errorMsg)) ? (
         <div className="flex min-h-48 items-center justify-center gap-3">
           <Spinner />
           <span className="text-sm text-muted-foreground">{t('assistantConnecting')}</span>
         </div>
-      ) : portal.portalSession && !portal.portalSession.portalReady ? (
+      ) : !portal.isKnowledgeMode && portal.portalSession && !portal.portalSession.portalReady ? (
         <Card className="space-y-4 p-6">
           <div className="flex items-center gap-2">
             <Badge variant="outline">{portal.portalSession.executionMode}</Badge>
@@ -118,7 +135,7 @@ export function AssistantPage(): ReactElement {
         </Card>
       ) : (
         <Card className="flex min-h-[28rem] flex-1 flex-col overflow-hidden">
-          {portal.portalSession?.requiresUserToken ? (
+          {!portal.isKnowledgeMode && portal.portalSession?.requiresUserToken ? (
             <div className="border-b border-border/70 bg-muted/30 p-3">
               <label
                 htmlFor="portal-user-token"
@@ -139,9 +156,42 @@ export function AssistantPage(): ReactElement {
 
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
             {portal.messages.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center gap-3 py-10 text-center">
+              <div className="flex h-full flex-col items-center justify-center gap-4 py-8 text-center">
                 <StarsMinimalisticIcon aria-hidden="true" className="size-8 text-primary/70" />
-                <p className="max-w-md text-sm text-muted-foreground">{t('assistantEmptyHint')}</p>
+                <p className="max-w-md text-sm text-muted-foreground">
+                  {portal.isKnowledgeMode
+                    ? t('assistantKnowledgeEmptyHint')
+                    : t('assistantEmptyHint')}
+                </p>
+                {portal.isKnowledgeMode ? (
+                  <>
+                    <div className="flex max-w-lg flex-wrap justify-center gap-2">
+                      {knowledgeSuggestions.map((suggestion) => (
+                        <button
+                          key={suggestion}
+                          type="button"
+                          disabled={!portal.canSend}
+                          onClick={() => void portal.sendPromptText(suggestion)}
+                          className="inline-flex items-center rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-accent disabled:opacity-50"
+                        >
+                          {suggestion}
+                        </button>
+                      ))}
+                    </div>
+                    {portal.systems.length === 0 ? (
+                      <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+                        <span>{t('assistantConnectCrmHint')}</span>
+                        <Link
+                          to="/app/copilot"
+                          className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                        >
+                          <BoltIcon aria-hidden="true" className="size-3.5" />
+                          <span>{t('navCopilotStudio')}</span>
+                        </Link>
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
               </div>
             ) : (
               portal.messages.map((msg) => (
@@ -165,6 +215,20 @@ export function AssistantPage(): ReactElement {
                     ) : (
                       <CopilotMarkdown content={msg.text} locale={locale} />
                     )}
+
+                    {msg.citations && msg.citations.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                          <NotebookBookmarkIcon aria-hidden="true" className="size-3" />
+                          <span>{t('assistantKnowledgeCitationsLabel')}</span>
+                        </span>
+                        {msg.citations.map((citation) => (
+                          <Badge key={citation.id} variant="outline" className="text-[11px]">
+                            {citation.title}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
 
                     {msg.clarificationOptions && msg.clarificationOptions.length > 0 ? (
                       <div className="mt-2 flex flex-wrap gap-1.5">

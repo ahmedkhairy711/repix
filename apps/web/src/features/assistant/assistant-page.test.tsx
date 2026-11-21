@@ -157,4 +157,35 @@ describe('AssistantPage (024-copilot-enterprise-deployment)', () => {
 
     expect(await screen.findByText(/runs inside your CRM browser/i)).toBeInTheDocument();
   });
+
+  it('defaults to the built-in Workspace Knowledge Assistant when no CRM is connected and shows grounded citations', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(assistantApi, 'listSystems').mockResolvedValue([]);
+    const knowledgeSpy = vi.spyOn(assistantApi, 'sendKnowledgeChat').mockResolvedValue({
+      reply: 'Our consultation fee is 300 EGP.',
+      citations: [{ id: 'kb-1', title: 'Consultation Fee FAQ', type: 'faq' }],
+      grounded: true,
+      provider: 'gemini',
+      model: 'gemini-2.5-flash',
+    });
+
+    renderAssistant();
+
+    const suggestion = await screen.findByRole('button', {
+      name: /Summarize our approved services and prices/i,
+    });
+    await user.click(suggestion);
+
+    await waitFor(() => {
+      expect(screen.getByText('Our consultation fee is 300 EGP.')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Consultation Fee FAQ')).toBeInTheDocument();
+    expect(knowledgeSpy).toHaveBeenCalledWith(
+      'ws-1',
+      expect.objectContaining({
+        message: 'Summarize our approved services and prices',
+        locale: 'en',
+      }),
+    );
+  });
 });

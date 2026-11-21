@@ -3,6 +3,7 @@ import { RepixLogo, RepixMark } from '@/components/brand/repix-logo';
 import { Button } from '@/components/ui/button';
 import { GlobalIcon } from '@/components/ui/icons';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle';
+import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
 import { useLocale } from '@/lib/i18n/locale-provider';
 
 export interface AuthCardLayoutProps {
@@ -34,10 +35,10 @@ export function AuthCardLayout({ title, subtitle, children, footer }: AuthCardLa
 
           <div className="relative z-10">
             <p className="max-w-xl text-4xl leading-tight font-semibold tracking-tight text-balance xl:text-5xl xl:leading-tight">
-              {t('brandTagline')}
+              {t(MESSAGING_CHANNELS_ENABLED ? 'brandTagline' : 'brandTaglineAi')}
             </p>
             <p className="mt-4 max-w-md text-base leading-relaxed text-slate-300">
-              {t('brandSubtitle')}
+              {t(MESSAGING_CHANNELS_ENABLED ? 'brandSubtitle' : 'brandSubtitleAi')}
             </p>
           </div>
         </aside>

@@ -1,4 +1,4 @@
-import { Suspense, lazy, type ReactElement } from 'react';
+import { Suspense, lazy, useEffect, useState, type ReactElement } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { RepixMark } from '@/components/brand/repix-logo';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -60,12 +60,24 @@ const TermsOfServicePage = lazy(() =>
 
 function SessionBootstrapScreen(): ReactElement {
   const { t } = useLocale();
+  const [slowWake, setSlowWake] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSlowWake(true);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6 text-center">
       <RepixMark className="h-14" animate="assemble" decorative />
       <output aria-live="polite" className="text-sm font-medium text-muted-foreground">
         {t('loadingSession')}
       </output>
+      {slowWake ? (
+        <p className="max-w-xs text-xs text-muted-foreground/80">{t('loadingServerWakeHint')}</p>
+      ) : null}
     </main>
   );
 }

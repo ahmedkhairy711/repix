@@ -17,14 +17,23 @@ export interface ConfigureAppOptions {
   nodeEnv?: NodeEnv;
 }
 
-interface TrustProxyConfigurable {
+interface ExpressConfigurable {
   set(setting: string, val: unknown): unknown;
+  disable?(setting: string): unknown;
 }
 
-function hasExpressSet(value: unknown): value is TrustProxyConfigurable {
+function hasExpressSet(value: unknown): value is ExpressConfigurable {
   return (
-    typeof value === 'object' && value !== null && 'set' in value && typeof value.set === 'function'
+    (typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    'set' in value &&
+    typeof value.set === 'function'
   );
+}
+
+interface SecurityHeaderResponse {
+  setHeader(name: string, value: string): unknown;
+  removeHeader(name: string): unknown;
 }
 
 /**
@@ -38,12 +47,20 @@ export function configureApp(
   corsOrigins: string[],
   options: ConfigureAppOptions = {},
 ): void {
-  if (options.trustProxy) {
-    const httpInstance: unknown = app.getHttpAdapter().getInstance();
-    if (hasExpressSet(httpInstance)) {
+  const httpInstance: unknown = app.getHttpAdapter().getInstance();
+  if (hasExpressSet(httpInstance)) {
+    httpInstance.disable?.('x-powered-by');
+    if (options.trustProxy) {
       httpInstance.set('trust proxy', 1);
     }
   }
+  app.use((_req: unknown, res: SecurityHeaderResponse, next: () => void) => {
+    res.removeHeader('X-Powered-By');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.use(cookieParser());
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });

@@ -194,3 +194,28 @@ export interface CopilotPortalSessionDto {
   /** ISO expiration timestamp when `identityToken` is present. */
   expiresAt: string | null;
 }
+
+export interface WorkspaceKnowledgeChatTurnDto {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface WorkspaceKnowledgeChatInput {
+  message: string;
+  locale?: 'ar' | 'en';
+  history?: WorkspaceKnowledgeChatTurnDto[];
+}
+
+export interface WorkspaceKnowledgeCitationDto {
+  id: string;
+  title: string;
+  type: 'service' | 'faq' | 'policy' | 'branch' | 'closure' | 'profile';
+}
+
+export interface WorkspaceKnowledgeChatResponseDto {
+  reply: string;
+  citations: WorkspaceKnowledgeCitationDto[];
+  grounded: boolean;
+  provider: string | null;
+  model: string | null;
+}
