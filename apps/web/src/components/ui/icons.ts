@@ -18,6 +18,7 @@ export { CheckReadIcon } from '@solar-icons/react/linear/check-read';
 export { CloseCircleIcon } from '@solar-icons/react/linear/close-circle';
 export { ClockCircleIcon } from '@solar-icons/react/linear/clock-circle';
 export { CopyIcon } from '@solar-icons/react/linear/copy';
+export { CpuBoltIcon } from '@solar-icons/react/linear/cpu-bolt';
 export { CrownIcon } from '@solar-icons/react/linear/crown';
 export { CupStarIcon } from '@solar-icons/react/linear/cup-star';
 export { DangerCircleIcon } from '@solar-icons/react/linear/danger-circle';

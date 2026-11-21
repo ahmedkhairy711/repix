@@ -1,0 +1,165 @@
+import type { TenantRole } from '@repix/contracts';
+import { useId, useState, type ReactElement } from 'react';
+import { Link, NavLink } from 'react-router';
+import { RepixLogo } from '@/components/brand/repix-logo';
+import { UserAvatar } from '@/components/ui/avatar';
+import { CountBadge } from '@/components/ui/count-badge';
+import {
+  AltArrowDownIcon,
+  BoltIcon,
+  BuildingsIcon,
+  ChatRoundDotsIcon,
+  CpuBoltIcon,
+  GlobalIcon,
+  HomeSmileIcon,
+  NotebookBookmarkIcon,
+  StarsMinimalisticIcon,
+  UserHandUpIcon,
+  UsersGroupRoundedIcon,
+} from '@/components/ui/icons';
+import { LtrLine } from '@/components/ui/ltr-line';
+import { haptic } from '@/lib/haptics';
+import { useLocale } from '@/lib/i18n/locale-provider';
+import type { MessageKey } from '@/lib/i18n/messages';
+import { cn } from '@/lib/utils';
+
+const NAV_ITEMS = [
+  { to: '/app', end: true, labelKey: 'navOverview', icon: HomeSmileIcon },
+  { to: '/app/inbox', end: false, labelKey: 'navInbox', icon: ChatRoundDotsIcon },
+  { to: '/app/leads', end: false, labelKey: 'navLeads', icon: UserHandUpIcon },
+  { to: '/app/knowledge', end: false, labelKey: 'navKnowledge', icon: NotebookBookmarkIcon },
+  { to: '/app/team', end: false, labelKey: 'navTeam', icon: UsersGroupRoundedIcon },
+  { to: '/app/assistant', end: false, labelKey: 'navAssistant', icon: StarsMinimalisticIcon },
+  { to: '/app/copilot', end: false, labelKey: 'navCopilotStudio', icon: BoltIcon },
+  { to: '/app/settings/business', end: false, labelKey: 'navBusiness', icon: BuildingsIcon },
+  { to: '/app/settings/channels', end: false, labelKey: 'navChannels', icon: GlobalIcon },
+  { to: '/app/settings/ai', end: false, labelKey: 'navAiSettings', icon: CpuBoltIcon },
+] as const;
+
+export const WORKSPACE_ROLE_LABEL_KEYS: Record<TenantRole, MessageKey> = {
+  owner: 'roleOwner',
+  admin: 'roleAdmin',
+  agent: 'roleAgent',
+};
+
+interface SideNavContentProps {
+  unreadCount: number;
+  roleLabel: string;
+  workspaceName: string;
+  fullName: string;
+  email: string;
+  avatarUrl?: string | null;
+  onNavigate?: () => void;
+  closeAction?: ReactElement;
+  footerActions?: ReactElement;
+}
+
+export function WorkspaceSideNav({
+  fullName,
+  email,
+  avatarUrl,
+  onNavigate,
+  closeAction,
+  footerActions,
+  unreadCount,
+  roleLabel,
+  workspaceName,
+}: SideNavContentProps): ReactElement {
+  const { t } = useLocale();
+  const accountId = useId();
+  const [accountOpen, setAccountOpen] = useState(false);
+
+  return (
+    <div className="flex h-full flex-col justify-between p-4 text-start">
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            to="/app"
+            aria-label={t('navOverview')}
+            onClick={onNavigate}
+            className="inline-block rounded-xs p-2"
+          >
+            <RepixLogo variant="inverted" animate="entrance" className="h-9" decorative />
+          </Link>
+          {closeAction}
+        </div>
+
+        <nav aria-label={t('workspaceNavLabel')} className="mt-6 space-y-1">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={() => {
+                  haptic('selection');
+                  onNavigate?.();
+                }}
+                className={({ isActive }) =>
+                  cn(
+                    'repix-press flex min-h-11 items-center gap-3 rounded-sm px-3 py-2.5 text-sm font-medium transition-colors duration-(--duration-base)',
+                    isActive
+                      ? 'bg-white/12 text-white'
+                      : 'text-slate-300 hover:bg-white/8 hover:text-white',
+                  )
+                }
+              >
+                <Icon aria-hidden="true" className="repix-icon-pop size-5 shrink-0" />
+                <span className="truncate">{t(item.labelKey)}</span>
+                {item.to === '/app/inbox' && unreadCount > 0 ? (
+                  <CountBadge
+                    count={unreadCount}
+                    label={t('unreadConversationsLabel')}
+                    className="ms-auto"
+                  />
+                ) : null}
+              </NavLink>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="space-y-3 border-t border-white/10 px-1 pt-4">
+        {accountOpen ? (
+          <dl id={accountId} className="repix-pop space-y-2 rounded-sm bg-white/8 p-3 text-xs">
+            <div>
+              <dt className="text-slate-300">{t('accountEmailLabel')}</dt>
+              <dd className="mt-0.5 font-medium text-white">
+                <LtrLine>{email}</LtrLine>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-300">{t('accountWorkspaceLabel')}</dt>
+              <dd className="mt-0.5 truncate font-medium text-white">{workspaceName}</dd>
+            </div>
+          </dl>
+        ) : null}
+        <button
+          type="button"
+          aria-expanded={accountOpen}
+          aria-controls={accountId}
+          onClick={() => {
+            haptic('tap');
+            setAccountOpen((open) => !open);
+          }}
+          className="repix-press flex w-full items-center gap-2.5 rounded-sm p-1 text-start transition-colors duration-(--duration-base) hover:bg-white/8"
+        >
+          <UserAvatar fullName={fullName} avatarUrl={avatarUrl} size="md" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-white">{fullName}</span>
+            <span className="block truncate text-xs text-slate-300">{roleLabel}</span>
+          </span>
+          <AltArrowDownIcon
+            aria-hidden="true"
+            className={cn(
+              'size-4 shrink-0 text-slate-300 transition-transform duration-(--duration-base)',
+              accountOpen ? 'rotate-0' : 'rotate-180',
+            )}
+          />
+        </button>
+        {footerActions}
+      </div>
+    </div>
+  );
+}

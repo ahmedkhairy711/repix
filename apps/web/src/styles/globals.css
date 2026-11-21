@@ -681,3 +681,72 @@
     opacity: 0.08;
   }
 }
+
+/* ───────────── Vengeance UI & Animate UI Inspired Primitives ───────────── */
+@keyframes repix-shimmer-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes repix-border-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 10px 26px -6px color-mix(in oklab, var(--primary) 48%, transparent),
+      0 0 0 1px color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 14px 32px -4px color-mix(in oklab, var(--primary) 66%, transparent),
+      0 0 0 2px color-mix(in oklab, var(--primary) 55%, transparent);
+  }
+}
+
+.repix-animated-btn-beam {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(
+    135deg,
+    var(--color-purple-500) 0%,
+    #5b21b6 52%,
+    var(--color-navy-950) 100%
+  );
+  color: var(--color-white);
+  animation: repix-border-pulse 3.2s ease-in-out infinite;
+}
+
+.repix-animated-btn-beam::after,
+.repix-animated-btn-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .repix-animated-btn-beam:hover:not(:disabled)::after,
+  .repix-animated-btn-glass:hover:not(:disabled)::after {
+    animation: repix-shimmer-sweep 750ms var(--ease-out-soft) 1;
+  }
+}
+
+.repix-accordion-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 300ms var(--ease-out-soft),
+    opacity 240ms ease;
+}
+
+.repix-accordion-collapse[data-state='open'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}

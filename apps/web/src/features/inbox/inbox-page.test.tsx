@@ -1,4 +1,4 @@
-import { AuthErrorCode } from '@repix/contracts';
+import { AiHandoffReason, AuthErrorCode } from '@repix/contracts';
 import type { ConversationDetailDto, ConversationSummaryDto, MessageDto } from '@repix/contracts';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -305,5 +305,92 @@ describe('InboxPage (010-unified-inbox)', () => {
 
     const row = await screen.findByRole('button', { name: /Mona Adel/ });
     expect(within(row).getByText('Photo')).toBeInTheDocument();
+  });
+
+  it('drafts a grounded AI reply into the composer with cited knowledge sources and handles handoff safely', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(inboxApi, 'list').mockResolvedValue({ items: [summary()], nextCursor: null });
+    vi.spyOn(inboxApi, 'get').mockResolvedValue(detail(summary()));
+    const suggestSpy = vi
+      .spyOn(inboxApi, 'suggestAiReply')
+      .mockResolvedValueOnce({
+        conversationId: 'conv-1',
+        conversationVersion: 1,
+        suggestedReply: 'Yes! We are open daily until 10 PM.',
+        grounded: true,
+        handoffRecommended: false,
+        handoffReason: AiHandoffReason.None,
+        sources: [{ id: 'kb-1', type: 'faq', title: 'Opening hours' }],
+        extractedLeadSignals: { phone: null },
+        provider: 'gemini',
+        model: 'gemini-3.5-flash-lite',
+        latencyMs: 120,
+      })
+      .mockResolvedValueOnce({
+        conversationId: 'conv-1',
+        conversationVersion: 1,
+        suggestedReply: null,
+        grounded: false,
+        handoffRecommended: true,
+        handoffReason: AiHandoffReason.NoGroundedKnowledge,
+        sources: [],
+        extractedLeadSignals: { phone: null },
+        provider: null,
+        model: null,
+        latencyMs: 15,
+      });
+
+    renderInbox('/app/inbox?c=conv-1');
+
+    const aiButton = await screen.findByRole('button', { name: 'AI Draft' });
+    await user.click(aiButton);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Reply')).toHaveValue('Yes! We are open daily until 10 PM.');
+    });
+    expect(screen.getByText('Opening hours')).toBeInTheDocument();
+    expect(suggestSpy).toHaveBeenCalledWith('ws-1', 'conv-1', { expectedVersion: 1 });
+
+    await user.click(aiButton);
+    expect(
+      await screen.findByText(/No approved knowledge entry covers this question yet/),
+    ).toBeInTheDocument();
+  });
+
+  it('shows Repix AI sender label on AI messages and lets agents resume paused AI', async () => {
+    const user = userEvent.setup();
+    const pausedSummary = summary({ aiPaused: true, aiPauseReason: 'agent_takeover', version: 2 });
+    vi.spyOn(inboxApi, 'list').mockResolvedValue({ items: [pausedSummary], nextCursor: null });
+    vi.spyOn(inboxApi, 'get').mockResolvedValue(
+      detail(pausedSummary, [
+        message(),
+        message({
+          id: 'msg-ai-1',
+          direction: 'outbound',
+          source: 'ai',
+          text: 'We are open until 10 PM.',
+          deliveryStatus: 'sent',
+        }),
+      ]),
+    );
+    const updateAiStateSpy = vi.spyOn(inboxApi, 'updateAiState').mockResolvedValue({
+      ...pausedSummary,
+      aiPaused: false,
+      aiPauseReason: null,
+      version: 3,
+    });
+
+    renderInbox('/app/inbox?c=conv-1');
+
+    expect(await screen.findByText('Repix AI')).toBeInTheDocument();
+    const resumeButton = screen.getByRole('button', { name: 'Resume AI' });
+    await user.click(resumeButton);
+
+    await waitFor(() => {
+      expect(updateAiStateSpy).toHaveBeenCalledWith('ws-1', 'conv-1', {
+        aiPaused: false,
+        expectedVersion: 2,
+      });
+    });
   });
 });

@@ -1,0 +1,201 @@
+import {
+  AiConfigMode,
+  AiFeatureSource,
+  AiProviderId,
+  AiQuotaStatus,
+  AiUsageOutcome,
+  LanguageCode,
+  TenantRole,
+} from '@repix/contracts';
+import type {
+  AiCatalogDto,
+  MonthlyAiUsageSummaryDto,
+  SessionStateDto,
+  WorkspaceAiConfigDto,
+} from '@repix/contracts';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as authProvider from '@/features/auth/auth-provider';
+import { LocaleProvider } from '@/lib/i18n/locale-provider';
+import { aiSettingsApi } from './ai-settings-api';
+import { AiSettingsPage } from './ai-settings-page';
+
+const CATALOG: AiCatalogDto = {
+  defaultProvider: AiProviderId.Gemini,
+  defaultModel: 'gemini-2.5-flash',
+  defaultMonthlyTokenLimit: 500_000,
+  managedMaxMonthlyTokenLimit: 5_000_000,
+  byoMaxMonthlyTokenLimit: 50_000_000,
+  models: [
+    {
+      provider: AiProviderId.Gemini,
+      model: 'gemini-2.5-flash',
+      displayName: 'Gemini 2.5 Flash',
+      supportsToolCalling: true,
+      supportsStreaming: true,
+      inputUsdPerMillion: 0.3,
+      outputUsdPerMillion: 2.5,
+    },
+    {
+      provider: AiProviderId.OpenAi,
+      model: 'gpt-4.1-mini',
+      displayName: 'GPT-4.1 mini',
+      supportsToolCalling: true,
+      supportsStreaming: true,
+      inputUsdPerMillion: 0.4,
+      outputUsdPerMillion: 1.6,
+    },
+  ],
+};
+
+function makeSession(role: TenantRole): SessionStateDto {
+  return {
+    user: {
+      id: 'user-1',
+      email: 'user@example.com',
+      fullName: 'Sara Ahmed',
+      preferredLanguage: LanguageCode.English,
+    },
+    activeWorkspace: {
+      id: 'ws-1',
+      name: 'Acme CRM',
+      slug: 'acme',
+      defaultLanguage: LanguageCode.English,
+      timezone: 'Africa/Cairo',
+      role,
+    },
+    workspaces: [],
+  };
+}
+
+function renderPage(role: TenantRole) {
+  vi.spyOn(authProvider, 'useAuth').mockReturnValue({
+    status: 'authenticated',
+    session: makeSession(role),
+    startGoogleSignIn: vi.fn<authProvider.AuthContextValue['startGoogleSignIn']>(),
+    logout: vi.fn<authProvider.AuthContextValue['logout']>().mockResolvedValue(undefined),
+    createWorkspace: vi.fn<authProvider.AuthContextValue['createWorkspace']>(),
+    switchWorkspace: vi.fn<authProvider.AuthContextValue['switchWorkspace']>(),
+    applySession: vi.fn<authProvider.AuthContextValue['applySession']>(),
+    refreshSession: vi
+      .fn<authProvider.AuthContextValue['refreshSession']>()
+      .mockResolvedValue(undefined),
+  });
+
+  return render(
+    <LocaleProvider initialLocale={LanguageCode.English}>
+      <AiSettingsPage />
+    </LocaleProvider>,
+  );
+}
+
+describe('AiSettingsPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders masked BYO-Key hint, textual warning quota badge, and test connection feedback for Owner', async () => {
+    const config: WorkspaceAiConfigDto = {
+      mode: AiConfigMode.ByoKey,
+      provider: AiProviderId.OpenAi,
+      model: 'gpt-4.1-mini',
+      hasApiKey: true,
+      apiKeyHint: '9876',
+      monthlyTokenLimit: 100_000,
+      autoReplyEnabled: false,
+      version: 2,
+      updatedByName: 'Sara Ahmed',
+      updatedAt: '2026-11-20T10:00:00.000Z',
+    };
+    const usage: MonthlyAiUsageSummaryDto = {
+      month: '2026-11',
+      totalRequests: 12,
+      successfulRequests: 11,
+      failedRequests: 1,
+      promptTokens: 60_000,
+      completionTokens: 25_000,
+      totalTokens: 85_000,
+      monthlyTokenLimit: 100_000,
+      percentUsed: 85,
+      quotaStatus: AiQuotaStatus.Warning,
+      estimatedCostUsd: 0.064,
+      breakdown: [
+        {
+          featureSource: AiFeatureSource.Copilot,
+          mode: AiConfigMode.ByoKey,
+          requests: 12,
+          totalTokens: 85_000,
+          estimatedCostUsd: 0.064,
+        },
+      ],
+    };
+
+    vi.spyOn(aiSettingsApi, 'getCatalog').mockResolvedValue(CATALOG);
+    vi.spyOn(aiSettingsApi, 'getConfig').mockResolvedValue(config);
+    vi.spyOn(aiSettingsApi, 'getUsage').mockResolvedValue(usage);
+    vi.spyOn(aiSettingsApi, 'testConnection').mockResolvedValue({
+      ok: true,
+      mode: AiConfigMode.ByoKey,
+      provider: AiProviderId.OpenAi,
+      model: 'gpt-4.1-mini',
+      latencyMs: 240,
+      outcome: AiUsageOutcome.Success,
+      errorCode: null,
+    });
+
+    const user = userEvent.setup();
+    renderPage(TenantRole.Owner);
+
+    await waitFor(() => {
+      expect(screen.getByText(/9876/)).toBeInTheDocument();
+    });
+    expect(screen.getByText('Nearing limit')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Test connection/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/240 ms/)).toBeInTheDocument();
+    });
+  });
+
+  it('shows read-only view without mutation controls or key hints for Agent', async () => {
+    const config: WorkspaceAiConfigDto = {
+      mode: AiConfigMode.ByoKey,
+      provider: AiProviderId.Gemini,
+      model: 'gemini-2.5-flash',
+      hasApiKey: false,
+      apiKeyHint: null,
+      monthlyTokenLimit: 500_000,
+      autoReplyEnabled: true,
+      version: 1,
+      updatedByName: null,
+      updatedAt: null,
+    };
+    const usage: MonthlyAiUsageSummaryDto = {
+      month: '2026-11',
+      totalRequests: 0,
+      successfulRequests: 0,
+      failedRequests: 0,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      monthlyTokenLimit: 500_000,
+      percentUsed: 0,
+      quotaStatus: AiQuotaStatus.Ok,
+      estimatedCostUsd: 0,
+      breakdown: [],
+    };
+
+    vi.spyOn(aiSettingsApi, 'getCatalog').mockResolvedValue(CATALOG);
+    vi.spyOn(aiSettingsApi, 'getConfig').mockResolvedValue(config);
+    vi.spyOn(aiSettingsApi, 'getUsage').mockResolvedValue(usage);
+
+    renderPage(TenantRole.Agent);
+
+    await waitFor(() => {
+      expect(screen.getByText('Read-only')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: /Save settings/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Test connection/i })).not.toBeInTheDocument();
+  });
+});

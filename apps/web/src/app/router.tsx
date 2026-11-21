@@ -4,6 +4,11 @@ import { RepixMark } from '@/components/brand/repix-logo';
 import { LoginPage } from '@/features/auth/login-page';
 import { useAuth } from '@/features/auth/auth-provider';
 import { BusinessProfilePage } from '@/features/business/business-profile-page';
+import { ActionStudioPage } from '@/features/action-studio/action-studio-page';
+import { AiSettingsPage } from '@/features/ai-settings/ai-settings-page';
+import { AssistantPage } from '@/features/assistant/assistant-page';
+import { ChannelsPage } from '@/features/channels/channels-page';
+import { CopilotEmbedPage } from '@/features/copilot-embed/copilot-embed-page';
 import { InboxPage } from '@/features/inbox/inbox-page';
 import { KnowledgePage } from '@/features/knowledge/knowledge-page';
 import { LeadsPage } from '@/features/leads/leads-page';
@@ -71,6 +76,9 @@ export function AppRoutes(): ReactElement {
       {/* Public / session-aware team invitation acceptance route */}
       <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
 
+      {/* Public isolated iframe route for the Embedded CRM Copilot Widget */}
+      <Route path="/embed/copilot" element={<CopilotEmbedPage />} />
+
       {/* Legacy password auth routes redirect cleanly to Google Sign-In */}
       <Route path="/register" element={<Navigate to="/login" replace />} />
       <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
@@ -87,7 +95,11 @@ export function AppRoutes(): ReactElement {
           <Route path="leads" element={<LeadsPage />} />
           <Route path="knowledge" element={<KnowledgePage />} />
           <Route path="team" element={<TeamPage />} />
+          <Route path="assistant" element={<AssistantPage />} />
+          <Route path="copilot" element={<ActionStudioPage />} />
           <Route path="settings/business" element={<BusinessProfilePage />} />
+          <Route path="settings/channels" element={<ChannelsPage />} />
+          <Route path="settings/ai" element={<AiSettingsPage />} />
         </Route>
       </Route>
 

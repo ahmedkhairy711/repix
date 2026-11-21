@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Repix AI Copilot",
+  "version": "1.0.0",
+  "description": "Enterprise AI Copilot overlay for your CRM & ERP — supports centralized Google Workspace & Microsoft Intune managed policies.",
+  "permissions": ["storage"],
+  "storage": {
+    "managed_schema": "managed_schema.json"
+  },
+  "action": {
+    "default_title": "Repix AI Copilot",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
