@@ -9,6 +9,7 @@ import type { Env } from './config/env.validation.js';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
+  app.enableShutdownHooks();
   const logger = app.get(Logger);
   app.useLogger(logger);
 

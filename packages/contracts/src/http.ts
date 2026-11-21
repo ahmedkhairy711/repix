@@ -24,3 +24,15 @@ export interface HealthResponse {
   version: string;
   uptimeSeconds: number;
 }
+
+export type DependencyHealthStatus = 'ok' | 'down';
+
+export interface ReadinessResponse {
+  status: 'ok' | 'degraded';
+  version: string;
+  uptimeSeconds: number;
+  checks: {
+    database: DependencyHealthStatus;
+    redis: DependencyHealthStatus;
+  };
+}

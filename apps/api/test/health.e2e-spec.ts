@@ -26,4 +26,15 @@ describe('Health (e2e)', () => {
     const response = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
     expect(response.body).toMatchObject({ status: 'ok' });
   });
+
+  it('GET /api/v1/health/ready verifies live database and redis readiness', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/health/ready').expect(200);
+    expect(response.body).toMatchObject({
+      status: 'ok',
+      checks: {
+        database: 'ok',
+        redis: 'ok',
+      },
+    });
+  });
 });
