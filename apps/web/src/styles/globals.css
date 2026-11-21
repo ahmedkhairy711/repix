@@ -44,12 +44,6 @@
   --color-night-300: #a7a8ba;
   --color-night-50: #f8fafc;
 
-  /* Semantic status — state only, never branding */
-  --color-success: #22c55e;
-  --color-warning: #f59e0b;
-  --color-error: #ef4444;
-  --color-info: #3b82f6;
-
   /* Radius system (2027 direction) */
   --radius-2xs: 4px; /* small labels, tight controls */
   --radius-xs: 8px; /* inputs, compact controls */
@@ -90,10 +84,14 @@
   --muted-foreground: var(--color-slate-600);
   --accent: var(--color-lavender-100);
   --accent-foreground: var(--color-navy-950);
-  --destructive: var(--color-error);
-  --destructive-foreground: var(--color-ink);
+  --destructive: #b91c1c;
+  --destructive-foreground: var(--color-white);
+  --success: #166534;
+  --warning: #92400e;
+  --error: #b91c1c;
+  --info: #1d4ed8;
   --border: var(--color-warm-300);
-  --input: var(--color-warm-300);
+  --input: #8c8680;
   --ring: var(--color-purple-500);
   --sidebar: var(--color-navy-950);
   --sidebar-foreground: var(--color-white);
@@ -134,8 +132,14 @@
   --muted-foreground: var(--color-night-300);
   --accent: var(--color-navy-950);
   --accent-foreground: var(--color-night-50);
+  --destructive: #dc2626;
+  --destructive-foreground: var(--color-white);
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --info: #60a5fa;
   --border: var(--color-night-700);
-  --input: var(--color-night-700);
+  --input: #6b6d8f;
   --ring: var(--color-purple-300);
   --sidebar: var(--color-night-900);
   --sidebar-foreground: var(--color-night-50);
@@ -172,6 +176,10 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-info: var(--info);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

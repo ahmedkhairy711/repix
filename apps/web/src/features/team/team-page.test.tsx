@@ -280,7 +280,9 @@ describe('TeamPage, AcceptInvitationPage & Pending Onboarding Invites (003-team-
       </LocaleProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: /continue with google to accept/i }));
+    await user.click(
+      await screen.findByRole('button', { name: /continue with google to accept/i }),
+    );
     expect(startSpy).toHaveBeenCalledWith('en', `/invitations/accept?token=${token}`);
 
     unmount();

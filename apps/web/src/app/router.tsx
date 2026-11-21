@@ -1,22 +1,53 @@
-import type { ReactElement } from 'react';
+import { Suspense, lazy, type ReactElement } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { RepixMark } from '@/components/brand/repix-logo';
-import { LoginPage } from '@/features/auth/login-page';
 import { useAuth } from '@/features/auth/auth-provider';
-import { BusinessProfilePage } from '@/features/business/business-profile-page';
-import { ActionStudioPage } from '@/features/action-studio/action-studio-page';
-import { AiSettingsPage } from '@/features/ai-settings/ai-settings-page';
-import { AssistantPage } from '@/features/assistant/assistant-page';
-import { ChannelsPage } from '@/features/channels/channels-page';
-import { CopilotEmbedPage } from '@/features/copilot-embed/copilot-embed-page';
-import { InboxPage } from '@/features/inbox/inbox-page';
-import { KnowledgePage } from '@/features/knowledge/knowledge-page';
-import { LeadsPage } from '@/features/leads/leads-page';
-import { AcceptInvitationPage } from '@/features/team/accept-invitation-page';
-import { TeamPage } from '@/features/team/team-page';
+import { LoginPage } from '@/features/auth/login-page';
 import { CreateWorkspacePage } from '@/features/workspace/create-workspace-page';
 import { WorkspaceLayout, WorkspaceOverviewPage } from '@/features/workspace/workspace-shell-page';
 import { useLocale } from '@/lib/i18n/locale-provider';
+
+const AcceptInvitationPage = lazy(() =>
+  import('@/features/team/accept-invitation-page').then((m) => ({
+    default: m.AcceptInvitationPage,
+  })),
+);
+const CopilotEmbedPage = lazy(() =>
+  import('@/features/copilot-embed/copilot-embed-page').then((m) => ({
+    default: m.CopilotEmbedPage,
+  })),
+);
+const InboxPage = lazy(() =>
+  import('@/features/inbox/inbox-page').then((m) => ({ default: m.InboxPage })),
+);
+const LeadsPage = lazy(() =>
+  import('@/features/leads/leads-page').then((m) => ({ default: m.LeadsPage })),
+);
+const KnowledgePage = lazy(() =>
+  import('@/features/knowledge/knowledge-page').then((m) => ({ default: m.KnowledgePage })),
+);
+const TeamPage = lazy(() =>
+  import('@/features/team/team-page').then((m) => ({ default: m.TeamPage })),
+);
+const AssistantPage = lazy(() =>
+  import('@/features/assistant/assistant-page').then((m) => ({ default: m.AssistantPage })),
+);
+const ActionStudioPage = lazy(() =>
+  import('@/features/action-studio/action-studio-page').then((m) => ({
+    default: m.ActionStudioPage,
+  })),
+);
+const BusinessProfilePage = lazy(() =>
+  import('@/features/business/business-profile-page').then((m) => ({
+    default: m.BusinessProfilePage,
+  })),
+);
+const ChannelsPage = lazy(() =>
+  import('@/features/channels/channels-page').then((m) => ({ default: m.ChannelsPage })),
+);
+const AiSettingsPage = lazy(() =>
+  import('@/features/ai-settings/ai-settings-page').then((m) => ({ default: m.AiSettingsPage })),
+);
 
 function SessionBootstrapScreen(): ReactElement {
   const { t } = useLocale();
@@ -68,42 +99,44 @@ export function WorkspaceRequiredRoute(): ReactElement {
 
 export function AppRoutes(): ReactElement {
   return (
-    <Routes>
-      <Route element={<GuestRoute />}>
-        <Route path="/login" element={<LoginPage />} />
-      </Route>
-
-      {/* Public / session-aware team invitation acceptance route */}
-      <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
-
-      {/* Public isolated iframe route for the Embedded CRM Copilot Widget */}
-      <Route path="/embed/copilot" element={<CopilotEmbedPage />} />
-
-      {/* Legacy password auth routes redirect cleanly to Google Sign-In */}
-      <Route path="/register" element={<Navigate to="/login" replace />} />
-      <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
-      <Route path="/reset-password" element={<Navigate to="/login" replace />} />
-
-      <Route element={<ProtectedRoute />}>
-        <Route path="/onboarding/workspace" element={<CreateWorkspacePage />} />
-      </Route>
-
-      <Route element={<WorkspaceRequiredRoute />}>
-        <Route path="/app" element={<WorkspaceLayout />}>
-          <Route index element={<WorkspaceOverviewPage />} />
-          <Route path="inbox" element={<InboxPage />} />
-          <Route path="leads" element={<LeadsPage />} />
-          <Route path="knowledge" element={<KnowledgePage />} />
-          <Route path="team" element={<TeamPage />} />
-          <Route path="assistant" element={<AssistantPage />} />
-          <Route path="copilot" element={<ActionStudioPage />} />
-          <Route path="settings/business" element={<BusinessProfilePage />} />
-          <Route path="settings/channels" element={<ChannelsPage />} />
-          <Route path="settings/ai" element={<AiSettingsPage />} />
+    <Suspense fallback={<SessionBootstrapScreen />}>
+      <Routes>
+        <Route element={<GuestRoute />}>
+          <Route path="/login" element={<LoginPage />} />
         </Route>
-      </Route>
 
-      <Route path="*" element={<Navigate to="/app" replace />} />
-    </Routes>
+        {/* Public / session-aware team invitation acceptance route */}
+        <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
+
+        {/* Public isolated iframe route for the Embedded CRM Copilot Widget */}
+        <Route path="/embed/copilot" element={<CopilotEmbedPage />} />
+
+        {/* Legacy password auth routes redirect cleanly to Google Sign-In */}
+        <Route path="/register" element={<Navigate to="/login" replace />} />
+        <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
+        <Route path="/reset-password" element={<Navigate to="/login" replace />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="/onboarding/workspace" element={<CreateWorkspacePage />} />
+        </Route>
+
+        <Route element={<WorkspaceRequiredRoute />}>
+          <Route path="/app" element={<WorkspaceLayout />}>
+            <Route index element={<WorkspaceOverviewPage />} />
+            <Route path="inbox" element={<InboxPage />} />
+            <Route path="leads" element={<LeadsPage />} />
+            <Route path="knowledge" element={<KnowledgePage />} />
+            <Route path="team" element={<TeamPage />} />
+            <Route path="assistant" element={<AssistantPage />} />
+            <Route path="copilot" element={<ActionStudioPage />} />
+            <Route path="settings/business" element={<BusinessProfilePage />} />
+            <Route path="settings/channels" element={<ChannelsPage />} />
+            <Route path="settings/ai" element={<AiSettingsPage />} />
+          </Route>
+        </Route>
+
+        <Route path="*" element={<Navigate to="/app" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
