@@ -15,6 +15,13 @@ export const NodeEnv = {
 } as const;
 export type NodeEnv = (typeof NodeEnv)[keyof typeof NodeEnv];
 
+export const SessionCookieSameSite = {
+  Lax: 'lax',
+  None: 'none',
+} as const;
+export type SessionCookieSameSite =
+  (typeof SessionCookieSameSite)[keyof typeof SessionCookieSameSite];
+
 const DEFAULT_DEV_DATABASE_URL = 'postgresql://repix:repix@localhost:5433/repix?schema=public';
 const DEFAULT_DEV_OAUTH_STATE_SECRET = 'repix-local-dev-oauth-state-secret-key-2026';
 const DEFAULT_DEV_GOOGLE_CALLBACK_URL = 'http://localhost:3000/api/v1/auth/google/callback';
@@ -35,7 +42,10 @@ export interface Env {
   CORS_ORIGINS: string[];
   DATABASE_URL: string;
   SESSION_COOKIE_NAME: string;
+  SESSION_COOKIE_SAME_SITE: SessionCookieSameSite;
+  SESSION_COOKIE_DOMAIN: string;
   SESSION_TTL_DAYS: number;
+  TRUST_PROXY: boolean;
   WEB_APP_URL: string;
   OAUTH_STATE_SECRET: string;
   GOOGLE_CLIENT_ID: string;
@@ -60,6 +70,8 @@ export interface Env {
   RESEND_API_KEY: string;
   MAIL_FROM: string;
   RESEND_API_URL: string;
+  /** Optional Sentry DSN for unhandled 5xx error reporting. */
+  SENTRY_DSN: string;
 }
 
 function parseAiProvider(value: unknown): AiProviderId | null {
@@ -84,6 +96,34 @@ function parseNodeEnv(value: unknown): NodeEnv | null {
       return candidate;
     default:
       return null;
+  }
+}
+
+function parseBooleanFlag(value: unknown): boolean {
+  return value === true || (typeof value === 'string' && value.trim().toLowerCase() === 'true');
+}
+
+function parseSessionCookieSameSite(value: unknown): SessionCookieSameSite | null {
+  const candidate =
+    typeof value === 'string' && value.trim().length > 0
+      ? value.trim().toLowerCase()
+      : SessionCookieSameSite.Lax;
+  switch (candidate) {
+    case SessionCookieSameSite.Lax:
+    case SessionCookieSameSite.None:
+      return candidate;
+    default:
+      return null;
+  }
+}
+
+function isValidSentryDsn(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    const projectId = parsed.pathname.replace(/^\/+/, '');
+    return parsed.protocol === 'https:' && parsed.username.length > 0 && /^\d+$/.test(projectId);
+  } catch {
+    return false;
   }
 }
 
@@ -137,10 +177,28 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       ? raw.SESSION_COOKIE_NAME.trim()
       : 'repix_session';
 
+  const sessionCookieSameSite = parseSessionCookieSameSite(raw.SESSION_COOKIE_SAME_SITE);
+  if (sessionCookieSameSite === null) {
+    errors.push('SESSION_COOKIE_SAME_SITE must be either lax or none');
+  } else if (sessionCookieSameSite === SessionCookieSameSite.None && !isProd) {
+    errors.push('SESSION_COOKIE_SAME_SITE=none requires NODE_ENV=production (HTTPS)');
+  }
+
+  const sessionCookieDomain =
+    typeof raw.SESSION_COOKIE_DOMAIN === 'string' ? raw.SESSION_COOKIE_DOMAIN.trim() : '';
+  if (
+    sessionCookieDomain.length > 0 &&
+    (/[\s/]/.test(sessionCookieDomain) || sessionCookieDomain.includes(':'))
+  ) {
+    errors.push('SESSION_COOKIE_DOMAIN must be a bare hostname such as .repix.ai');
+  }
+
   const sessionTtlDays = Number(raw.SESSION_TTL_DAYS ?? 30);
   if (!Number.isInteger(sessionTtlDays) || sessionTtlDays < 1 || sessionTtlDays > 90) {
     errors.push('SESSION_TTL_DAYS must be an integer between 1 and 90');
   }
+
+  const trustProxy = parseBooleanFlag(raw.TRUST_PROXY);
 
   const webAppUrl =
     typeof raw.WEB_APP_URL === 'string' && raw.WEB_APP_URL.trim().length > 0
@@ -244,10 +302,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const aiAnthropicApiKey =
     typeof raw.AI_ANTHROPIC_API_KEY === 'string' ? raw.AI_ANTHROPIC_API_KEY.trim() : '';
 
-  const allowLocalDevEgress =
-    raw.ALLOW_LOCAL_DEV_EGRESS === true ||
-    (typeof raw.ALLOW_LOCAL_DEV_EGRESS === 'string' &&
-      raw.ALLOW_LOCAL_DEV_EGRESS.trim().toLowerCase() === 'true');
+  const allowLocalDevEgress = parseBooleanFlag(raw.ALLOW_LOCAL_DEV_EGRESS);
   if (isProd && allowLocalDevEgress) {
     errors.push('ALLOW_LOCAL_DEV_EGRESS cannot be enabled in production');
   }
@@ -270,7 +325,17 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push('RESEND_API_URL must start with http:// or https://');
   }
 
-  if (errors.length > 0 || nodeEnv === null || aiDefaultProvider === null) {
+  const sentryDsn = typeof raw.SENTRY_DSN === 'string' ? raw.SENTRY_DSN.trim() : '';
+  if (sentryDsn.length > 0 && !isValidSentryDsn(sentryDsn)) {
+    errors.push('SENTRY_DSN must be a valid https://<key>@<host>/<projectId> Sentry DSN');
+  }
+
+  if (
+    errors.length > 0 ||
+    nodeEnv === null ||
+    aiDefaultProvider === null ||
+    sessionCookieSameSite === null
+  ) {
     throw new Error(`Invalid environment configuration:\n- ${errors.join('\n- ')}`);
   }
 
@@ -280,7 +345,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     CORS_ORIGINS: corsOrigins,
     DATABASE_URL: databaseUrl,
     SESSION_COOKIE_NAME: sessionCookieName,
+    SESSION_COOKIE_SAME_SITE: sessionCookieSameSite,
+    SESSION_COOKIE_DOMAIN: sessionCookieDomain,
     SESSION_TTL_DAYS: sessionTtlDays,
+    TRUST_PROXY: trustProxy,
     WEB_APP_URL: webAppUrl,
     OAUTH_STATE_SECRET: oauthStateSecret,
     GOOGLE_CLIENT_ID: googleClientId,
@@ -301,5 +369,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     RESEND_API_KEY: resendApiKey,
     MAIL_FROM: mailFrom,
     RESEND_API_URL: resendApiUrl,
+    SENTRY_DSN: sentryDsn,
   };
 }

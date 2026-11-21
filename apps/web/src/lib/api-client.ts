@@ -1,7 +1,7 @@
 import type { ApiErrorBody } from '@repix/contracts';
 
 const rawEnvBaseUrl: unknown = import.meta.env.VITE_API_BASE_URL;
-const BASE_URL = typeof rawEnvBaseUrl === 'string' ? rawEnvBaseUrl : '';
+const BASE_URL = typeof rawEnvBaseUrl === 'string' ? rawEnvBaseUrl.trim().replace(/\/+$/, '') : '';
 
 export function resolveApiUrl(path: string): string {
   return `${BASE_URL}${path}`;

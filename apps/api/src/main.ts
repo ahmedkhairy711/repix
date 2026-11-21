@@ -19,6 +19,9 @@ async function bootstrap(): Promise<void> {
   configureApp(app, config.get('CORS_ORIGINS', { infer: true }), {
     enableOpenApi: nodeEnv !== NodeEnv.Production,
     sessionCookieName: config.get('SESSION_COOKIE_NAME', { infer: true }),
+    trustProxy: config.get('TRUST_PROXY', { infer: true }),
+    sentryDsn: config.get('SENTRY_DSN', { infer: true }),
+    nodeEnv,
   });
 
   const port = config.get('PORT', { infer: true });

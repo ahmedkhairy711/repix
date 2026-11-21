@@ -6,10 +6,25 @@ import {
   ApiExceptionFilter,
   buildValidationException,
 } from './common/filters/api-exception.filter.js';
+import { SentryReporter } from './common/logging/sentry-reporter.js';
+import { NodeEnv } from './config/env.validation.js';
 
 export interface ConfigureAppOptions {
   enableOpenApi?: boolean;
   sessionCookieName?: string;
+  trustProxy?: boolean;
+  sentryDsn?: string;
+  nodeEnv?: NodeEnv;
+}
+
+interface TrustProxyConfigurable {
+  set(setting: string, val: unknown): unknown;
+}
+
+function hasExpressSet(value: unknown): value is TrustProxyConfigurable {
+  return (
+    typeof value === 'object' && value !== null && 'set' in value && typeof value.set === 'function'
+  );
 }
 
 /**
@@ -23,13 +38,19 @@ export function configureApp(
   corsOrigins: string[],
   options: ConfigureAppOptions = {},
 ): void {
+  if (options.trustProxy) {
+    const httpInstance: unknown = app.getHttpAdapter().getInstance();
+    if (hasExpressSet(httpInstance)) {
+      httpInstance.set('trust proxy', 1);
+    }
+  }
   app.use(cookieParser());
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.enableCors({
     origin: corsOrigins,
     credentials: true,
-    allowedHeaders: ['Content-Type', 'X-Repix-Client', 'X-Request-Id'],
+    allowedHeaders: ['Accept', 'Content-Type', 'X-Repix-Client', 'X-Request-Id'],
     exposedHeaders: ['X-Request-Id'],
   });
   app.useGlobalPipes(
@@ -40,7 +61,11 @@ export function configureApp(
       exceptionFactory: buildValidationException,
     }),
   );
-  app.useGlobalFilters(new ApiExceptionFilter());
+  const sentryReporter = new SentryReporter(
+    options.sentryDsn ?? '',
+    options.nodeEnv ?? NodeEnv.Development,
+  );
+  app.useGlobalFilters(new ApiExceptionFilter(sentryReporter));
 
   if (options.enableOpenApi) {
     const cookieName = options.sessionCookieName ?? 'repix_session';

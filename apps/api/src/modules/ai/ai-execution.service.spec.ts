@@ -33,7 +33,10 @@ async function createHarness() {
     CORS_ORIGINS: [],
     DATABASE_URL: 'postgresql://repix:repix@localhost:5433/repix',
     SESSION_COOKIE_NAME: 'repix_session',
+    SESSION_COOKIE_SAME_SITE: 'lax',
+    SESSION_COOKIE_DOMAIN: '',
     SESSION_TTL_DAYS: 30,
+    TRUST_PROXY: false,
     WEB_APP_URL: 'http://localhost:5173',
     OAUTH_STATE_SECRET: 'unit-test-oauth-state-secret-min-32-chars!',
     GOOGLE_CLIENT_ID: '',
@@ -54,6 +57,7 @@ async function createHarness() {
     RESEND_API_KEY: '',
     MAIL_FROM: 'Repix <no-reply@repix.ai>',
     RESEND_API_URL: 'https://api.resend.com/emails',
+    SENTRY_DSN: '',
   };
 
   const moduleRef = await Test.createTestingModule({

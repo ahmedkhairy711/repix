@@ -1,5 +1,6 @@
 import type { InboxRealtimeEvent } from '@repix/contracts';
 import { useEffect, useRef } from 'react';
+import { resolveApiUrl } from '@/lib/api-client';
 import { announceInboxRead } from './use-unread-conversations';
 
 function isInboxEvent(value: unknown): value is InboxRealtimeEvent {
@@ -33,7 +34,9 @@ export function useInboxEvents(
       return undefined;
     }
 
-    const url = `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/conversations/events`;
+    const url = resolveApiUrl(
+      `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/conversations/events`,
+    );
     const source = new EventSource(url, { withCredentials: true });
 
     const handleMessage = (raw: MessageEvent<string>): void => {

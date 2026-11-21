@@ -12,6 +12,7 @@ import { ThrottlerException } from '@nestjs/throttler';
 import { AuthErrorCode } from '@repix/contracts';
 import type { ApiErrorBody } from '@repix/contracts';
 import type { Request, Response } from 'express';
+import type { SentryReporter } from '../logging/sentry-reporter.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -89,6 +90,8 @@ function defaultCodeForStatus(status: number): string {
 export class ApiExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(ApiExceptionFilter.name);
 
+  constructor(private readonly sentryReporter?: SentryReporter) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const res = ctx.getResponse<Response>();
@@ -143,6 +146,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
       exception instanceof Error ? exception.message : 'Unhandled server exception',
       exception instanceof Error ? exception.stack : undefined,
     );
+    this.sentryReporter?.reportException(exception, {
+      requestId,
+      method: req.method,
+      path: req.path,
+    });
 
     const body: ApiErrorBody = {
       code: AuthErrorCode.InternalError,

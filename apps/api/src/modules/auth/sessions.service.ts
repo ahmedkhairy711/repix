@@ -5,7 +5,7 @@ import { generateOpaqueToken, hashOpaqueToken } from '../../common/crypto/crypto
 import type { AuthenticatedSessionContext } from '../../common/decorators/auth.decorators.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { NodeEnv } from '../../config/env.validation.js';
-import type { Env } from '../../config/env.validation.js';
+import type { Env, SessionCookieSameSite } from '../../config/env.validation.js';
 import type { Prisma, Session } from '../../generated/prisma/client.js';
 
 export interface CreateSessionInput {
@@ -27,6 +27,8 @@ function isCookieMap(value: unknown): value is Record<string, unknown> {
 @Injectable()
 export class SessionsService {
   private readonly cookieName: string;
+  private readonly cookieSameSite: SessionCookieSameSite;
+  private readonly cookieDomain: string;
   private readonly sessionTtlMs: number;
   private readonly isProduction: boolean;
 
@@ -35,6 +37,8 @@ export class SessionsService {
     configService: ConfigService<Env, true>,
   ) {
     this.cookieName = configService.get('SESSION_COOKIE_NAME', { infer: true });
+    this.cookieSameSite = configService.get('SESSION_COOKIE_SAME_SITE', { infer: true });
+    this.cookieDomain = configService.get('SESSION_COOKIE_DOMAIN', { infer: true });
     const ttlDays = configService.get('SESSION_TTL_DAYS', { infer: true });
     this.sessionTtlMs = ttlDays * 24 * 60 * 60 * 1000;
     this.isProduction = configService.get('NODE_ENV', { infer: true }) === NodeEnv.Production;
@@ -43,9 +47,10 @@ export class SessionsService {
   private baseCookieOptions(): CookieOptions {
     return {
       httpOnly: true,
-      sameSite: 'lax',
-      secure: this.isProduction,
+      sameSite: this.cookieSameSite,
+      secure: this.isProduction || this.cookieSameSite === 'none',
       path: '/api',
+      ...(this.cookieDomain.length > 0 ? { domain: this.cookieDomain } : {}),
     };
   }
 
