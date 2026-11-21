@@ -8,7 +8,10 @@ describe('validateEnv', () => {
       CORS_ORIGINS: [],
       DATABASE_URL: 'postgresql://repix:repix@localhost:5433/repix?schema=public',
       SESSION_COOKIE_NAME: 'repix_session',
+      SESSION_COOKIE_SAME_SITE: 'lax',
+      SESSION_COOKIE_DOMAIN: '',
       SESSION_TTL_DAYS: 30,
+      TRUST_PROXY: false,
       WEB_APP_URL: 'http://localhost:5173',
       OAUTH_STATE_SECRET: 'repix-local-dev-oauth-state-secret-key-2026',
       GOOGLE_CLIENT_ID: '',
@@ -31,6 +34,7 @@ describe('validateEnv', () => {
       RESEND_API_KEY: '',
       MAIL_FROM: 'Repix <no-reply@repix.ai>',
       RESEND_API_URL: 'https://api.resend.com/emails',
+      SENTRY_DSN: '',
     });
   });
 
@@ -123,6 +127,28 @@ describe('validateEnv', () => {
     });
     expect(env.RESEND_API_KEY).toBe('re_live_example');
     expect(env.MAIL_FROM).toBe('Repix Team <hello@repix.ai>');
+  });
+
+  it('validates cross-origin cookie, trust proxy, and Sentry DSN settings', () => {
+    expect(() => validateEnv({ SESSION_COOKIE_SAME_SITE: 'strict' })).toThrow(
+      /SESSION_COOKIE_SAME_SITE/,
+    );
+    expect(() => validateEnv({ SESSION_COOKIE_SAME_SITE: 'none' })).toThrow(
+      /SESSION_COOKIE_SAME_SITE=none requires NODE_ENV=production/,
+    );
+    expect(() => validateEnv({ SESSION_COOKIE_DOMAIN: 'https://repix.ai' })).toThrow(
+      /SESSION_COOKIE_DOMAIN/,
+    );
+    expect(() => validateEnv({ SENTRY_DSN: 'http://key@sentry.io/123' })).toThrow(/SENTRY_DSN/);
+
+    const env = validateEnv({
+      TRUST_PROXY: 'true',
+      SESSION_COOKIE_DOMAIN: '.repix.ai',
+      SENTRY_DSN: 'https://abc123@o1.ingest.sentry.io/456789',
+    });
+    expect(env.TRUST_PROXY).toBe(true);
+    expect(env.SESSION_COOKIE_DOMAIN).toBe('.repix.ai');
+    expect(env.SENTRY_DSN).toBe('https://abc123@o1.ingest.sentry.io/456789');
   });
 
   it('fails fast on invalid values', () => {

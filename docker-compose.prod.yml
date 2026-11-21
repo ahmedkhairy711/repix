@@ -66,7 +66,10 @@ services:
       WEB_APP_URL: ${WEB_APP_URL:?WEB_APP_URL is required}
       CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required}
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-repix_session}
+      SESSION_COOKIE_SAME_SITE: ${SESSION_COOKIE_SAME_SITE:-lax}
+      SESSION_COOKIE_DOMAIN: ${SESSION_COOKIE_DOMAIN:-}
       SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
       OAUTH_STATE_SECRET: ${OAUTH_STATE_SECRET:?OAUTH_STATE_SECRET is required}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is required}
@@ -84,6 +87,7 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-Repix <no-reply@repix.ai>}
       RESEND_API_URL: ${RESEND_API_URL:-https://api.resend.com/emails}
+      SENTRY_DSN: ${SENTRY_DSN:-}
 
   web:
     build:
