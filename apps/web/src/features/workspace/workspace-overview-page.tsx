@@ -23,6 +23,7 @@ import { ProgressBar } from '@/components/ui/progress-bar';
 import { useAuth } from '@/features/auth/auth-provider';
 import { OpenStatusLabel } from '@/features/business/open-status-label';
 import { useOnboardingStatus } from '@/features/business/use-onboarding-status';
+import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
 import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import type { MessageKey } from '@/lib/i18n/messages';
@@ -59,7 +60,7 @@ const STEP_META: Record<OnboardingStepKey, StepMeta> = {
     titleKey: 'stepChannelsTitle',
     descKey: 'stepChannelsDesc',
     icon: ChatRoundDotsIcon,
-    to: '/app/channels',
+    to: '/app/settings/channels',
   },
   knowledge: {
     titleKey: 'stepKnowledgeTitle',
@@ -101,13 +102,23 @@ function OverviewContent({
   const { status, failed } = useOnboardingStatus(workspace.id);
 
   const canEdit = workspace.role === TenantRole.Owner || workspace.role === TenantRole.Admin;
-  const nextStep = status?.steps.find((step) => step.status === 'todo');
-  const isComplete = status !== null && status.doneCount === status.availableCount;
+  const visibleSteps = status
+    ? status.steps.filter((step) => MESSAGING_CHANNELS_ENABLED || step.key !== 'channels')
+    : [];
+  const availableCount = status
+    ? MESSAGING_CHANNELS_ENABLED
+      ? status.availableCount
+      : visibleSteps.filter((step) => step.status !== 'coming_soon').length
+    : 0;
+  const doneCount = status
+    ? MESSAGING_CHANNELS_ENABLED
+      ? status.doneCount
+      : visibleSteps.filter((step) => step.status === 'done').length
+    : 0;
+  const nextStep = visibleSteps.find((step) => step.status === 'todo');
+  const isComplete = status !== null && doneCount === availableCount;
   const nextMeta = nextStep ? STEP_META[nextStep.key] : null;
-  const progressPercent =
-    status && status.availableCount > 0
-      ? Math.round((status.doneCount / status.availableCount) * 100)
-      : 0;
+  const progressPercent = availableCount > 0 ? Math.round((doneCount / availableCount) * 100) : 0;
 
   return (
     <div className="space-y-4">
@@ -167,15 +178,11 @@ function OverviewContent({
           </CardHeader>
           {status ? (
             <div className="mt-3 space-y-2">
-              <ProgressBar
-                value={status.doneCount}
-                max={status.availableCount}
-                label={t('onboardingHeading')}
-              />
+              <ProgressBar value={doneCount} max={availableCount} label={t('onboardingHeading')} />
               <p className="text-xs text-muted-foreground tabular-nums">
                 {t('onboardingProgress')
-                  .replace('{done}', String(status.doneCount))
-                  .replace('{total}', String(status.availableCount))}
+                  .replace('{done}', String(doneCount))
+                  .replace('{total}', String(availableCount))}
               </p>
             </div>
           ) : null}
@@ -202,10 +209,10 @@ function OverviewContent({
             </div>
           ) : (
             <ol className="repix-enter-list mt-5">
-              {status.steps.map((step, index) => {
+              {visibleSteps.map((step, index) => {
                 const meta = STEP_META[step.key];
                 const isNext = step.key === nextStep?.key;
-                const isLast = index === status.steps.length - 1;
+                const isLast = index === visibleSteps.length - 1;
                 const Icon = meta.icon;
                 return (
                   <li key={step.key} className="relative flex gap-4 pb-6 last:pb-0">

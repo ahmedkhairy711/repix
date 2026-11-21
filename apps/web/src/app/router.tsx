@@ -5,6 +5,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { LoginPage } from '@/features/auth/login-page';
 import { CreateWorkspacePage } from '@/features/workspace/create-workspace-page';
 import { WorkspaceLayout, WorkspaceOverviewPage } from '@/features/workspace/workspace-shell-page';
+import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
 import { useLocale } from '@/lib/i18n/locale-provider';
 
 const AcceptInvitationPage = lazy(() =>
@@ -135,14 +136,41 @@ export function AppRoutes(): ReactElement {
         <Route element={<WorkspaceRequiredRoute />}>
           <Route path="/app" element={<WorkspaceLayout />}>
             <Route index element={<WorkspaceOverviewPage />} />
-            <Route path="inbox" element={<InboxPage />} />
-            <Route path="leads" element={<LeadsPage />} />
+            <Route
+              path="inbox"
+              element={
+                MESSAGING_CHANNELS_ENABLED ? (
+                  <InboxPage />
+                ) : (
+                  <Navigate to="/app/assistant" replace />
+                )
+              }
+            />
+            <Route
+              path="leads"
+              element={
+                MESSAGING_CHANNELS_ENABLED ? (
+                  <LeadsPage />
+                ) : (
+                  <Navigate to="/app/assistant" replace />
+                )
+              }
+            />
             <Route path="knowledge" element={<KnowledgePage />} />
             <Route path="team" element={<TeamPage />} />
             <Route path="assistant" element={<AssistantPage />} />
             <Route path="copilot" element={<ActionStudioPage />} />
             <Route path="settings/business" element={<BusinessProfilePage />} />
-            <Route path="settings/channels" element={<ChannelsPage />} />
+            <Route
+              path="settings/channels"
+              element={
+                MESSAGING_CHANNELS_ENABLED ? (
+                  <ChannelsPage />
+                ) : (
+                  <Navigate to="/app/assistant" replace />
+                )
+              }
+            />
             <Route path="settings/ai" element={<AiSettingsPage />} />
           </Route>
         </Route>
