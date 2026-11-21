@@ -1,3 +1,4 @@
+import { TenantRole } from '@repix/contracts';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { RepixMark } from '@/components/brand/repix-logo';
@@ -7,6 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FlipFadeText } from '@/components/ui/flip-fade-text';
 import {
+  ArrowRightIcon,
   BoltIcon,
   CheckCircleIcon,
   NotebookBookmarkIcon,
@@ -22,15 +24,43 @@ import {
   localizeFieldLabel,
 } from '@/features/copilot-embed/copilot-field-format';
 import { CopilotMarkdown } from '@/features/copilot-embed/copilot-markdown';
+import { SeedSampleButton } from '@/features/knowledge/seed-sample-button';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { WORKSPACE_KNOWLEDGE_SYSTEM_ID, useAssistantPortal } from './use-assistant-portal';
+
+function AssistantSkeleton(): ReactElement {
+  return (
+    <div aria-hidden="true" className="mx-auto flex h-full max-w-4xl flex-col gap-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-2">
+          <div className="repix-skeleton h-7 w-52" />
+          <div className="repix-skeleton h-4 w-80 max-w-full" />
+        </div>
+        <div className="repix-skeleton h-9 w-56" />
+      </div>
+      <Card className="flex min-h-[28rem] flex-1 flex-col justify-between p-4">
+        <div className="space-y-4">
+          <div className="ms-auto repix-skeleton h-10 w-48 rounded-md" />
+          <div className="repix-skeleton h-24 w-3/4 rounded-md" />
+          <div className="repix-skeleton h-16 w-2/3 rounded-md" />
+        </div>
+        <div className="flex items-center gap-2 border-t border-border/60 pt-3">
+          <div className="repix-skeleton h-11 flex-1" />
+          <div className="repix-skeleton h-10 w-24" />
+        </div>
+      </Card>
+    </div>
+  );
+}
 
 export function AssistantPage(): ReactElement {
   const { session } = useAuth();
   const { locale, t } = useLocale();
   const workspace = session?.activeWorkspace ?? null;
+  const canManage = workspace?.role === TenantRole.Owner || workspace?.role === TenantRole.Admin;
   const [prompt, setPrompt] = useState('');
+  const [seedNotice, setSeedNotice] = useState<string | null>(null);
 
   const portal = useAssistantPortal(workspace?.id ?? null);
 
@@ -38,16 +68,12 @@ export function AssistantPage(): ReactElement {
     event.preventDefault();
     const text = prompt;
     setPrompt('');
+    setSeedNotice(null);
     await portal.sendPromptText(text);
   };
 
   if (portal.loading) {
-    return (
-      <div className="flex min-h-64 items-center justify-center gap-3">
-        <Spinner />
-        <span className="text-sm text-muted-foreground">{t('assistantLoading')}</span>
-      </div>
-    );
+    return <AssistantSkeleton />;
   }
 
   const selectorOptions = [
@@ -94,6 +120,7 @@ export function AssistantPage(): ReactElement {
       </header>
 
       {portal.loadError ? <Alert variant="error">{t('assistantLoadError')}</Alert> : null}
+      {seedNotice ? <Alert variant="success">{seedNotice}</Alert> : null}
       {portal.errorMsg ? (
         <Alert variant="error">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -218,16 +245,60 @@ export function AssistantPage(): ReactElement {
                     )}
 
                     {msg.citations && msg.citations.length > 0 ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                           <NotebookBookmarkIcon aria-hidden="true" className="size-3" />
                           <span>{t('assistantKnowledgeCitationsLabel')}</span>
                         </span>
                         {msg.citations.map((citation) => (
-                          <Badge key={citation.id} variant="outline" className="text-[11px]">
+                          <Link
+                            key={citation.id}
+                            to={
+                              citation.type === 'profile'
+                                ? '/app/settings/business'
+                                : '/app/knowledge'
+                            }
+                            className="inline-flex items-center rounded-pill border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                          >
                             {citation.title}
-                          </Badge>
+                          </Link>
                         ))}
+                      </div>
+                    ) : null}
+
+                    {msg.actions && msg.actions.length > 0 ? (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
+                        {msg.actions.map((action) => (
+                          <Link
+                            key={`${action.to}:${action.label}`}
+                            to={action.to}
+                            className={buttonVariants({
+                              variant: action.variant === 'primary' ? 'primary' : 'outline',
+                              size: 'sm',
+                            })}
+                          >
+                            <span>{action.label}</span>
+                            <ArrowRightIcon
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0 rtl:-scale-x-100"
+                            />
+                          </Link>
+                        ))}
+                        {msg.grounded === false && canManage && workspace ? (
+                          <SeedSampleButton
+                            workspaceId={workspace.id}
+                            label={t('seedSampleAssistantButton')}
+                            variant="outline"
+                            onSeeded={(count, skipped) => {
+                              setSeedNotice(
+                                skipped
+                                  ? t('seedSampleAlreadyReady')
+                                  : t('seedSampleSuccess').replace('{count}', String(count)),
+                              );
+                            }}
+                            onError={(err) => setSeedNotice(err)}
+                          />
+                        ) : null}
                       </div>
                     ) : null}
 

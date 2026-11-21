@@ -153,6 +153,13 @@ export const copilotEn = {
   loginTrustIsolation: 'Tenant-isolated data',
   loginTrustApprovals: 'Role-based approvals',
   loginTrustBilingual: 'Native Arabic & English',
+  seedSampleButton: 'Load sample data (4 entries)',
+  seedSampleAssistantButton: 'Load sample data & try now',
+  seedSampleLoading: 'Adding sample entries…',
+  seedSampleDone: 'Added 4 approved sample entries. You can now test Repix AI Assistant!',
+  seedSampleSuccess: 'Added {count} approved sample entries. You can ask Repix AI right now!',
+  seedSampleAlreadyReady: 'Your workspace already has approved knowledge ready to use.',
+  seedSampleError: 'Could not add sample entries. Please try again.',
 } as const;
 
 export const copilotAr: Record<keyof typeof copilotEn, string> = {
@@ -308,4 +315,11 @@ export const copilotAr: Record<keyof typeof copilotEn, string> = {
   loginTrustIsolation: 'عزل تام لبيانات كل شركة',
   loginTrustApprovals: 'صلاحيات وموافقات مديرين',
   loginTrustBilingual: 'عربي وإنجليزي بالكامل',
+  seedSampleButton: 'تعبئة بيانات تجريبية جاهزة (4 عناصر)',
+  seedSampleAssistantButton: 'تعبئة بيانات تجريبية والتجربة الآن',
+  seedSampleLoading: 'جارٍ إضافة البيانات التجريبية…',
+  seedSampleDone: 'تمت إضافة 4 عناصر تجريبية معتمدة. يمكنك تجربة مساعد Repix الذكي الآن!',
+  seedSampleSuccess: 'تمت إضافة {count} عناصر تجريبية معتمدة. يمكنك سؤال مساعد Repix الآن مباشرة!',
+  seedSampleAlreadyReady: 'مساحة عملك تحتوي بالفعل على عناصر معتمدة جاهزة للاستخدام.',
+  seedSampleError: 'تعذّر إضافة البيانات التجريبية. حاول مرة أخرى.',
 };

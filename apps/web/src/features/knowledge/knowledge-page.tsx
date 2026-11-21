@@ -29,6 +29,7 @@ import {
   entryTitle,
 } from './knowledge-labels';
 import { QuestionPreview } from './question-preview';
+import { SeedSampleButton } from './seed-sample-button';
 
 type StateFilter = 'active' | KnowledgeEntryState;
 
@@ -299,6 +300,19 @@ function KnowledgeContent({
                     <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
                       {canEdit ? t(meta.emptyKey) : t('knowledgeEmptyAgent')}
                     </p>
+                    {canEdit && ready.list.counts.active === 0 ? (
+                      <div className="mt-4 flex justify-center">
+                        <SeedSampleButton
+                          workspaceId={workspaceId}
+                          variant="primary"
+                          onSeeded={(_createdCount, skipped) => {
+                            setNotice(skipped ? 'seedSampleAlreadyReady' : 'seedSampleDone');
+                            reload();
+                          }}
+                          onError={() => setNotice('seedSampleError')}
+                        />
+                      </div>
+                    ) : null}
                   </>
                 )}
               </div>

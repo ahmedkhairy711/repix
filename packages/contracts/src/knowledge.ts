@@ -202,3 +202,8 @@ export interface KnowledgePreviewDto {
   /** Approved closures active today or within `KNOWLEDGE_PREVIEW_CLOSURE_DAYS`. */
   closures: KnowledgeEntryDto[];
 }
+
+export interface SeedSampleKnowledgeResultDto {
+  createdCount: number;
+  skipped: boolean;
+}

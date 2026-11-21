@@ -179,13 +179,47 @@ describe('AssistantPage (024-copilot-enterprise-deployment)', () => {
     await waitFor(() => {
       expect(screen.getByText('Our consultation fee is 300 EGP.')).toBeInTheDocument();
     });
-    expect(screen.getByText('Consultation Fee FAQ')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Consultation Fee FAQ' })).toHaveAttribute(
+      'href',
+      '/app/knowledge',
+    );
     expect(knowledgeSpy).toHaveBeenCalledWith(
       'ws-1',
       expect.objectContaining({
         message: 'Summarize our approved services and prices',
         locale: 'en',
       }),
+    );
+  });
+
+  it('renders clickable screen redirect links when workspace knowledge is empty', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(assistantApi, 'listSystems').mockResolvedValue([]);
+    vi.spyOn(assistantApi, 'sendKnowledgeChat').mockResolvedValue({
+      reply: 'Hello! Add knowledge to get started.',
+      citations: [],
+      actions: [
+        { label: 'Open Knowledge Base', to: '/app/knowledge', variant: 'primary' },
+        { label: 'Connect CRM', to: '/app/copilot', variant: 'outline' },
+      ],
+      grounded: false,
+      provider: null,
+      model: null,
+    });
+
+    renderAssistant();
+
+    const input = await screen.findByPlaceholderText(/Ask Repix Assistant/i);
+    await user.type(input, 'Good morning');
+    await user.click(screen.getByRole('button', { name: /Send/i }));
+
+    expect(await screen.findByRole('link', { name: /Open Knowledge Base/i })).toHaveAttribute(
+      'href',
+      '/app/knowledge',
+    );
+    expect(screen.getByRole('link', { name: /Connect CRM/i })).toHaveAttribute(
+      'href',
+      '/app/copilot',
     );
   });
 });

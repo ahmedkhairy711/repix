@@ -237,7 +237,7 @@ export function AgentPipelineCard({
           isDark ? 'border-white/10 text-slate-300' : 'border-border/70 text-muted-foreground',
         )}
       >
-        <span className="size-1.5 shrink-0 rounded-full bg-emerald-400/90" />
+        <span className="size-1.5 shrink-0 rounded-full bg-success" />
         <span className="truncate font-normal">{stepCaptionMap[step]}</span>
       </div>
     </div>

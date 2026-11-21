@@ -333,5 +333,34 @@ describe('Standalone Copilot Portal Session (024-copilot-enterprise-deployment) 
     const tenantBBody: WorkspaceKnowledgeChatResponseDto = tenantBRes.body;
     expect(tenantBBody.grounded).toBe(false);
     expect(tenantBBody.citations).toEqual([]);
+    expect(tenantBBody.actions?.map((a) => a.to)).toEqual([
+      '/app/knowledge',
+      '/app/settings/business',
+      '/app/copilot',
+    ]);
+
+    // 1-Click Sample Knowledge Seeder: seeds 4 approved entries, idempotent, blocks cross-tenant
+    const seedRes = await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantB.workspace.id}/knowledge/seed-sample`)
+      .set('Cookie', tenantB.cookie)
+      .set(CSRF_HEADER)
+      .send({})
+      .expect(200);
+    expect(seedRes.body).toEqual({ createdCount: 4, skipped: false });
+
+    const seedAgainRes = await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantB.workspace.id}/knowledge/seed-sample`)
+      .set('Cookie', tenantB.cookie)
+      .set(CSRF_HEADER)
+      .send({})
+      .expect(200);
+    expect(seedAgainRes.body).toEqual({ createdCount: 0, skipped: true });
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantA.workspace.id}/knowledge/seed-sample`)
+      .set('Cookie', tenantB.cookie)
+      .set(CSRF_HEADER)
+      .send({})
+      .expect(403);
   });
 });

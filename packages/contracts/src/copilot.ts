@@ -212,9 +212,16 @@ export interface WorkspaceKnowledgeCitationDto {
   type: 'service' | 'faq' | 'policy' | 'branch' | 'closure' | 'profile';
 }
 
+export interface WorkspaceKnowledgeActionLinkDto {
+  label: string;
+  to: string;
+  variant?: 'primary' | 'outline';
+}
+
 export interface WorkspaceKnowledgeChatResponseDto {
   reply: string;
   citations: WorkspaceKnowledgeCitationDto[];
+  actions?: WorkspaceKnowledgeActionLinkDto[];
   grounded: boolean;
   provider: string | null;
   model: string | null;

@@ -135,7 +135,7 @@ export function QuickStartJourneyCard({
                     className={cn(
                       'inline-flex size-8 items-center justify-center rounded-sm',
                       step.done
-                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        ? 'bg-success/15 text-success'
                         : step.featured
                           ? 'bg-primary text-primary-foreground'
                           : 'bg-muted text-foreground',

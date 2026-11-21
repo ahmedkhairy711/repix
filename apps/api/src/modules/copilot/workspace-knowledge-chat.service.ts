@@ -3,6 +3,7 @@ import {
   AiFeatureSource,
   type KnowledgeEntryDto,
   type ServicePrice,
+  type WorkspaceKnowledgeActionLinkDto,
   type WorkspaceKnowledgeChatInput,
   type WorkspaceKnowledgeChatResponseDto,
   type WorkspaceKnowledgeCitationDto,
@@ -112,11 +113,37 @@ function buildProfileBlock(
   return `Business Profile (${workspaceName}):\n${lines.join('\n')}`;
 }
 
-function buildEmptyKnowledgeReply(workspaceName: string, locale: 'ar' | 'en'): string {
+const GREETING_AR_REGEX =
+  /(صباح الخير|صباح النور|مساء الخير|السلام عليكم|أهلا|اهلا|مرحبا|مرحبًا|ازيك|إزيك|ايه الاخبار|إيه الأخبار)/i;
+const GREETING_EN_REGEX = /^(hi|hello|hey|good morning|good evening|good afternoon)\b/i;
+
+function buildEmptyKnowledgeReply(
+  workspaceName: string,
+  locale: 'ar' | 'en',
+  message: string,
+): { reply: string; actions: WorkspaceKnowledgeActionLinkDto[] } {
   if (locale === 'ar') {
-    return `مرحباً! لا توجد بعد عناصر معتمدة في قاعدة المعرفة أو تفاصيل في ملف النشاط لمساحة عمل "${workspaceName}".\n\nابدأ بخطوة سريعة:\n- أضف خدماتك أو سياساتك أو الأسئلة الشائعة واعتمدها من **قاعدة المعرفة**.\n- أو اربط نظام الـ CRM الخاص بك من **المساعد والأكشنز** لتنفيذ المهام مباشرة.`;
+    const greeting = GREETING_AR_REGEX.test(message)
+      ? 'صباح النور وأهلاً بك!'
+      : 'أهلاً بك في مساعد Repix!';
+    return {
+      reply: `${greeting} مساحة عمل **"${workspaceName}"** لا تحتوي بعد على عناصر معتمدة في قاعدة المعرفة أو تفاصيل في ملف النشاط.\n\nاختر خطوتك الأولى مباشرة من الأزرار بالأسفل للبدء خلال ثوانٍ:`,
+      actions: [
+        { label: 'فتح قاعدة المعرفة', to: '/app/knowledge', variant: 'primary' },
+        { label: 'إكمال ملف النشاط', to: '/app/settings/business', variant: 'outline' },
+        { label: 'ربط نظام CRM', to: '/app/copilot', variant: 'outline' },
+      ],
+    };
   }
-  return `Hello! "${workspaceName}" does not have any approved Knowledge Base entries or business profile details yet.\n\nQuick next steps:\n- Add and approve your services, policies, or FAQs in **Knowledge Base** so I can answer accurately with citations.\n- Or connect your CRM in **Copilot & Actions** to query records and run approved actions.`;
+  const greeting = GREETING_EN_REGEX.test(message) ? 'Hello and welcome!' : 'Welcome to Repix!';
+  return {
+    reply: `${greeting} **"${workspaceName}"** does not have any approved Knowledge Base entries or business profile details yet.\n\nJump straight to any setup screen below to get started in seconds:`,
+    actions: [
+      { label: 'Open Knowledge Base', to: '/app/knowledge', variant: 'primary' },
+      { label: 'Complete Business Profile', to: '/app/settings/business', variant: 'outline' },
+      { label: 'Connect CRM', to: '/app/copilot', variant: 'outline' },
+    ],
+  };
 }
 
 @Injectable()
@@ -156,9 +183,11 @@ export class WorkspaceKnowledgeChatService {
 
     const profileBlock = buildProfileBlock(workspace.name, profile);
     if (entries.length === 0 && !profileBlock) {
+      const empty = buildEmptyKnowledgeReply(workspace.name, locale, message);
       return {
-        reply: buildEmptyKnowledgeReply(workspace.name, locale),
+        reply: empty.reply,
         citations: [],
+        actions: empty.actions,
         grounded: false,
         provider: null,
         model: null,
