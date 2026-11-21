@@ -108,6 +108,13 @@ describe('WorkspaceKnowledgeChatService', () => {
     expect(res.citations).toEqual([]);
     expect(res.provider).toBeNull();
     expect(res.reply).toContain('قاعدة المعرفة');
+    expect(res.actions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ to: '/app/knowledge' }),
+        expect.objectContaining({ to: '/app/settings/business' }),
+        expect.objectContaining({ to: '/app/copilot' }),
+      ]),
+    );
     expect(generate).not.toHaveBeenCalled();
   });
 

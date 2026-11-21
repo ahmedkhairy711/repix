@@ -5,6 +5,7 @@ import type {
   KnowledgeListDto,
   KnowledgeListQuery,
   KnowledgePreviewDto,
+  SeedSampleKnowledgeResultDto,
   UpdateKnowledgeEntryInput,
 } from '@repix/contracts';
 import { apiRequest } from '@/lib/api-client';
@@ -79,6 +80,13 @@ export const knowledgeApi = {
     return apiRequest<KnowledgePreviewDto>(`${base(workspaceId)}/preview`, {
       method: 'POST',
       body: { question },
+    });
+  },
+
+  seedSample(workspaceId: string): Promise<SeedSampleKnowledgeResultDto> {
+    return apiRequest<SeedSampleKnowledgeResultDto>(`${base(workspaceId)}/seed-sample`, {
+      method: 'POST',
+      body: {},
     });
   },
 };

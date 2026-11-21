@@ -25,6 +25,7 @@ import type {
   KnowledgeEntryDto,
   KnowledgeListDto,
   KnowledgePreviewDto as KnowledgePreviewResult,
+  SeedSampleKnowledgeResultDto,
   WorkspaceSummaryDto,
 } from '@repix/contracts';
 import type { Request } from 'express';
@@ -44,6 +45,7 @@ import {
   ListKnowledgeQueryDto,
   UpdateKnowledgeEntryDto,
 } from './dto/knowledge.dto.js';
+import { KnowledgeDemoSeederService } from './knowledge-demo-seeder.service.js';
 import { KnowledgeSearchService } from './knowledge-search.service.js';
 import {
   KnowledgeService,
@@ -71,6 +73,7 @@ export class KnowledgeController {
   constructor(
     private readonly service: KnowledgeService,
     private readonly search: KnowledgeSearchService,
+    private readonly demoSeeder: KnowledgeDemoSeederService,
   ) {}
 
   @Get()
@@ -81,6 +84,23 @@ export class KnowledgeController {
     @Query() query: ListKnowledgeQueryDto,
   ): Promise<KnowledgeListDto> {
     return this.service.list(workspace.id, viewerOf(workspace), query);
+  }
+
+  @Post('seed-sample')
+  @HttpCode(200)
+  @Roles(...MANAGERS)
+  @ApiSecurity('csrf-header')
+  @ApiOperation({
+    summary: 'Seed 4 realistic approved sample knowledge entries when the workspace has none',
+  })
+  @ApiResponse({ status: 200, description: 'Sample entries created or skipped if already present' })
+  @ApiResponse({ status: 403, description: 'Managers only / cross-tenant denied' })
+  seedSample(
+    @CurrentWorkspace() workspace: WorkspaceSummaryDto,
+    @CurrentUser() user: AuthUserDto,
+    @Req() req: Request,
+  ): Promise<SeedSampleKnowledgeResultDto> {
+    return this.demoSeeder.seedSample(workspace, actorOf(user, req), viewerOf(workspace));
   }
 
   @Post('preview')

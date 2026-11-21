@@ -460,14 +460,48 @@
   }
 }
 
-@keyframes repix-skeleton {
-  0%,
+@keyframes repix-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
   100% {
-    opacity: 1;
+    background-position: -200% 0;
   }
-  50% {
-    opacity: 0.5;
+}
+
+@keyframes repix-skeleton-shimmer-rtl {
+  0% {
+    background-position: -200% 0;
   }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.repix-skeleton {
+  border-radius: var(--radius-xs);
+  background-color: var(--muted);
+  background-image: linear-gradient(
+    90deg,
+    var(--muted) 20%,
+    color-mix(in oklab, var(--muted) 50%, var(--card)) 50%,
+    var(--muted) 80%
+  );
+  background-size: 220% 100%;
+  animation: repix-skeleton-shimmer 1.5s linear infinite;
+}
+
+.dark .repix-skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--muted) 20%,
+    color-mix(in oklab, var(--muted) 65%, var(--border)) 50%,
+    var(--muted) 80%
+  );
+}
+
+[dir='rtl'] .repix-skeleton {
+  animation-name: repix-skeleton-shimmer-rtl;
 }
 
 .repix-enter {
@@ -497,12 +531,6 @@
 
 .repix-shake {
   animation: repix-shake 280ms ease-in-out 1;
-}
-
-.repix-skeleton {
-  animation: repix-skeleton 1.4s ease-in-out infinite;
-  border-radius: var(--radius-xs);
-  background-color: var(--muted);
 }
 
 @keyframes repix-drawer-in {
@@ -1012,6 +1040,42 @@
   --btn-ink: var(--muted);
 }
 
+.repix-btn-primary {
+  --btn-ink: #5b21b6;
+}
+
+.dark .repix-btn-primary {
+  --btn-ink: #c4b5fd;
+}
+
+.repix-btn-secondary {
+  --btn-ink: #ddd6fe;
+}
+
+.dark .repix-btn-secondary {
+  --btn-ink: #2c2d4a;
+}
+
+.repix-btn-outline {
+  --btn-ink: var(--color-navy-950);
+}
+
+.dark .repix-btn-outline {
+  --btn-ink: var(--color-night-50);
+}
+
+.repix-btn-destructive {
+  --btn-ink: #991b1b;
+}
+
+.dark .repix-btn-destructive {
+  --btn-ink: #b91c1c;
+}
+
+.repix-btn-ghost {
+  --btn-ink: var(--muted);
+}
+
 .repix-btn-liquid::before {
   content: '';
   position: absolute;
@@ -1040,6 +1104,18 @@
     transform: translate(-50%, -50%) scale(1);
     opacity: 1;
   }
+
+  .repix-btn-outline:hover:not(:disabled),
+  .repix-btn-outline:focus-visible:not(:disabled) {
+    border-color: var(--btn-ink);
+    color: var(--color-white);
+  }
+
+  .dark .repix-btn-outline:hover:not(:disabled),
+  .dark .repix-btn-outline:focus-visible:not(:disabled) {
+    border-color: var(--btn-ink);
+    color: var(--color-night-950);
+  }
 }
 
 .repix-btn-liquid:active:not(:disabled) {
@@ -1048,6 +1124,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .repix-skeleton {
+    animation: none;
+    background-image: none;
+  }
+
   .repix-btn-liquid::before {
     transition: opacity 120ms ease;
     transform: translate(-50%, -50%) scale(1);

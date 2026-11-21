@@ -4,6 +4,7 @@ import type {
   CopilotClarificationOptionDto,
   CopilotPortalSessionDto,
   ExternalSystemDto,
+  WorkspaceKnowledgeActionLinkDto,
   WorkspaceKnowledgeCitationDto,
 } from '@repix/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,6 +22,8 @@ export interface PortalChatMessage {
   proposal?: CopilotActionProposalDto;
   clarificationOptions?: CopilotClarificationOptionDto[];
   citations?: WorkspaceKnowledgeCitationDto[];
+  actions?: WorkspaceKnowledgeActionLinkDto[];
+  grounded?: boolean;
   statusBadge?: 'completed' | 'approval_pending' | 'error';
 }
 
@@ -200,6 +203,8 @@ export function useAssistantPortal(workspaceId: string | null) {
               role: 'assistant',
               text: res.reply,
               citations: res.citations,
+              ...(res.actions ? { actions: res.actions } : {}),
+              grounded: res.grounded,
             },
           ]);
         } catch (err: unknown) {
