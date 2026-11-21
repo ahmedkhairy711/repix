@@ -56,7 +56,7 @@ export function ConfirmDialog({
           onCancel();
         }
       }}
-      className="repix-pop m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-border bg-card p-6 text-start text-card-foreground shadow-lg backdrop:bg-navy-950/60"
+      className="repix-dialog-in m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-border bg-card p-6 text-start text-card-foreground shadow-xl backdrop:bg-navy-950/55 backdrop:backdrop-blur-xs"
     >
       {open ? (
         <>

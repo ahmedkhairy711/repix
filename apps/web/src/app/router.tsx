@@ -92,10 +92,10 @@ function SessionBootstrapScreen(): ReactElement {
   );
 }
 
-export function GuestRoute(): ReactElement {
+export function GuestRoute(): ReactElement | null {
   const { status, session } = useAuth();
   if (status === 'loading') {
-    return <SessionBootstrapScreen />;
+    return null;
   }
   if (status === 'authenticated') {
     return <Navigate to={session?.activeWorkspace ? '/app' : '/onboarding/workspace'} replace />;
@@ -103,10 +103,10 @@ export function GuestRoute(): ReactElement {
   return <Outlet />;
 }
 
-export function ProtectedRoute(): ReactElement {
+export function ProtectedRoute(): ReactElement | null {
   const { status } = useAuth();
   if (status === 'loading') {
-    return <SessionBootstrapScreen />;
+    return null;
   }
   if (status !== 'authenticated') {
     return <Navigate to="/login" replace />;
@@ -114,10 +114,10 @@ export function ProtectedRoute(): ReactElement {
   return <Outlet />;
 }
 
-export function WorkspaceRequiredRoute(): ReactElement {
+export function WorkspaceRequiredRoute(): ReactElement | null {
   const { status, session } = useAuth();
   if (status === 'loading') {
-    return <SessionBootstrapScreen />;
+    return null;
   }
   if (status !== 'authenticated') {
     return <Navigate to="/login" replace />;

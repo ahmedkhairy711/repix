@@ -4,6 +4,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { CountingNumber } from '@/components/ui/counting-number';
 import {
   BoltIcon,
   ChatRoundDotsIcon,
@@ -17,6 +18,7 @@ import {
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
 import { useLocale } from '@/lib/i18n/locale-provider';
+import { QuickStartJourneyCard } from './quick-start-journey-card';
 import { useWorkspaceAnalytics } from './use-workspace-analytics';
 
 interface WorkspaceAnalyticsGridProps {
@@ -92,6 +94,15 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
         </div>
       ) : data ? (
         <>
+          {!MESSAGING_CHANNELS_ENABLED ? (
+            <QuickStartJourneyCard
+              key={workspaceId}
+              workspaceId={workspaceId}
+              approvedKnowledgeCount={data.knowledge.approvedCount}
+              connectedSystemsCount={data.copilot.connectedSystemsCount}
+            />
+          ) : null}
+
           <div
             className={
               MESSAGING_CHANNELS_ENABLED
@@ -207,9 +218,10 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
                     <CpuBoltIcon aria-hidden="true" className="size-4 text-primary" />
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-                      {String(data.knowledge.approvedCount)}
-                    </span>
+                    <CountingNumber
+                      value={data.knowledge.approvedCount}
+                      className="text-2xl font-bold tracking-tight text-foreground"
+                    />
                     <Badge variant="outline">
                       {t('analyticsKnowledgeApprovedLabel').replace(
                         '{count}',
@@ -271,9 +283,10 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
                   <BoltIcon aria-hidden="true" className="size-4 text-primary" />
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-                    {String(data.copilot.executionsWindow)}
-                  </span>
+                  <CountingNumber
+                    value={data.copilot.executionsWindow}
+                    className="text-2xl font-bold tracking-tight text-foreground"
+                  />
                   {data.copilot.pendingApprovalsCount > 0 ? (
                     <Badge variant="warning">
                       {t('analyticsApprovalsPending').replace(
