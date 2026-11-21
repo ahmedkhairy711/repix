@@ -237,9 +237,12 @@ export class BusinessesService {
   }
 
   async getOnboardingStatus(workspaceId: string): Promise<OnboardingStatusDto> {
-    const [row, hasTeam, hasKnowledge] = await Promise.all([
+    const [row, hasTeam, connectedChannelCount, hasKnowledge] = await Promise.all([
       this.loadRow(workspaceId),
       this.membershipsService.hasTeammateOrPendingInvitation(workspaceId),
+      this.prisma.channel.count({
+        where: { tenantId: workspaceId, status: { not: 'disconnected' } },
+      }),
       this.knowledgeService.hasApprovedEntry(workspaceId),
     ]);
     const profile = toDto(row);
@@ -248,8 +251,7 @@ export class BusinessesService {
       { key: OnboardingStepKey.Profile, status: toStatus(profile.isComplete) },
       { key: OnboardingStepKey.Hours, status: toStatus(profile.workingHours !== null) },
       { key: OnboardingStepKey.Team, status: toStatus(hasTeam) },
-      // Activates when F05/F06 ship a self-serve connection screen.
-      { key: OnboardingStepKey.Channels, status: 'coming_soon' },
+      { key: OnboardingStepKey.Channels, status: toStatus(connectedChannelCount > 0) },
       { key: OnboardingStepKey.Knowledge, status: toStatus(hasKnowledge) },
     ];
 

@@ -3,6 +3,7 @@ import type {
   OnboardingStatusDto,
   UpdateBusinessProfileInput,
   UpdateWorkingHoursInput,
+  WorkspaceOverviewAnalyticsDto,
 } from '@repix/contracts';
 import { apiRequest } from '@/lib/api-client';
 
@@ -39,5 +40,16 @@ export const businessApi = {
       method: 'GET',
       signal,
     });
+  },
+
+  getOverviewAnalytics(
+    workspaceId: string,
+    days: 7 | 30 = 7,
+    signal?: AbortSignal,
+  ): Promise<WorkspaceOverviewAnalyticsDto> {
+    return apiRequest<WorkspaceOverviewAnalyticsDto>(
+      `${base(workspaceId)}/overview-analytics?days=${String(days)}`,
+      { method: 'GET', signal },
+    );
   },
 };

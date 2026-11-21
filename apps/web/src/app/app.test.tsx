@@ -71,6 +71,29 @@ describe('App', () => {
       availableCount: 3,
       workingHours: null,
     });
+    vi.spyOn(businessApi, 'getOverviewAnalytics').mockResolvedValue({
+      windowDays: 7,
+      conversations: {
+        openCount: 0,
+        pendingCount: 0,
+        closedCount: 0,
+        unreadConversationsCount: 0,
+        inboundMessagesWindow: 0,
+        aiRepliesWindow: 0,
+        agentRepliesWindow: 0,
+        aiPausedCount: 0,
+      },
+      leads: { totalCount: 0, newInWindowCount: 0, qualifiedCount: 0, wonCount: 0 },
+      channels: { connectedCount: 0, whatsappCount: 0, messengerCount: 0, errorCount: 0 },
+      knowledge: { approvedCount: 0, draftCount: 0 },
+      copilot: {
+        connectedSystemsCount: 0,
+        enabledActionsCount: 0,
+        executionsWindow: 0,
+        completedExecutionsWindow: 0,
+        pendingApprovalsCount: 0,
+      },
+    });
 
     render(<App />);
 
