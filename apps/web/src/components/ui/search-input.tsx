@@ -11,8 +11,8 @@ export interface SearchInputProps extends Omit<InputProps, 'type' | 'aria-label'
 }
 
 /**
- * The one search box: a magnifier at the reading start, room for it in the text, and a
- * placeholder that follows the page direction until the person types.
+ * The one search box: a magnifier as a real flex sibling at the reading start so the icon
+ * can never overlap LTR/RTL placeholder or typed text, even when `dir="auto"` flips direction.
  */
 export function SearchInput({
   wrapperClassName,
@@ -20,12 +20,20 @@ export function SearchInput({
   ...props
 }: SearchInputProps): ReactElement {
   return (
-    <div className={cn('relative', wrapperClassName)}>
-      <MagnifierIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted-foreground"
+    <div
+      className={cn(
+        'flex h-11 w-full items-center gap-2 rounded-sm border border-input bg-card px-3 transition-[border-color,box-shadow] duration-(--duration-base) hover:border-muted-foreground/50 focus-within:border-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50',
+        wrapperClassName,
+        className,
+      )}
+    >
+      <MagnifierIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      <Input
+        type="search"
+        dir="auto"
+        className="h-full min-w-0 flex-1 border-0 bg-transparent px-0 py-0 shadow-none hover:border-transparent focus:border-transparent focus:outline-none disabled:opacity-100"
+        {...props}
       />
-      <Input type="search" dir="auto" className={cn('ps-9', className)} {...props} />
     </div>
   );
 }

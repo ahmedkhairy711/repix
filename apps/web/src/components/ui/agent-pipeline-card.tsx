@@ -2,9 +2,9 @@ import { useEffect, useId, useState, type ReactElement } from 'react';
 import {
   BoltIcon,
   ChatRoundDotsIcon,
+  ChatSquareCodeIcon,
   NotebookBookmarkIcon,
   ShieldUserIcon,
-  StarsMinimalisticIcon,
 } from '@/components/ui/icons';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { cn } from '@/lib/utils';
@@ -190,7 +190,7 @@ export function AgentPipelineCard({
               onClick={() => setPinnedStep('ai')}
               className={cn('h-14 w-[60px]', nodeBoxClass(isNodeLit('ai')))}
             >
-              <StarsMinimalisticIcon aria-hidden="true" className="size-4" />
+              <ChatSquareCodeIcon aria-hidden="true" className="size-4" />
               <span className="mt-1 text-[8px] font-semibold tracking-wide">Repix AI</span>
             </button>
           </foreignObject>

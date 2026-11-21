@@ -12,6 +12,7 @@ export { BuildingsIcon } from '@solar-icons/react/linear/buildings';
 export { CalendarIcon } from '@solar-icons/react/linear/calendar';
 export { BoltIcon } from '@solar-icons/react/linear/bolt';
 export { ChatRoundDotsIcon } from '@solar-icons/react/linear/chat-round-dots';
+export { ChatSquareCodeIcon } from '@solar-icons/react/linear/chat-square-code';
 export { CheckCircleIcon } from '@solar-icons/react/linear/check-circle';
 export { CheckIcon } from '@solar-icons/react/linear/check';
 export { CheckReadIcon } from '@solar-icons/react/linear/check-read';

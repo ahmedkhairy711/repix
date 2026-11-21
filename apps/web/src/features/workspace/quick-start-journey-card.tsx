@@ -5,10 +5,10 @@ import { Card } from '@/components/ui/card';
 import {
   ArrowRightIcon,
   BoltIcon,
+  ChatSquareCodeIcon,
   CheckCircleIcon,
   CloseCircleIcon,
   NotebookBookmarkIcon,
-  StarsMinimalisticIcon,
 } from '@/components/ui/icons';
 import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
@@ -70,7 +70,7 @@ export function QuickStartJourneyCard({
       to: '/app/assistant',
       done: false,
       featured: true,
-      icon: StarsMinimalisticIcon,
+      icon: ChatSquareCodeIcon,
     },
     {
       num: '3',

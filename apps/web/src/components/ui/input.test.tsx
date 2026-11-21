@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Input } from './input';
+import { SearchInput } from './search-input';
 import { Textarea } from './textarea';
 
 describe('text field direction', () => {
@@ -19,5 +20,12 @@ describe('text field direction', () => {
     const input = screen.getByLabelText('phone');
     expect(input).toHaveAttribute('dir', 'ltr');
     expect(input).toHaveClass('rtl:text-right');
+  });
+
+  it('renders SearchInput icon as a non-overlapping flex sibling', () => {
+    render(<SearchInput aria-label="Search entries" placeholder="Search…" />);
+    const input = screen.getByLabelText('Search entries');
+    expect(input.parentElement).toHaveClass('flex');
+    expect(input).not.toHaveClass('ps-9');
   });
 });

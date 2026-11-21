@@ -8,11 +8,11 @@ import { CountingNumber } from '@/components/ui/counting-number';
 import {
   BoltIcon,
   ChatRoundDotsIcon,
+  ChatSquareCodeIcon,
   CpuBoltIcon,
   GlobalIcon,
   NotebookBookmarkIcon,
   RestartIcon,
-  StarsMinimalisticIcon,
   TagPriceIcon,
 } from '@/components/ui/icons';
 import { ProgressBar } from '@/components/ui/progress-bar';
@@ -45,7 +45,7 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
     <section aria-label={t('analyticsHeading')} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <StarsMinimalisticIcon aria-hidden="true" className="size-4 text-primary" />
+          <ChatSquareCodeIcon aria-hidden="true" className="size-4 text-primary" />
           <h2 className="text-sm font-semibold text-foreground">{t('analyticsHeading')}</h2>
         </div>
 

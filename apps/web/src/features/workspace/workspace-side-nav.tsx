@@ -9,11 +9,11 @@ import {
   BoltIcon,
   BuildingsIcon,
   ChatRoundDotsIcon,
+  ChatSquareCodeIcon,
   CpuBoltIcon,
   GlobalIcon,
   HomeSmileIcon,
   NotebookBookmarkIcon,
-  StarsMinimalisticIcon,
   UserHandUpIcon,
   UsersGroupRoundedIcon,
 } from '@/components/ui/icons';
@@ -36,7 +36,7 @@ const ALL_NAV_ITEMS = [
     to: '/app/assistant',
     end: false,
     labelKey: 'navAssistant',
-    icon: StarsMinimalisticIcon,
+    icon: ChatSquareCodeIcon,
     requiresChannels: false,
   },
   {
