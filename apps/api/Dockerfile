@@ -57,6 +57,7 @@ ENV PORT=3000
 WORKDIR /app
 
 COPY --from=builder --chown=node:node /prod/api ./
+RUN ln -s /usr/local/lib/node_modules/prisma /app/node_modules/prisma
 COPY --chown=node:node --chmod=755 apps/api/docker-entrypoint.sh /app/docker-entrypoint.sh
 
 USER node
