@@ -1,0 +1,219 @@
+/** Supported AI provider identifiers (`014-ai-provider-core`, `ADR-0003`). */
+export const AiProviderId = {
+  Gemini: 'gemini',
+  OpenAi: 'openai',
+  Anthropic: 'anthropic',
+} as const;
+export type AiProviderId = (typeof AiProviderId)[keyof typeof AiProviderId];
+
+/** Workspace AI billing/credential mode (`014-ai-provider-core`). */
+export const AiConfigMode = {
+  Managed: 'managed',
+  ByoKey: 'byo_key',
+} as const;
+export type AiConfigMode = (typeof AiConfigMode)[keyof typeof AiConfigMode];
+
+/** Feature source recorded on every AI usage telemetry event. */
+export const AiFeatureSource = {
+  Copilot: 'copilot',
+  Messaging: 'messaging',
+  ConnectionTest: 'connection_test',
+  Eval: 'eval',
+} as const;
+export type AiFeatureSource = (typeof AiFeatureSource)[keyof typeof AiFeatureSource];
+
+/** Normalized outcome of an AI execution or connection test. */
+export const AiUsageOutcome = {
+  Success: 'success',
+  AuthError: 'auth_error',
+  RateLimited: 'rate_limited',
+  QuotaExceeded: 'quota_exceeded',
+  Timeout: 'timeout',
+  InvalidRequest: 'invalid_request',
+  ProviderNotConfigured: 'provider_not_configured',
+  ProviderError: 'provider_error',
+} as const;
+export type AiUsageOutcome = (typeof AiUsageOutcome)[keyof typeof AiUsageOutcome];
+
+/** Monthly quota utilization status (always presented in words, not color alone). */
+export const AiQuotaStatus = {
+  Ok: 'ok',
+  Warning: 'warning',
+  Exceeded: 'exceeded',
+} as const;
+export type AiQuotaStatus = (typeof AiQuotaStatus)[keyof typeof AiQuotaStatus];
+
+export interface AiModelCatalogEntryDto {
+  provider: AiProviderId;
+  model: string;
+  displayName: string;
+  supportsToolCalling: boolean;
+  supportsStreaming: boolean;
+  inputUsdPerMillion: number;
+  outputUsdPerMillion: number;
+}
+
+export const AI_DEFAULT_PROVIDER: AiProviderId = AiProviderId.Gemini;
+export const AI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+export const AI_DEFAULT_MONTHLY_TOKEN_LIMIT = 500_000;
+export const AI_MANAGED_MAX_MONTHLY_TOKEN_LIMIT = 5_000_000;
+export const AI_BYO_MAX_MONTHLY_TOKEN_LIMIT = 50_000_000;
+export const AI_API_KEY_MIN_LENGTH = 10;
+export const AI_API_KEY_MAX_LENGTH = 512;
+export const AI_QUOTA_WARNING_THRESHOLD_PERCENT = 80;
+
+/** Curated, vetted model catalog supporting Arabic/English structured tool calling. */
+export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
+  {
+    provider: AiProviderId.Gemini,
+    model: 'gemini-3.5-flash-lite',
+    displayName: 'Gemini 3.5 Flash-Lite (Fast)',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 0.25,
+    outputUsdPerMillion: 1.5,
+  },
+  {
+    provider: AiProviderId.Gemini,
+    model: 'gemini-3.8-flash',
+    displayName: 'Gemini 3.8 Flash',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 0.75,
+    outputUsdPerMillion: 3.75,
+  },
+  {
+    provider: AiProviderId.Gemini,
+    model: 'gemini-2.5-flash',
+    displayName: 'Gemini 2.5 Flash (Legacy)',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 0.3,
+    outputUsdPerMillion: 2.5,
+  },
+  {
+    provider: AiProviderId.Gemini,
+    model: 'gemini-2.5-pro',
+    displayName: 'Gemini 2.5 Pro',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 1.25,
+    outputUsdPerMillion: 10.0,
+  },
+  {
+    provider: AiProviderId.OpenAi,
+    model: 'gpt-4.1-mini',
+    displayName: 'GPT-4.1 mini',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 0.4,
+    outputUsdPerMillion: 1.6,
+  },
+  {
+    provider: AiProviderId.OpenAi,
+    model: 'gpt-4.1',
+    displayName: 'GPT-4.1',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 2.0,
+    outputUsdPerMillion: 8.0,
+  },
+  {
+    provider: AiProviderId.Anthropic,
+    model: 'claude-haiku-4-5',
+    displayName: 'Claude Haiku 4.5',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 1.0,
+    outputUsdPerMillion: 5.0,
+  },
+  {
+    provider: AiProviderId.Anthropic,
+    model: 'claude-sonnet-4-5',
+    displayName: 'Claude Sonnet 4.5',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 3.0,
+    outputUsdPerMillion: 15.0,
+  },
+] as const;
+
+export function findAiModel(
+  provider: AiProviderId,
+  model: string,
+): AiModelCatalogEntryDto | undefined {
+  return AI_MODEL_CATALOG.find((entry) => entry.provider === provider && entry.model === model);
+}
+
+export interface AiCatalogDto {
+  defaultProvider: AiProviderId;
+  defaultModel: string;
+  defaultMonthlyTokenLimit: number;
+  managedMaxMonthlyTokenLimit: number;
+  byoMaxMonthlyTokenLimit: number;
+  models: AiModelCatalogEntryDto[];
+}
+
+export interface WorkspaceAiConfigDto {
+  mode: AiConfigMode;
+  provider: AiProviderId;
+  model: string;
+  hasApiKey: boolean;
+  apiKeyHint: string | null;
+  monthlyTokenLimit: number;
+  /** When true, inbound customer messages are answered automatically from approved knowledge. */
+  autoReplyEnabled: boolean;
+  version: number;
+  updatedByName: string | null;
+  updatedAt: string | null;
+}
+
+export interface UpdateWorkspaceAiConfigInput {
+  mode: AiConfigMode;
+  provider: AiProviderId;
+  model: string;
+  apiKey?: string;
+  monthlyTokenLimit: number;
+  autoReplyEnabled?: boolean;
+  expectedVersion: number;
+}
+
+export interface TestAiConnectionInput {
+  mode?: AiConfigMode;
+  provider?: AiProviderId;
+  model?: string;
+  apiKey?: string;
+}
+
+export interface AiConnectionTestResultDto {
+  ok: boolean;
+  mode: AiConfigMode;
+  provider: AiProviderId;
+  model: string;
+  latencyMs: number;
+  outcome: AiUsageOutcome;
+  errorCode: string | null;
+}
+
+export interface AiUsageBreakdownItemDto {
+  featureSource: AiFeatureSource;
+  mode: AiConfigMode;
+  requests: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+}
+
+export interface MonthlyAiUsageSummaryDto {
+  month: string;
+  totalRequests: number;
+  successfulRequests: number;
+  failedRequests: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  monthlyTokenLimit: number;
+  percentUsed: number;
+  quotaStatus: AiQuotaStatus;
+  estimatedCostUsd: number;
+  breakdown: AiUsageBreakdownItemDto[];
+}
