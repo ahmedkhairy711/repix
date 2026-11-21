@@ -1,0 +1,69 @@
+# Render Blueprint for @repix/api paired with Vercel (@repix/web) + Aiven (Postgres & Valkey) + Resend.
+# Starts on Render Free ($0/mo) and upgrades cleanly to Starter ($7/mo, Always-On) with zero code changes.
+# See docs/ops/free-tier-deploy.md for exact setup steps.
+
+services:
+  - type: web
+    name: repix-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: 'true'
+      - key: RUN_MIGRATIONS_ON_BOOT
+        value: 'true'
+      - key: WEB_APP_URL
+        value: https://repix-web.vercel.app
+      - key: CORS_ORIGINS
+        value: https://repix-web.vercel.app
+      - key: SESSION_COOKIE_NAME
+        value: repix_session
+      - key: SESSION_COOKIE_SAME_SITE
+        value: none
+      - key: SESSION_TTL_DAYS
+        value: '30'
+      - key: META_GRAPH_API_VERSION
+        value: v25.0
+      - key: AI_DEFAULT_PROVIDER
+        value: gemini
+      - key: AI_DEFAULT_MODEL
+        value: gemini-3.5-flash-lite
+      - key: AI_REQUEST_TIMEOUT_MS
+        value: '30000'
+      - key: MAIL_FROM
+        value: Repix <onboarding@resend.dev>
+      - key: RESEND_API_URL
+        value: https://api.resend.com/emails
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_CA_CERT
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: OAUTH_STATE_SECRET
+        generateValue: true
+      - key: CREDENTIALS_ENCRYPTION_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CALLBACK_URL
+        sync: false
+      - key: AI_GEMINI_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: META_WEBHOOK_VERIFY_TOKEN
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
