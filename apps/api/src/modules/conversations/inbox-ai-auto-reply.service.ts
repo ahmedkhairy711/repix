@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, Optional } from '@nestjs/common';
 import { AiHandoffReason, AiPauseReason, ConversationStatus } from '@repix/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { InboxAiService } from './inbox-ai.service.js';
+import { InboxEventsService } from './inbox-events.service.js';
 import { OutboundMessagesService } from './outbound-messages.service.js';
 import { replyWindow } from './reply-window.js';
 
@@ -52,6 +53,7 @@ export class InboxAiAutoReplyService {
     private readonly prisma: PrismaService,
     private readonly inboxAi: InboxAiService,
     private readonly outbound: OutboundMessagesService,
+    @Optional() private readonly inboxEvents?: InboxEventsService,
   ) {}
 
   async processInboundMessage(
@@ -134,6 +136,10 @@ export class InboxAiAutoReplyService {
           version: { increment: 1 },
         },
       });
+      this.inboxEvents?.publish(tenantId, {
+        type: 'conversation.updated',
+        conversationId,
+      });
       this.logger.log(
         { tenantId, conversationId, reason: draft.handoffReason },
         'Paused AI auto-reply and recommended human handoff',
@@ -213,6 +219,11 @@ export class InboxAiAutoReplyService {
     }
 
     await this.outbound.enqueue(stored);
+    this.inboxEvents?.publish(tenantId, {
+      type: 'message.created',
+      conversationId,
+      messageId: stored.id,
+    });
     return { status: 'replied', messageId: stored.id, leadCaptured };
   }
 

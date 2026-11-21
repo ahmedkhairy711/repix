@@ -169,3 +169,10 @@ export interface SuggestAiReplyResultDto {
   model: string | null;
   latencyMs: number;
 }
+
+/** Lightweight tenant-scoped SSE notification (`026-inbox-realtime-sse`); carries IDs only, never PII. */
+export type InboxRealtimeEvent =
+  | { type: 'message.created'; conversationId: string; messageId?: string }
+  | { type: 'message.status_updated'; conversationId?: string }
+  | { type: 'conversation.updated'; conversationId: string }
+  | { type: 'heartbeat'; timestamp: string };

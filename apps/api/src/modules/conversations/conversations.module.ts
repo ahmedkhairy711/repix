@@ -11,6 +11,7 @@ import { InboxAiAutoReplyService } from './inbox-ai-auto-reply.service.js';
 import { InboxAiReplyQueue } from './inbox-ai-reply.queue.js';
 import { InboxAiReplyWorker } from './inbox-ai-reply.worker.js';
 import { InboxAiService } from './inbox-ai.service.js';
+import { InboxEventsService } from './inbox-events.service.js';
 import { OutboundMessageQueue } from './outbound-message.queue.js';
 import { OutboundMessageWorker } from './outbound-message.worker.js';
 import { OutboundMessagesService } from './outbound-messages.service.js';
@@ -21,6 +22,7 @@ import { OutboundMessagesService } from './outbound-messages.service.js';
   providers: [
     ConversationIngestionService,
     ConversationsService,
+    InboxEventsService,
     InboxAiService,
     InboxAiReplyQueue,
     InboxAiAutoReplyService,
@@ -32,6 +34,7 @@ import { OutboundMessagesService } from './outbound-messages.service.js';
   exports: [
     ConversationIngestionService,
     ConversationsService,
+    InboxEventsService,
     InboxAiService,
     InboxAiAutoReplyService,
   ],

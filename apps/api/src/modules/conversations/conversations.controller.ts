@@ -4,15 +4,18 @@ import {
   Get,
   Header,
   HttpCode,
+  type MessageEvent,
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
+  Sse,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Observable } from 'rxjs';
 import {
   ApiCookieAuth,
   ApiOperation,
@@ -47,6 +50,7 @@ import {
   UpdateConversationStatusDto,
 } from './dto/conversations.dto.js';
 import { InboxAiService } from './inbox-ai.service.js';
+import { InboxEventsService } from './inbox-events.service.js';
 
 const ALL_ROLES = [TenantRole.Owner, TenantRole.Admin, TenantRole.Agent] as const;
 
@@ -59,6 +63,7 @@ export class ConversationsController {
   constructor(
     private readonly service: ConversationsService,
     private readonly inboxAi: InboxAiService,
+    private readonly inboxEvents: InboxEventsService,
   ) {}
 
   @Get()
@@ -85,6 +90,13 @@ export class ConversationsController {
     @CurrentUser() user: AuthUserDto,
   ): Promise<UnreadSummaryDto> {
     return this.service.unreadSummary(workspace.id, user.id);
+  }
+
+  @Sse('events')
+  @Roles(...ALL_ROLES)
+  @ApiOperation({ summary: 'Subscribe to real-time tenant-isolated inbox events (SSE)' })
+  events(@CurrentWorkspace() workspace: WorkspaceSummaryDto): Observable<MessageEvent> {
+    return this.inboxEvents.subscribe(workspace.id);
   }
 
   @Get(':conversationId')

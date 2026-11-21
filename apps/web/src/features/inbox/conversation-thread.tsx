@@ -43,6 +43,7 @@ const PINNED_THRESHOLD_PX = 480;
 export function ConversationThread({
   workspaceId,
   conversationId,
+  liveRefreshKey = 0,
   leadOpen,
   onLeadOpenChange,
   onBack,
@@ -50,6 +51,7 @@ export function ConversationThread({
 }: {
   workspaceId: string;
   conversationId: string;
+  liveRefreshKey?: number;
   leadOpen: boolean;
   onLeadOpenChange: (open: boolean) => void;
   onBack: () => void;
@@ -83,6 +85,7 @@ export function ConversationThread({
   const thread = useConversationThread({
     workspaceId,
     conversationId,
+    liveRefreshKey,
     onChanged,
     onAfterDraftApplied: handleAfterDraftApplied,
   });

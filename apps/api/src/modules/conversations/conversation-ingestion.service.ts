@@ -11,6 +11,7 @@ import type {
 } from '../webhook-events/webhook-event.handler.js';
 import { replaceableDeliveryStatuses } from './delivery-status.policy.js';
 import { InboxAiReplyQueue } from './inbox-ai-reply.queue.js';
+import { InboxEventsService } from './inbox-events.service.js';
 
 /** Writes routed channel events into contacts, conversations, and messages. Safe to repeat. */
 @Injectable()
@@ -20,6 +21,7 @@ export class ConversationIngestionService implements WebhookEventHandler {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly aiReplyQueue?: InboxAiReplyQueue,
+    @Optional() private readonly inboxEvents?: InboxEventsService,
   ) {}
 
   async handle({ tenantId, channelId, event }: RoutedWebhookEvent): Promise<void> {
@@ -119,12 +121,28 @@ export class ConversationIngestionService implements WebhookEventHandler {
         Boolean(event.text?.trim()) &&
         conversation.aiPausedAt === null
       ) {
-        return { conversationId: conversation.id, inboundMessageId: messageId };
+        return {
+          conversationId: conversation.id,
+          inboundMessageId: messageId,
+          shouldEnqueueAi: true,
+        };
       }
-      return null;
+      return {
+        conversationId: conversation.id,
+        inboundMessageId: messageId,
+        shouldEnqueueAi: false,
+      };
     });
 
-    if (enqueuedTarget && this.aiReplyQueue) {
+    if (enqueuedTarget) {
+      this.inboxEvents?.publish(tenantId, {
+        type: 'message.created',
+        conversationId: enqueuedTarget.conversationId,
+        messageId: enqueuedTarget.inboundMessageId,
+      });
+    }
+
+    if (enqueuedTarget?.shouldEnqueueAi && this.aiReplyQueue) {
       const aiConfig = await this.prisma.tenantAiConfig.findUnique({
         where: { tenantId },
         select: { autoReplyEnabled: true },
@@ -151,7 +169,7 @@ export class ConversationIngestionService implements WebhookEventHandler {
     channelId: string,
     event: NormalizedStatusEvent,
   ): Promise<void> {
-    await this.prisma.message.updateMany({
+    const updated = await this.prisma.message.updateMany({
       where: {
         tenantId,
         channelId,
@@ -164,5 +182,8 @@ export class ConversationIngestionService implements WebhookEventHandler {
         deliveryErrorCode: event.status === 'failed' ? event.errorCode : null,
       },
     });
+    if (updated.count > 0) {
+      this.inboxEvents?.publish(tenantId, { type: 'message.status_updated' });
+    }
   }
 }

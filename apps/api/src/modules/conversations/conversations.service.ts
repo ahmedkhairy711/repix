@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -33,6 +34,7 @@ import {
   toMessageDto,
 } from './conversation-mappers.js';
 import { OutboundMessagesService } from './outbound-messages.service.js';
+import { InboxEventsService } from './inbox-events.service.js';
 import { replyWindow } from './reply-window.js';
 
 export type { AttachmentContent };
@@ -54,6 +56,7 @@ export class ConversationsService {
     private readonly outbound: OutboundMessagesService,
     private readonly channels: ChannelsService,
     private readonly registry: ChannelProviderRegistry,
+    @Optional() private readonly inboxEvents?: InboxEventsService,
   ) {}
 
   /** Unread customer messages per conversation for one member. Messages count by arrival time. */
@@ -297,6 +300,11 @@ export class ConversationsService {
     if (message.id === id) {
       await this.outbound.enqueue(message);
       await this.markRead(tenantId, conversationId, userId);
+      this.inboxEvents?.publish(tenantId, {
+        type: 'message.created',
+        conversationId,
+        messageId: message.id,
+      });
     }
     return toMessageDto(message);
   }
@@ -379,6 +387,7 @@ export class ConversationsService {
       include: conversationSummaryInclude,
     });
     const unread = await this.unreadCounts(userId, [conversation.id]);
+    this.inboxEvents?.publish(tenantId, { type: 'conversation.updated', conversationId });
     return toConversationSummary(conversation, unread.get(conversation.id) ?? 0);
   }
 

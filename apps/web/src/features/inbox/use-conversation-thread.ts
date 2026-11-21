@@ -47,6 +47,7 @@ const HANDOFF_MESSAGE_KEYS: Record<AiHandoffReason, MessageKey> = {
 interface UseConversationThreadOptions {
   workspaceId: string;
   conversationId: string;
+  liveRefreshKey?: number;
   onChanged: () => void;
   onAfterDraftApplied: (focusComposer: boolean) => void;
 }
@@ -54,6 +55,7 @@ interface UseConversationThreadOptions {
 export function useConversationThread({
   workspaceId,
   conversationId,
+  liveRefreshKey = 0,
   onChanged,
   onAfterDraftApplied,
 }: UseConversationThreadOptions) {
@@ -107,6 +109,12 @@ export function useConversationThread({
   const reload = useCallback((): void => {
     reloadRef.current?.();
   }, []);
+
+  useEffect(() => {
+    if (liveRefreshKey > 0) {
+      reloadRef.current?.();
+    }
+  }, [liveRefreshKey]);
 
   const unreadCount = detail?.conversation.unreadCount ?? 0;
 
