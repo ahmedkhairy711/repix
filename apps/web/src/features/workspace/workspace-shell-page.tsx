@@ -196,7 +196,7 @@ export function WorkspaceLayout(): ReactElement | null {
           </div>
         </header>
 
-        <main key={pathname} className="repix-enter w-full max-w-6xl flex-1 pb-4">
+        <main key={pathname} className="repix-page-transition w-full max-w-6xl flex-1 pb-4">
           <Outlet />
         </main>
       </div>

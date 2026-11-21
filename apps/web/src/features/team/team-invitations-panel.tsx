@@ -99,10 +99,8 @@ export function TeamInvitationsPanel({
         >
           <div className="space-y-1.5">
             <Label htmlFor="team-invite-email">{t('inviteEmailLabel')}</Label>
-            <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3.5 text-muted-foreground">
-                <LetterIcon aria-hidden="true" className="size-4" />
-              </span>
+            <div className="flex h-11 w-full items-center gap-2.5 rounded-sm border border-input bg-card px-3.5 transition-[border-color,box-shadow] duration-(--duration-base) hover:border-muted-foreground/50 focus-within:border-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+              <LetterIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <Input
                 id="team-invite-email"
                 type="email"
@@ -112,7 +110,7 @@ export function TeamInvitationsPanel({
                 onChange={(event) => setInviteEmail(event.target.value)}
                 placeholder={t('inviteEmailPlaceholder')}
                 disabled={inviting}
-                className="ps-10"
+                className="h-full min-w-0 flex-1 border-0 bg-transparent px-0 py-0 shadow-none hover:border-transparent focus:border-transparent focus:outline-none disabled:opacity-100"
               />
             </div>
           </div>

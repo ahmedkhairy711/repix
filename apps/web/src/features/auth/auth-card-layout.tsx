@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react';
-import { RepixLogo, RepixMark } from '@/components/brand/repix-logo';
+import { RepixLogo } from '@/components/brand/repix-logo';
 import { Button } from '@/components/ui/button';
-import { FlipFadeText } from '@/components/ui/flip-fade-text';
-import { GlobalIcon } from '@/components/ui/icons';
+import {
+  CheckCircleIcon,
+  GlobalIcon,
+  NotebookBookmarkIcon,
+  ShieldUserIcon,
+} from '@/components/ui/icons';
 import { ThemeToggleButton } from '@/components/ui/theme-toggle';
 import { WaveGridCanvas } from '@/components/ui/wave-grid-canvas';
 import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
@@ -21,47 +25,87 @@ export function AuthCardLayout({ title, subtitle, children, footer }: AuthCardLa
   return (
     <main className="grid min-h-dvh w-full grid-cols-1 bg-card lg:grid-cols-2">
       <div className="hidden p-3 lg:flex">
-        <aside className="repix-brand-panel relative flex w-full flex-col justify-between overflow-hidden rounded-xl p-10 text-start text-white xl:p-14">
-          <WaveGridCanvas className="opacity-85" />
+        <aside className="relative flex w-full flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-[#141526] p-10 text-start text-white xl:p-12">
+          <WaveGridCanvas className="opacity-30" gridDensity={16} />
 
-          <RepixLogo
-            variant="inverted"
-            animate="entrance"
-            className="pointer-events-none relative z-10 h-9 self-start"
-          />
+          {/* Top Bar */}
+          <div className="pointer-events-none relative z-10 flex items-center justify-between gap-4">
+            <RepixLogo variant="inverted" animate="entrance" className="h-8 self-start" />
+            <span className="text-xs font-medium tracking-wide text-slate-400">
+              {t('loginPreviewWorkspace')}
+            </span>
+          </div>
 
-          <RepixMark
-            variant="inverted"
-            animate="idle"
-            decorative
-            className="pointer-events-none absolute end-10 top-1/2 h-56 -translate-y-2/3 opacity-90 xl:end-14 xl:h-72"
-          />
+          {/* Realistic Product Preview Card (Editorial SaaS style) */}
+          <div className="pointer-events-none relative z-10 my-auto py-8">
+            <div className="mx-auto max-w-md rounded-lg border border-white/10 bg-[#1A1C32]/90 p-5 shadow-2xl backdrop-blur-xs">
+              <div className="flex items-center justify-between border-b border-white/8 pb-3">
+                <span className="text-xs font-semibold text-slate-200">
+                  {t('loginPreviewWorkspace')}
+                </span>
+                <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                  <span className="size-1.5 rounded-full bg-emerald-400" />
+                  <span>Repix</span>
+                </span>
+              </div>
 
-          <div className="pointer-events-none relative z-10">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 backdrop-blur-xs">
-              <span className="relative flex size-2 items-center justify-center">
-                <span className="repix-pulse-ring absolute inset-0 rounded-full bg-purple-300/70" />
-                <span className="size-1.5 rounded-full bg-purple-300" />
-              </span>
-              <FlipFadeText
-                words={[t('motionHeroTicker1'), t('motionHeroTicker2'), t('motionHeroTicker3')]}
-                intervalMs={2600}
-                textClassName="text-xs font-semibold tracking-wide text-purple-100"
-              />
+              <div className="mt-4 space-y-3">
+                <div className="ms-auto max-w-[88%] rounded-md bg-white/10 px-3.5 py-2.5 text-xs leading-relaxed text-slate-100">
+                  {t('loginPreviewQuestion')}
+                </div>
+
+                <div className="max-w-[94%] rounded-md border border-white/10 bg-[#131426] p-3.5 text-xs leading-relaxed text-slate-200">
+                  <p>{t('loginPreviewAnswer')}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/8 pt-2.5 text-[11px] text-slate-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-xs border border-white/10 bg-white/[0.04] px-2 py-0.5">
+                      <NotebookBookmarkIcon
+                        aria-hidden="true"
+                        className="size-3.5 text-purple-300"
+                      />
+                      <span>{t('loginPreviewSource')}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-xs border border-white/10 bg-white/[0.04] px-2 py-0.5">
+                      <ShieldUserIcon aria-hidden="true" className="size-3.5 text-emerald-300" />
+                      <span>{t('loginPreviewPolicy')}</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <p className="max-w-xl text-4xl leading-tight font-semibold tracking-tight text-balance xl:text-5xl xl:leading-tight">
-              {t(MESSAGING_CHANNELS_ENABLED ? 'brandTagline' : 'brandTaglineAi')}
-            </p>
-            <p className="mt-4 max-w-md text-base leading-relaxed text-slate-300">
-              {t(MESSAGING_CHANNELS_ENABLED ? 'brandSubtitle' : 'brandSubtitleAi')}
-            </p>
+          </div>
+
+          {/* Editorial Headline & Quiet Trust Strip */}
+          <div className="pointer-events-none relative z-10 space-y-5">
+            <div>
+              <p className="max-w-lg text-3xl leading-snug font-semibold tracking-tight text-balance text-white xl:text-4xl xl:leading-tight">
+                {t(MESSAGING_CHANNELS_ENABLED ? 'brandTagline' : 'brandTaglineAi')}
+              </p>
+              <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-300/90">
+                {t(MESSAGING_CHANNELS_ENABLED ? 'brandSubtitle' : 'brandSubtitleAi')}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-xs text-slate-400">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircleIcon aria-hidden="true" className="size-3.5 text-slate-300" />
+                <span>{t('loginTrustIsolation')}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircleIcon aria-hidden="true" className="size-3.5 text-slate-300" />
+                <span>{t('loginTrustApprovals')}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircleIcon aria-hidden="true" className="size-3.5 text-slate-300" />
+                <span>{t('loginTrustBilingual')}</span>
+              </span>
+            </div>
           </div>
         </aside>
       </div>
 
       <div className="flex min-h-dvh flex-col px-5 py-5 sm:px-10 lg:px-14">
         <div className="flex items-center justify-between gap-3">
-          <RepixLogo animate="entrance" className="h-9 lg:hidden" decorative />
+          <RepixLogo animate="entrance" className="h-8 lg:hidden" decorative />
           <div className="ms-auto flex items-center gap-2">
             <ThemeToggleButton />
             <Button
@@ -77,16 +121,16 @@ export function AuthCardLayout({ title, subtitle, children, footer }: AuthCardLa
           </div>
         </div>
 
-        <section className="repix-enter mx-auto my-auto w-full max-w-md py-10 text-start">
-          <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+        <section className="repix-enter mx-auto my-auto w-full max-w-sm py-10 text-start">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             {title}
           </h1>
-          <p className="mt-3 text-base leading-relaxed text-muted-foreground">{subtitle}</p>
-          <div className="mt-8">{children}</div>
+          <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{subtitle}</p>
+          <div className="mt-7">{children}</div>
         </section>
 
         {footer ? (
-          <div className="mx-auto w-full max-w-md pt-4 text-start text-sm text-muted-foreground">
+          <div className="mx-auto w-full max-w-sm pt-4 text-start text-sm text-muted-foreground">
             {footer}
           </div>
         ) : null}

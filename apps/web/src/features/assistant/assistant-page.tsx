@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { Link } from 'react-router';
+import { RepixMark } from '@/components/brand/repix-logo';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -11,7 +12,6 @@ import {
   NotebookBookmarkIcon,
   PlaneIcon,
   RestartIcon,
-  StarsMinimalisticIcon,
 } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Listbox } from '@/components/ui/listbox';
@@ -64,8 +64,8 @@ export function AssistantPage(): ReactElement {
     <div className="mx-auto flex h-full max-w-4xl flex-col gap-4 p-4 text-start sm:p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
-            <StarsMinimalisticIcon aria-hidden="true" className="size-6 text-primary" />
+          <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
+            <RepixMark className="h-6 shrink-0" decorative />
             <span>{t('assistantTitle')}</span>
             {portal.isKnowledgeMode ? (
               <Badge variant="outline">{t('assistantKnowledgeModeBadge')}</Badge>
@@ -158,7 +158,7 @@ export function AssistantPage(): ReactElement {
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
             {portal.messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-4 py-8 text-center">
-                <StarsMinimalisticIcon aria-hidden="true" className="size-8 text-primary/70" />
+                <RepixMark className="h-10" animate="idle" decorative />
                 <p className="max-w-md text-sm text-muted-foreground">
                   {portal.isKnowledgeMode
                     ? t('assistantKnowledgeEmptyHint')
