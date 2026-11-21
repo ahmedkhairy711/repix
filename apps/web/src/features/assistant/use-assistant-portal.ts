@@ -4,12 +4,15 @@ import type {
   CopilotClarificationOptionDto,
   CopilotPortalSessionDto,
   ExternalSystemDto,
+  WorkspaceKnowledgeCitationDto,
 } from '@repix/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { copilotEmbedApi, streamCopilotRun } from '@/features/copilot-embed/copilot-sse-client';
-import { resolveApiUrl } from '@/lib/api-client';
+import { ApiClientError, resolveApiUrl } from '@/lib/api-client';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { assistantApi } from './assistant-api';
+
+export const WORKSPACE_KNOWLEDGE_SYSTEM_ID = '__workspace_knowledge__';
 
 export interface PortalChatMessage {
   id: string;
@@ -17,6 +20,7 @@ export interface PortalChatMessage {
   text: string;
   proposal?: CopilotActionProposalDto;
   clarificationOptions?: CopilotClarificationOptionDto[];
+  citations?: WorkspaceKnowledgeCitationDto[];
   statusBadge?: 'completed' | 'approval_pending' | 'error';
 }
 
@@ -56,11 +60,26 @@ export function useAssistantPortal(workspaceId: string | null) {
   const [running, setRunning] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [needsAiConfig, setNeedsAiConfig] = useState(false);
 
   const counterRef = useRef(0);
   const nextId = useCallback((): string => {
     counterRef.current += 1;
     return `portal-msg-${String(Date.now())}-${String(counterRef.current)}`;
+  }, []);
+
+  const isKnowledgeMode = selectedSystemId === WORKSPACE_KNOWLEDGE_SYSTEM_ID;
+
+  const selectSystem = useCallback((nextSystemId: string): void => {
+    setSelectedSystemId(nextSystemId);
+    setMessages([]);
+    setChatSessionId(undefined);
+    setErrorMsg(null);
+    setNeedsAiConfig(false);
+    if (nextSystemId === WORKSPACE_KNOWLEDGE_SYSTEM_ID) {
+      setPortalSession(null);
+      setBootstrapping(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -77,13 +96,14 @@ export function useAssistantPortal(workspaceId: string | null) {
           setSystems(active);
           const preferred =
             active.find((s) => s.executionMode === ExecutionMode.ServerActAs) ?? active[0];
-          setSelectedSystemId(preferred?.id ?? '');
+          setSelectedSystemId(preferred?.id ?? WORKSPACE_KNOWLEDGE_SYSTEM_ID);
           setLoadError(false);
           setLoading(false);
         }
       } catch {
         if (!controller.signal.aborted) {
           setLoadError(true);
+          setSelectedSystemId(WORKSPACE_KNOWLEDGE_SYSTEM_ID);
           setLoading(false);
         }
       }
@@ -93,7 +113,7 @@ export function useAssistantPortal(workspaceId: string | null) {
   }, [workspaceId]);
 
   useEffect(() => {
-    if (!workspaceId || !selectedSystemId) {
+    if (!workspaceId || !selectedSystemId || selectedSystemId === WORKSPACE_KNOWLEDGE_SYSTEM_ID) {
       return undefined;
     }
     let cancelled = false;
@@ -101,6 +121,7 @@ export function useAssistantPortal(workspaceId: string | null) {
     async function bootstrap(): Promise<void> {
       setBootstrapping(true);
       setErrorMsg(null);
+      setNeedsAiConfig(false);
       try {
         const ps = await assistantApi.createPortalSession(wsId, selectedSystemId);
         if (!cancelled) {
@@ -129,26 +150,76 @@ export function useAssistantPortal(workspaceId: string | null) {
     ? userTokenInput.trim() || undefined
     : (portalSession?.identityToken ?? undefined);
 
-  const canSend =
-    Boolean(portalSession?.portalReady) &&
-    (!portalSession?.requiresUserToken || Boolean(userTokenInput.trim())) &&
-    !running &&
-    !bootstrapping;
+  const canSend = isKnowledgeMode
+    ? Boolean(workspaceId) && !running
+    : Boolean(portalSession?.portalReady) &&
+      (!portalSession?.requiresUserToken || Boolean(userTokenInput.trim())) &&
+      !running &&
+      !bootstrapping;
 
   const resetChat = useCallback((): void => {
     setMessages([]);
     setChatSessionId(undefined);
+    setErrorMsg(null);
+    setNeedsAiConfig(false);
   }, []);
 
   const sendPromptText = useCallback(
     async (rawText: string): Promise<void> => {
       const text = rawText.trim();
-      if (!text || !portalSession || !canSend) {
+      if (!text || !canSend) {
+        return;
+      }
+
+      if (isKnowledgeMode) {
+        if (!workspaceId) {
+          return;
+        }
+        const history = messages
+          .filter(
+            (m): m is PortalChatMessage & { role: 'user' | 'assistant' } =>
+              m.role === 'user' || m.role === 'assistant',
+          )
+          .slice(-10)
+          .map((m) => ({ role: m.role, content: m.text }));
+
+        setRunning(true);
+        setErrorMsg(null);
+        setNeedsAiConfig(false);
+        setMessages((prev) => [...prev, { id: nextId(), role: 'user', text }]);
+        try {
+          const res = await assistantApi.sendKnowledgeChat(workspaceId, {
+            message: text,
+            locale,
+            history,
+          });
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: nextId(),
+              role: 'assistant',
+              text: res.reply,
+              citations: res.citations,
+            },
+          ]);
+        } catch (err: unknown) {
+          if (err instanceof ApiClientError && err.code === 'AI_PROVIDER_NOT_CONFIGURED') {
+            setNeedsAiConfig(true);
+          }
+          setErrorMsg(err instanceof Error ? err.message : t('assistantRunError'));
+        } finally {
+          setRunning(false);
+        }
+        return;
+      }
+
+      if (!portalSession) {
         return;
       }
 
       setRunning(true);
       setErrorMsg(null);
+      setNeedsAiConfig(false);
       setMessages((prev) => [
         ...prev.map((m) =>
           m.clarificationOptions ? { ...m, clarificationOptions: undefined } : m,
@@ -246,7 +317,18 @@ export function useAssistantPortal(workspaceId: string | null) {
         setRunning(false);
       }
     },
-    [canSend, chatSessionId, effectiveToken, locale, nextId, portalSession, t],
+    [
+      canSend,
+      chatSessionId,
+      effectiveToken,
+      isKnowledgeMode,
+      locale,
+      messages,
+      nextId,
+      portalSession,
+      t,
+      workspaceId,
+    ],
   );
 
   const confirmProposal = useCallback(
@@ -292,8 +374,9 @@ export function useAssistantPortal(workspaceId: string | null) {
     loading,
     loadError,
     systems,
+    isKnowledgeMode,
     selectedSystemId,
-    setSelectedSystemId,
+    setSelectedSystemId: selectSystem,
     portalSession,
     bootstrapping,
     userTokenInput,
@@ -302,6 +385,7 @@ export function useAssistantPortal(workspaceId: string | null) {
     running,
     confirmingId,
     errorMsg,
+    needsAiConfig,
     canSend,
     resetChat,
     sendPromptText,

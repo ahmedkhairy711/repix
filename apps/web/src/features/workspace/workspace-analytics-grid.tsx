@@ -159,35 +159,65 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
               </>
             ) : null}
 
-            <Link to="/app/settings/ai" className="group block">
-              <Card className="h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t('analyticsRepliesTitle')}
-                  </span>
-                  <CpuBoltIcon aria-hidden="true" className="size-4 text-primary" />
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-                    {String(totalReplies)}
-                  </span>
-                  <Badge variant="outline">
-                    {t('analyticsAutomationRate').replace('{pct}', String(aiRatePct))}
-                  </Badge>
-                </div>
-                <ProgressBar
-                  value={data.conversations.aiRepliesWindow}
-                  max={Math.max(totalReplies, 1)}
-                  label={t('analyticsRepliesTitle')}
-                />
-                <p className="text-[11px] text-muted-foreground tabular-nums">
-                  {t('analyticsRepliesBreakdown')
-                    .replace('{ai}', String(data.conversations.aiRepliesWindow))
-                    .replace('{agent}', String(data.conversations.agentRepliesWindow))
-                    .replace('{inbound}', String(data.conversations.inboundMessagesWindow))}
-                </p>
-              </Card>
-            </Link>
+            {MESSAGING_CHANNELS_ENABLED ? (
+              <Link to="/app/settings/ai" className="group block">
+                <Card className="h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t('analyticsRepliesTitle')}
+                    </span>
+                    <CpuBoltIcon aria-hidden="true" className="size-4 text-primary" />
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                      {String(totalReplies)}
+                    </span>
+                    <Badge variant="outline">
+                      {t('analyticsAutomationRate').replace('{pct}', String(aiRatePct))}
+                    </Badge>
+                  </div>
+                  <ProgressBar
+                    value={data.conversations.aiRepliesWindow}
+                    max={Math.max(totalReplies, 1)}
+                    label={t('analyticsRepliesTitle')}
+                  />
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {t('analyticsRepliesBreakdown')
+                      .replace('{ai}', String(data.conversations.aiRepliesWindow))
+                      .replace('{agent}', String(data.conversations.agentRepliesWindow))
+                      .replace('{inbound}', String(data.conversations.inboundMessagesWindow))}
+                  </p>
+                </Card>
+              </Link>
+            ) : (
+              <Link to="/app/assistant" className="group block">
+                <Card className="h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t('analyticsKnowledgeCardTitle')}
+                    </span>
+                    <CpuBoltIcon aria-hidden="true" className="size-4 text-primary" />
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                      {String(data.knowledge.approvedCount)}
+                    </span>
+                    <Badge variant="outline">
+                      {t('analyticsKnowledgeApprovedLabel').replace(
+                        '{count}',
+                        String(data.knowledge.approvedCount),
+                      )}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {t('analyticsKnowledgeDraftMeta').replace(
+                      '{draft}',
+                      String(data.knowledge.draftCount),
+                    )}
+                  </p>
+                </Card>
+              </Link>
+            )}
 
             <Link to="/app/copilot" className="group block">
               <Card className="h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45">

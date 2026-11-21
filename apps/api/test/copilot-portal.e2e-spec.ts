@@ -2,10 +2,11 @@ import type { INestApplication, OnApplicationShutdown } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getStorageToken, ThrottlerStorageService } from '@nestjs/throttler';
 import type { ThrottlerStorage } from '@nestjs/throttler';
-import { ExecutionMode, ExternalSystemEnvironment } from '@repix/contracts';
+import { ExecutionMode, ExternalSystemEnvironment, KnowledgeEntryType } from '@repix/contracts';
 import type {
   CopilotPortalSessionDto,
   ExternalSystemWithSecretsDto,
+  WorkspaceKnowledgeChatResponseDto,
   WorkspaceSummaryDto,
 } from '@repix/contracts';
 import request from 'supertest';
@@ -159,6 +160,8 @@ describe('Standalone Copilot Portal Session (024-copilot-enterprise-deployment) 
     await prisma.actionPolicyRule.deleteMany();
     await prisma.actionDefinition.deleteMany();
     await prisma.externalSystem.deleteMany();
+    await prisma.knowledgeEntry.deleteMany();
+    await prisma.businessProfile.deleteMany();
     await prisma.aiUsageEvent.deleteMany();
     await prisma.auditLog.deleteMany();
     await prisma.workspaceInvitation.deleteMany();
@@ -264,5 +267,71 @@ describe('Standalone Copilot Portal Session (024-copilot-enterprise-deployment) 
       .set(CSRF_HEADER)
       .send({ systemId: l3System.system.id })
       .expect(404);
+  });
+
+  it('answers grounded in workspace approved knowledge, emits hardened security headers, and enforces tenant isolation', async () => {
+    const tenantA = await createOwner('KnowledgeAlpha');
+    const tenantB = await createOwner('KnowledgeBeta');
+
+    // Verify hardened security headers and removed x-powered-by
+    const healthRes = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+    expect(healthRes.headers['x-powered-by']).toBeUndefined();
+    expect(healthRes.headers['x-content-type-options']).toBe('nosniff');
+    expect(healthRes.headers['x-frame-options']).toBe('DENY');
+
+    // Create & approve a knowledge entry in Tenant A
+    await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantA.workspace.id}/knowledge`)
+      .set('Cookie', tenantA.cookie)
+      .set(CSRF_HEADER)
+      .send({
+        type: KnowledgeEntryType.Faq,
+        approve: true,
+        content: {
+          question: 'What is the consultation fee?',
+          answer: 'Consultation costs 300 EGP.',
+        },
+      })
+      .expect(201);
+
+    mockAiAdapter.enqueueResult({
+      text: 'The consultation fee is 300 EGP.',
+      toolCalls: [],
+      finishReason: 'stop',
+      promptTokens: 60,
+      completionTokens: 12,
+      totalTokens: 72,
+    });
+
+    const chatRes = await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantA.workspace.id}/copilot/knowledge-chat`)
+      .set('Cookie', tenantA.cookie)
+      .set(CSRF_HEADER)
+      .send({ message: 'What is the consultation fee?', locale: 'en' })
+      .expect(200);
+    const chatBody: WorkspaceKnowledgeChatResponseDto = chatRes.body;
+    expect(chatBody.grounded).toBe(true);
+    expect(chatBody.reply).toContain('300 EGP');
+    expect(chatBody.citations).toHaveLength(1);
+    expect(chatBody.citations[0]?.title).toBe('What is the consultation fee?');
+
+    // Cross-tenant negative test: Tenant B cannot call Tenant A's knowledge-chat
+    await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantA.workspace.id}/copilot/knowledge-chat`)
+      .set('Cookie', tenantB.cookie)
+      .set(CSRF_HEADER)
+      .send({ message: 'What is the consultation fee?', locale: 'en' })
+      .expect(403);
+
+    // Tenant B's own workspace has zero knowledge and must never see Tenant A's data
+    const tenantBRes = await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantB.workspace.id}/copilot/knowledge-chat`)
+      .set('Cookie', tenantB.cookie)
+      .set(CSRF_HEADER)
+      .send({ message: 'What is the consultation fee?', locale: 'en' })
+      .expect(200);
+    const tenantBBody: WorkspaceKnowledgeChatResponseDto = tenantBRes.body;
+    expect(tenantBBody.grounded).toBe(false);
+    expect(tenantBBody.citations).toEqual([]);
   });
 });

@@ -132,7 +132,13 @@ function OverviewContent({
               {t('workspaceReadyHeading')}
             </h1>
             <p className="mt-4 text-base leading-relaxed text-slate-300">
-              {isComplete ? t('onboardingCompleteBody') : t('workspaceReadyBody')}
+              {isComplete
+                ? t(
+                    MESSAGING_CHANNELS_ENABLED
+                      ? 'onboardingCompleteBody'
+                      : 'onboardingCompleteBodyAi',
+                  )
+                : t(MESSAGING_CHANNELS_ENABLED ? 'workspaceReadyBody' : 'workspaceReadyBodyAi')}
             </p>
             {status?.workingHours ? (
               <OpenStatusLabel
@@ -144,7 +150,7 @@ function OverviewContent({
           </div>
 
           <ConversationFlowFigure
-            label={t('heroFigureLabel')}
+            label={t(MESSAGING_CHANNELS_ENABLED ? 'heroFigureLabel' : 'heroFigureLabelAi')}
             markVariant="inverted"
             className="repix-flow mx-auto max-w-sm"
           />
@@ -159,6 +165,21 @@ function OverviewContent({
               )}
             >
               <span>{t(nextMeta.titleKey)}</span>
+              <ArrowRightIcon
+                aria-hidden="true"
+                className="repix-icon-nudge size-5 shrink-0 rtl:-scale-x-100"
+              />
+            </Link>
+          ) : !MESSAGING_CHANNELS_ENABLED ? (
+            <Link
+              to="/app/assistant"
+              onClick={() => haptic('tap')}
+              className={cn(
+                buttonVariants({ variant: 'primary', size: 'lg' }),
+                'h-auto min-h-12 self-start bg-white py-2 text-navy-950 dark:bg-white dark:text-navy-950',
+              )}
+            >
+              <span>{t('navAssistant')}</span>
               <ArrowRightIcon
                 aria-hidden="true"
                 className="repix-icon-nudge size-5 shrink-0 rtl:-scale-x-100"

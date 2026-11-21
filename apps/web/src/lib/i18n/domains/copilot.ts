@@ -89,6 +89,29 @@ export const copilotEn = {
   copilotApprovalsEmpty: 'No approval requests recorded yet.',
   copilotApproveButton: 'Approve & Execute',
   copilotRejectButton: 'Reject',
+  brandTaglineAi: 'Your workspace AI Copilot.',
+  brandSubtitleAi:
+    'Grounded Arabic & English AI answers from your approved knowledge base and safe actions inside your CRM — with manager approvals.',
+  workspaceReadyBodyAi:
+    'Complete the steps below so Repix AI answers accurately from your approved knowledge and runs actions safely.',
+  onboardingCompleteBodyAi:
+    'Your workspace is ready. Chat directly with Repix AI Assistant or connect your CRM in Action Studio.',
+  heroFigureLabelAi:
+    'Workspace Knowledge Base and connected CRM actions powered by grounded Repix AI.',
+  loadingServerWakeHint: 'Waking up the cloud server — this takes just a few seconds…',
+  analyticsKnowledgeCardTitle: 'Knowledge & AI Readiness',
+  analyticsKnowledgeApprovedLabel: '{count} approved',
+  analyticsKnowledgeDraftMeta: '{draft} draft(s) waiting review — grounded answers active',
+  assistantKnowledgeModeLabel: 'Workspace Knowledge Base (Built-in)',
+  assistantKnowledgeModeBadge: 'Built-in AI',
+  assistantKnowledgeEmptyHint:
+    'Ask anything about your business services, policies, working hours, or branches — grounded strictly in your approved Knowledge Base.',
+  assistantKnowledgeCitationsLabel: 'Sources:',
+  assistantConfigureAiLink: 'Configure AI provider',
+  assistantPromptSuggestion1: 'Summarize our approved services and prices',
+  assistantPromptSuggestion2: 'What are our company policies?',
+  assistantPromptSuggestion3: 'Share our business contact info and branches',
+  assistantConnectCrmHint: 'Want AI to execute tasks inside your CRM?',
 } as const;
 
 export const copilotAr: Record<keyof typeof copilotEn, string> = {
@@ -181,4 +204,26 @@ export const copilotAr: Record<keyof typeof copilotEn, string> = {
   copilotApprovalsEmpty: 'لا توجد طلبات موافقة مسجّلة بعد.',
   copilotApproveButton: 'موافقة وتنفيذ',
   copilotRejectButton: 'رفض',
+  brandTaglineAi: 'مساعد الذكاء الاصطناعي لنظام شركتك.',
+  brandSubtitleAi:
+    'إجابات دقيقة بالعربية والإنجليزية من قاعدة معرفتك المعتمدة وتنفيذ آمن للمهام داخل الـ CRM بموافقات المديرين.',
+  workspaceReadyBodyAi:
+    'أكمل الخطوات التالية ليبدأ مساعد Repix بالإجابة من قاعدة معرفتك المعتمدة وتنفيذ المهام بأمان.',
+  onboardingCompleteBodyAi:
+    'مساحة عملك جاهزة الآن. تحدّث مباشرة مع مساعد Repix الذكي أو اربط نظامك من استوديو الأكشنز.',
+  heroFigureLabelAi: 'قاعدة المعرفة وأكشنز الـ CRM تعمل معًا عبر مساعد Repix الذكي.',
+  loadingServerWakeHint: 'جارٍ إيقاظ الخادم السحابي — لحظات قليلة فقط…',
+  analyticsKnowledgeCardTitle: 'جاهزية قاعدة المعرفة والـ AI',
+  analyticsKnowledgeApprovedLabel: '{count} عنصر معتمد',
+  analyticsKnowledgeDraftMeta: '{draft} مسودة بانتظار المراجعة — الإجابات الموثّقة مفعّلة',
+  assistantKnowledgeModeLabel: 'مساعد قاعدة المعرفة (مدمج)',
+  assistantKnowledgeModeBadge: 'مدمج وجاهز',
+  assistantKnowledgeEmptyHint:
+    'اسأل أي سؤال حول خدماتك أو سياساتك أو فروعك — يجيبك المساعد بدقة من قاعدة المعرفة المعتمدة فقط مع ذكر المصادر.',
+  assistantKnowledgeCitationsLabel: 'المصادر:',
+  assistantConfigureAiLink: 'إعداد مزوّد الذكاء الاصطناعي',
+  assistantPromptSuggestion1: 'لخّص خدماتنا المعتمدة وأسعارها',
+  assistantPromptSuggestion2: 'ما هي سياسات الشركة المعتمدة؟',
+  assistantPromptSuggestion3: 'اذكر بيانات التواصل والفروع المتاحة',
+  assistantConnectCrmHint: 'هل تريد أن ينفّذ المساعد مهام داخل نظام الـ CRM؟',
 };
