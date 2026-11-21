@@ -1001,3 +1001,60 @@
   animation: none;
   mix-blend-mode: normal;
 }
+
+/* ───────────── Pointer-Origin Liquid Button Physics ───────────── */
+.repix-btn-liquid {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  --btn-x: 50%;
+  --btn-y: 50%;
+  --btn-ink: var(--muted);
+}
+
+.repix-btn-liquid::before {
+  content: '';
+  position: absolute;
+  left: var(--btn-x);
+  top: var(--btn-y);
+  z-index: -1;
+  width: 260%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background-color: var(--btn-ink);
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  transition:
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
+@media (hover: hover) {
+  .repix-btn-liquid:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .repix-btn-liquid:hover:not(:disabled)::before,
+  .repix-btn-liquid:focus-visible:not(:disabled)::before {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+.repix-btn-liquid:active:not(:disabled) {
+  transform: translateY(0) scale(0.975);
+  transition-duration: 90ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .repix-btn-liquid::before {
+    transition: opacity 120ms ease;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  .repix-btn-liquid:hover:not(:disabled),
+  .repix-btn-liquid:active:not(:disabled) {
+    transform: none;
+  }
+}
