@@ -12,7 +12,7 @@ export interface FlipFadeTextProps {
   className?: string;
   /** Additional classes for the animated text span. */
   textClassName?: string;
-  /** Stagger delay per token in milliseconds (default: 45). */
+  /** Stagger delay per token in milliseconds (default: 40). */
   staggerMs?: number;
 }
 
@@ -31,15 +31,15 @@ const FlipToken = memo(function FlipToken({ token, delayMs }: TokenProps): React
 
 /**
  * 3D flip-and-blur cycling text primitive.
- * Automatically animates Arabic text word-by-word so cursive ligatures never break,
- * while animating Latin strings character-by-character with crisp 3D depth.
+ * Keeps Arabic/mixed-bidi phrases intact as a single typographic flow so ligatures
+ * and RTL/LTR ordering never split, while animating pure Latin text per character.
  */
 export function FlipFadeText({
   words,
   intervalMs = 2400,
   className,
   textClassName,
-  staggerMs = 42,
+  staggerMs = 36,
 }: FlipFadeTextProps): ReactElement {
   const safeWords = words.length > 0 ? words : ['Repix'];
   const [index, setIndex] = useState(0);
@@ -55,18 +55,14 @@ export function FlipFadeText({
   }, [intervalMs, safeWords.length]);
 
   const currentWord = safeWords[index % safeWords.length] ?? safeWords[0] ?? '';
+  const hasArabic = ARABIC_CHAR_REGEX.test(currentWord);
 
   const tokens = useMemo(() => {
-    // Keep Arabic words intact so connected cursive letters render naturally.
-    if (ARABIC_CHAR_REGEX.test(currentWord)) {
-      return currentWord
-        .split(' ')
-        .flatMap((word, i, arr) => (i < arr.length - 1 ? [word, ' '] : [word]));
+    if (hasArabic) {
+      return [currentWord];
     }
     return Array.from(currentWord);
-  }, [currentWord]);
-
-  const stepDelay = ARABIC_CHAR_REGEX.test(currentWord) ? staggerMs * 1.6 : staggerMs;
+  }, [currentWord, hasArabic]);
 
   return (
     <span
@@ -76,13 +72,13 @@ export function FlipFadeText({
     >
       <span
         key={`${String(index)}:${currentWord}`}
-        className={cn('inline-flex flex-wrap items-center', textClassName)}
+        className={cn('inline-flex items-center', textClassName)}
       >
         {tokens.map((token, tokenIndex) => (
           <FlipToken
             key={`${String(tokenIndex)}:${token}`}
             token={token}
-            delayMs={Math.round(tokenIndex * stepDelay)}
+            delayMs={Math.round(tokenIndex * staggerMs)}
           />
         ))}
       </span>

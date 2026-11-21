@@ -17,25 +17,14 @@ interface FlowPath {
   id: string;
   d: string;
   step: PipelineStep;
-  strokeClass: string;
 }
 
 const FLOW_PATHS: readonly FlowPath[] = [
-  { id: 'req-router', d: 'M 72 105 L 116 105', step: 'request', strokeClass: 'text-sky-400' },
-  { id: 'router-ai', d: 'M 140 105 L 182 105', step: 'ai', strokeClass: 'text-violet-400' },
-  {
-    id: 'ai-kb',
-    d: 'M 212 79 L 212 44 L 274 44',
-    step: 'knowledge',
-    strokeClass: 'text-fuchsia-400',
-  },
-  {
-    id: 'ai-actions',
-    d: 'M 212 131 L 212 166 L 274 166',
-    step: 'actions',
-    strokeClass: 'text-emerald-400',
-  },
-  { id: 'reply-back', d: 'M 182 105 L 72 105', step: 'reply', strokeClass: 'text-sky-400' },
+  { id: 'req-router', d: 'M 72 105 L 116 105', step: 'request' },
+  { id: 'router-ai', d: 'M 140 105 L 182 105', step: 'ai' },
+  { id: 'ai-kb', d: 'M 212 79 L 212 44 L 274 44', step: 'knowledge' },
+  { id: 'ai-actions', d: 'M 212 131 L 212 166 L 274 166', step: 'actions' },
+  { id: 'reply-back', d: 'M 182 105 L 72 105', step: 'reply' },
 ];
 
 export interface AgentPipelineCardProps {
@@ -45,9 +34,8 @@ export interface AgentPipelineCardProps {
 }
 
 /**
- * Interactive Repix AI Agent Pipeline diagram inspired by live node-graph bento cards.
- * Cycles smoothly across Request -> Router -> Repix AI <-> Knowledge Base / CRM Actions,
- * and allows hovering or clicking any node to inspect that stage.
+ * Disciplined architectural node diagram showing Repix's real request lifecycle:
+ * Request -> Policy Router -> Repix AI <-> Knowledge Base / CRM Actions & Approvals.
  */
 export function AgentPipelineCard({
   variant = 'dark',
@@ -64,7 +52,7 @@ export function AgentPipelineCard({
     }
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % STEPS.length);
-    }, 1850);
+    }, 2100);
     return () => window.clearInterval(timer);
   }, [pinnedStep]);
 
@@ -81,6 +69,18 @@ export function AgentPipelineCard({
     return step === target;
   };
 
+  const nodeBoxClass = (lit: boolean): string =>
+    cn(
+      'flex flex-col items-center justify-center rounded-lg border transition-all duration-300',
+      isDark
+        ? lit
+          ? 'border-purple-300/75 bg-purple-500/20 text-white shadow-sm'
+          : 'border-white/12 bg-white/[0.04] text-slate-300 hover:border-white/25'
+        : lit
+          ? 'border-primary/60 bg-accent text-foreground shadow-xs'
+          : 'border-border bg-card text-muted-foreground hover:border-border/90',
+    );
+
   const stepCaptionMap: Record<PipelineStep, string> = {
     request: t('pipelineCaptionRequest'),
     router: t('pipelineCaptionRouter'),
@@ -95,8 +95,8 @@ export function AgentPipelineCard({
       className={cn(
         'relative overflow-hidden rounded-lg border p-3 select-none',
         isDark
-          ? 'border-white/12 bg-white/[0.04] text-white'
-          : 'border-border bg-muted/30 text-foreground',
+          ? 'border-white/10 bg-[#141526]/70 text-white'
+          : 'border-border bg-muted/25 text-foreground',
         className,
       )}
       onMouseLeave={() => setPinnedStep(null)}
@@ -105,13 +105,13 @@ export function AgentPipelineCard({
         <svg className="h-full w-full" viewBox="0 0 360 210" preserveAspectRatio="xMidYMid meet">
           <title>{t('heroFigureLabelAi')}</title>
           <defs>
-            <pattern id={patternId} width="14" height="14" patternUnits="userSpaceOnUse">
+            <pattern id={patternId} width="16" height="16" patternUnits="userSpaceOnUse">
               <circle
                 cx="1.5"
                 cy="1.5"
-                r="0.8"
+                r="0.7"
                 fill="currentColor"
-                className={isDark ? 'text-white/12' : 'text-border'}
+                className={isDark ? 'text-white/10' : 'text-border'}
               />
             </pattern>
           </defs>
@@ -121,8 +121,8 @@ export function AgentPipelineCard({
           <g
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.2"
-            className={isDark ? 'text-white/18' : 'text-border'}
+            strokeWidth="1.15"
+            className={isDark ? 'text-white/15' : 'text-border'}
           >
             <path d="M 72 105 L 116 105" />
             <path d="M 140 105 L 182 105" />
@@ -132,23 +132,14 @@ export function AgentPipelineCard({
 
           {/* Animated active signal path */}
           {FLOW_PATHS.filter((path) => path.step === step).map((path) => (
-            <g key={`${path.id}:${step}`}>
-              <path
-                d={path.d}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="4"
-                strokeOpacity="0.25"
-                className={cn(path.strokeClass, 'repix-flow-stroke')}
-              />
-              <path
-                d={path.d}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                className={cn(path.strokeClass, 'repix-flow-stroke')}
-              />
-            </g>
+            <path
+              key={`${path.id}:${step}`}
+              d={path.d}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              className={cn(isDark ? 'text-purple-300' : 'text-primary', 'repix-flow-stroke')}
+            />
           ))}
 
           {/* Node: Request */}
@@ -157,14 +148,10 @@ export function AgentPipelineCard({
               type="button"
               onMouseEnter={() => setPinnedStep('request')}
               onClick={() => setPinnedStep('request')}
-              className={cn(
-                'flex size-14 flex-col items-center justify-center rounded-xl border text-white transition-transform duration-300',
-                'border-sky-400/70 bg-gradient-to-b from-sky-400 to-sky-600 shadow-sm',
-                isNodeLit('request') ? 'scale-105 ring-2 ring-sky-300/60' : 'opacity-75',
-              )}
+              className={cn('size-14', nodeBoxClass(isNodeLit('request')))}
             >
-              <ChatRoundDotsIcon aria-hidden="true" className="size-5" />
-              <span className="mt-0.5 text-[8px] font-semibold tracking-wide">
+              <ChatRoundDotsIcon aria-hidden="true" className="size-4" />
+              <span className="mt-1 text-[8px] font-medium tracking-wide">
                 {t('pipelineNodeRequest')}
               </span>
             </button>
@@ -178,18 +165,18 @@ export function AgentPipelineCard({
               onMouseEnter={() => setPinnedStep('router')}
               onClick={() => setPinnedStep('router')}
               className={cn(
-                'flex size-6 items-center justify-center rounded-full border-2 transition-all duration-300',
+                'flex size-6 items-center justify-center rounded-full border transition-all duration-300',
                 isNodeLit('router')
-                  ? 'scale-110 border-amber-400 bg-amber-400/25'
+                  ? 'border-purple-300 bg-purple-500/25'
                   : isDark
-                    ? 'border-white/30 bg-navy-950'
+                    ? 'border-white/25 bg-[#141526]'
                     : 'border-border bg-card',
               )}
             >
               <span
                 className={cn(
-                  'size-2.5 rounded-full border border-dashed motion-safe:animate-spin',
-                  isNodeLit('router') ? 'border-amber-300' : 'border-muted-foreground/60',
+                  'size-2 rounded-full transition-colors',
+                  isNodeLit('router') ? 'bg-purple-300' : 'bg-slate-500',
                 )}
               />
             </button>
@@ -201,14 +188,10 @@ export function AgentPipelineCard({
               type="button"
               onMouseEnter={() => setPinnedStep('ai')}
               onClick={() => setPinnedStep('ai')}
-              className={cn(
-                'flex h-14 w-[60px] flex-col items-center justify-center rounded-xl border text-white transition-transform duration-300',
-                'border-purple-400/80 bg-gradient-to-b from-purple-500 to-indigo-700 shadow-md',
-                isNodeLit('ai') ? 'scale-105 ring-2 ring-purple-300/70' : 'opacity-80',
-              )}
+              className={cn('h-14 w-[60px]', nodeBoxClass(isNodeLit('ai')))}
             >
-              <StarsMinimalisticIcon aria-hidden="true" className="size-5" />
-              <span className="mt-0.5 text-[8px] font-semibold tracking-wide">Repix AI</span>
+              <StarsMinimalisticIcon aria-hidden="true" className="size-4" />
+              <span className="mt-1 text-[8px] font-semibold tracking-wide">Repix AI</span>
             </button>
           </foreignObject>
 
@@ -218,14 +201,10 @@ export function AgentPipelineCard({
               type="button"
               onMouseEnter={() => setPinnedStep('knowledge')}
               onClick={() => setPinnedStep('knowledge')}
-              className={cn(
-                'flex h-14 w-[70px] flex-col items-center justify-center rounded-xl border text-white transition-transform duration-300',
-                'border-fuchsia-400/70 bg-gradient-to-b from-fuchsia-500 to-purple-700 shadow-sm',
-                isNodeLit('knowledge') ? 'scale-105 ring-2 ring-fuchsia-300/60' : 'opacity-75',
-              )}
+              className={cn('h-14 w-[70px]', nodeBoxClass(isNodeLit('knowledge')))}
             >
-              <NotebookBookmarkIcon aria-hidden="true" className="size-5" />
-              <span className="mt-0.5 text-[8px] font-semibold tracking-wide">
+              <NotebookBookmarkIcon aria-hidden="true" className="size-4" />
+              <span className="mt-1 text-[8px] font-medium tracking-wide">
                 {t('pipelineNodeKnowledge')}
               </span>
             </button>
@@ -237,17 +216,13 @@ export function AgentPipelineCard({
               type="button"
               onMouseEnter={() => setPinnedStep('actions')}
               onClick={() => setPinnedStep('actions')}
-              className={cn(
-                'flex h-14 w-[70px] flex-col items-center justify-center rounded-xl border text-white transition-transform duration-300',
-                'border-emerald-400/70 bg-gradient-to-b from-emerald-500 to-teal-700 shadow-sm',
-                isNodeLit('actions') ? 'scale-105 ring-2 ring-emerald-300/60' : 'opacity-75',
-              )}
+              className={cn('h-14 w-[70px]', nodeBoxClass(isNodeLit('actions')))}
             >
               <span className="flex items-center gap-0.5">
-                <BoltIcon aria-hidden="true" className="size-4" />
+                <BoltIcon aria-hidden="true" className="size-3.5" />
                 <ShieldUserIcon aria-hidden="true" className="size-3.5" />
               </span>
-              <span className="mt-0.5 text-[8px] font-semibold tracking-wide">
+              <span className="mt-1 text-[8px] font-medium tracking-wide">
                 {t('pipelineNodeActions')}
               </span>
             </button>
@@ -255,18 +230,15 @@ export function AgentPipelineCard({
         </svg>
       </div>
 
-      {/* Live pipeline telemetry bar */}
+      {/* Quiet architectural caption bar */}
       <div
         className={cn(
           'mt-2 flex items-center gap-2 border-t pt-2 text-xs',
-          isDark ? 'border-white/10 text-slate-200' : 'border-border/70 text-muted-foreground',
+          isDark ? 'border-white/10 text-slate-300' : 'border-border/70 text-muted-foreground',
         )}
       >
-        <span className="relative flex size-2 shrink-0 items-center justify-center">
-          <span className="repix-pulse-ring absolute inset-0 rounded-full bg-emerald-400/60" />
-          <span className="size-1.5 rounded-full bg-emerald-400" />
-        </span>
-        <span className="truncate font-medium">{stepCaptionMap[step]}</span>
+        <span className="size-1.5 shrink-0 rounded-full bg-emerald-400/90" />
+        <span className="truncate font-normal">{stepCaptionMap[step]}</span>
       </div>
     </div>
   );

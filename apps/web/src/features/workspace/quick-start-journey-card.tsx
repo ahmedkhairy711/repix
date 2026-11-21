@@ -1,6 +1,5 @@
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
-import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -11,7 +10,6 @@ import {
   NotebookBookmarkIcon,
   StarsMinimalisticIcon,
 } from '@/components/ui/icons';
-import { HighlightText } from '@/components/ui/motion-text';
 import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { cn } from '@/lib/utils';
@@ -35,8 +33,8 @@ function isDismissedInStorage(workspaceId: string): boolean {
 }
 
 /**
- * Guided 3-step first-run experience that takes new users by the hand
- * from zero setup straight to their first live AI Assistant answer.
+ * Clean editorial 3-step quick-start card that guides new users directly
+ * to add knowledge, try Repix AI Assistant, and optionally connect their CRM.
  */
 export function QuickStartJourneyCard({
   workspaceId,
@@ -97,18 +95,12 @@ export function QuickStartJourneyCard({
   };
 
   return (
-    <Card className="repix-enter relative overflow-hidden border-primary/25 bg-gradient-to-br from-card via-card to-accent/35 p-4 sm:p-5">
+    <Card className="repix-enter border-border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="space-y-1 text-start">
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="border-primary/35 text-primary">
-              <StarsMinimalisticIcon aria-hidden="true" className="size-3.5" />
-              <span>{t('journeyBadge')}</span>
-            </Badge>
-          </div>
-          <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
-            <span>{t('journeyTitlePrefix')} </span>
-            <HighlightText>{t('journeyTitleHighlight')}</HighlightText>
+        <div className="space-y-0.5 text-start">
+          <p className="text-xs font-medium text-muted-foreground">{t('journeyBadge')}</p>
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
+            {`${t('journeyTitlePrefix')} ${t('journeyTitleHighlight')}`}
           </h2>
         </div>
 
@@ -131,22 +123,22 @@ export function QuickStartJourneyCard({
             <li
               key={step.num}
               className={cn(
-                'group flex flex-col justify-between gap-3 rounded-md border p-3.5 text-start transition-all duration-300 hover:-translate-y-0.5',
+                'flex flex-col justify-between gap-3 rounded-md border p-3.5 text-start transition-colors duration-200',
                 step.featured
-                  ? 'border-primary/40 bg-card shadow-xs hover:border-primary/70'
-                  : 'border-border/75 bg-card/85 hover:border-primary/35',
+                  ? 'border-primary/40 bg-accent/25'
+                  : 'border-border bg-background/60 hover:border-border/90',
               )}
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={cn(
-                      'inline-flex size-8 items-center justify-center rounded-sm text-xs font-semibold',
+                      'inline-flex size-8 items-center justify-center rounded-sm',
                       step.done
                         ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                         : step.featured
                           ? 'bg-primary text-primary-foreground'
-                          : 'bg-accent text-primary',
+                          : 'bg-muted text-foreground',
                     )}
                   >
                     {step.done ? (
@@ -155,7 +147,7 @@ export function QuickStartJourneyCard({
                       <Icon aria-hidden="true" className="size-4" />
                     )}
                   </span>
-                  <span className="font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
+                  <span className="font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
                     {`0${step.num}`}
                   </span>
                 </div>
@@ -167,9 +159,7 @@ export function QuickStartJourneyCard({
                 to={step.to}
                 onClick={() => haptic('tap')}
                 className={cn(
-                  step.featured
-                    ? 'repix-animated-btn-beam inline-flex h-9 items-center justify-center gap-1.5 rounded-sm px-3 text-xs font-semibold transition-transform active:scale-[0.98]'
-                    : buttonVariants({ variant: 'outline', size: 'sm' }),
+                  buttonVariants({ variant: step.featured ? 'primary' : 'outline', size: 'sm' }),
                   'w-full justify-between',
                 )}
               >

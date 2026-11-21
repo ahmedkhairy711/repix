@@ -144,6 +144,15 @@ export const copilotEn = {
   journeyStep3Title: 'Connect your CRM (optional)',
   journeyStep3Desc: 'Import OpenAPI or Postman to let AI run approved tasks inside your CRM.',
   journeyStep3Cta: 'Open Action Studio',
+  loginPreviewWorkspace: 'Workspace Assistant',
+  loginPreviewQuestion: 'What is our whitening fee and can we apply a 15% discount?',
+  loginPreviewAnswer:
+    'Teeth whitening is 2,500 EGP (45 min). Discounts above 10% require manager approval.',
+  loginPreviewSource: 'Approved Service Catalog',
+  loginPreviewPolicy: 'Manager approval policy enforced',
+  loginTrustIsolation: 'Tenant-isolated data',
+  loginTrustApprovals: 'Role-based approvals',
+  loginTrustBilingual: 'Native Arabic & English',
 } as const;
 
 export const copilotAr: Record<keyof typeof copilotEn, string> = {
@@ -290,4 +299,13 @@ export const copilotAr: Record<keyof typeof copilotEn, string> = {
   journeyStep3Title: 'اربط نظام الـ CRM (اختياري)',
   journeyStep3Desc: 'استورد OpenAPI أو Postman ليُنفّذ المساعد مهام فعلية بموافقات المديرين.',
   journeyStep3Cta: 'فتح استوديو الأكشنز',
+  loginPreviewWorkspace: 'مساعد مساحة العمل',
+  loginPreviewQuestion: 'كم سعر جلسة التبييض وهل يمكن تطبيق خصم 15%؟',
+  loginPreviewAnswer:
+    'سعر جلسة التبييض 2,500 ج.م (45 دقيقة). الخصومات التي تتجاوز 10% تتطلب موافقة المدير.',
+  loginPreviewSource: 'قائمة الخدمات المعتمدة',
+  loginPreviewPolicy: 'سياسة موافقة المدير مفعّلة',
+  loginTrustIsolation: 'عزل تام لبيانات كل شركة',
+  loginTrustApprovals: 'صلاحيات وموافقات مديرين',
+  loginTrustBilingual: 'عربي وإنجليزي بالكامل',
 };

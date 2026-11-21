@@ -7,7 +7,7 @@ describe('FlipFadeText', () => {
     vi.useRealTimers();
   });
 
-  it('cycles through English words over time and keeps Arabic words intact without splitting cursive letters', () => {
+  it('cycles through English words and keeps Arabic/mixed phrases intact without splitting bidi order', () => {
     vi.useFakeTimers();
 
     const { rerender } = render(<FlipFadeText words={['READY', 'GROUNDED']} intervalMs={1000} />);
@@ -18,9 +18,7 @@ describe('FlipFadeText', () => {
     });
     expect(screen.getByText('G')).toBeInTheDocument();
 
-    // Arabic phrase must stay whole words (no single disconnected letters)
-    rerender(<FlipFadeText words={['قاعدة المعرفة']} intervalMs={1000} />);
-    expect(screen.getByText('قاعدة')).toBeInTheDocument();
-    expect(screen.getByText('المعرفة')).toBeInTheDocument();
+    rerender(<FlipFadeText words={['قاعدة المعرفة المعتمدة']} intervalMs={1000} />);
+    expect(screen.getByText('قاعدة المعرفة المعتمدة')).toBeInTheDocument();
   });
 });

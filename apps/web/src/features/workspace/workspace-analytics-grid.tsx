@@ -201,19 +201,11 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
                 </Card>
               </Link>
             ) : (
-              <Link to="/app/assistant" className="group relative block">
-                <div
-                  aria-hidden="true"
-                  className="repix-hatched-surface absolute inset-0 rounded-md border border-border/50"
-                />
-                <Card className="relative h-full space-y-2.5 p-4 transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:border-primary/45 rtl:group-hover:-translate-x-1">
+              <Link to="/app/assistant" className="group block">
+                <Card className="h-full space-y-2.5 p-4 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/45">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                      <span className="relative flex size-2 items-center justify-center">
-                        <span className="repix-pulse-ring absolute inset-0 rounded-full bg-emerald-500/60" />
-                        <span className="size-1.5 rounded-full bg-emerald-500" />
-                      </span>
-                      <span>{t('analyticsKnowledgeCardTitle')}</span>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t('analyticsKnowledgeCardTitle')}
                     </span>
                     <CpuBoltIcon aria-hidden="true" className="size-4 text-primary" />
                   </div>
@@ -229,7 +221,7 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
                       )}
                     </Badge>
                   </div>
-                  <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full bg-primary transition-all duration-500"
                       style={{
@@ -243,13 +235,9 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
                                     100,
                                 ),
                               )
-                            : 18,
+                            : 0,
                         )}%`,
                       }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="repix-scan-beam pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/55 to-transparent"
                     />
                   </div>
                   <p className="text-[11px] text-muted-foreground tabular-nums">
@@ -262,20 +250,8 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
               </Link>
             )}
 
-            <Link to="/app/copilot" className="group relative block">
-              {!MESSAGING_CHANNELS_ENABLED ? (
-                <div
-                  aria-hidden="true"
-                  className="repix-hatched-surface absolute inset-0 rounded-md border border-border/50"
-                />
-              ) : null}
-              <Card
-                className={
-                  MESSAGING_CHANNELS_ENABLED
-                    ? 'h-full space-y-2.5 p-4 transition-colors group-hover:border-primary/45'
-                    : 'relative h-full space-y-2.5 p-4 transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:border-primary/45 rtl:group-hover:-translate-x-1'
-                }
-              >
+            <Link to="/app/copilot" className="group block">
+              <Card className="h-full space-y-2.5 p-4 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/45">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-muted-foreground">
                     {t('analyticsCopilotTitle')}
