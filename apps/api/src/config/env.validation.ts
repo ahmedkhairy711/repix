@@ -1,4 +1,5 @@
 import { AI_DEFAULT_MODEL, AI_DEFAULT_PROVIDER, AiProviderId, findAiModel } from '@repix/contracts';
+import { decodeDatabaseCaCert } from '../common/prisma/prisma-ssl.util.js';
 
 /**
  * Environment validation. The app refuses to boot with an invalid config
@@ -41,6 +42,8 @@ export interface Env {
   /** Comma-separated list of allowed browser origins. */
   CORS_ORIGINS: string[];
   DATABASE_URL: string;
+  /** Optional managed Postgres CA cert (e.g. Aiven ca.pem) as PEM, \\n-escaped PEM, or base64. */
+  DATABASE_CA_CERT: string;
   SESSION_COOKIE_NAME: string;
   SESSION_COOKIE_SAME_SITE: SessionCookieSameSite;
   SESSION_COOKIE_DOMAIN: string;
@@ -170,6 +173,12 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       : defaultDbUrl;
   if (!isPostgresUrl(databaseUrl)) {
     errors.push('DATABASE_URL must be a valid postgres:// or postgresql:// connection string');
+  }
+
+  const databaseCaCert =
+    typeof raw.DATABASE_CA_CERT === 'string' ? raw.DATABASE_CA_CERT.trim() : '';
+  if (databaseCaCert.length > 0 && decodeDatabaseCaCert(databaseCaCert) === null) {
+    errors.push('DATABASE_CA_CERT must be a valid PEM or base64-encoded X.509 certificate');
   }
 
   const sessionCookieName =
@@ -344,6 +353,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     PORT: port,
     CORS_ORIGINS: corsOrigins,
     DATABASE_URL: databaseUrl,
+    DATABASE_CA_CERT: databaseCaCert,
     SESSION_COOKIE_NAME: sessionCookieName,
     SESSION_COOKIE_SAME_SITE: sessionCookieSameSite,
     SESSION_COOKIE_DOMAIN: sessionCookieDomain,

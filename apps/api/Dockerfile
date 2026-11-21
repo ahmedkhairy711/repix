@@ -49,17 +49,21 @@ CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
 FROM node:24-slim AS runner
 RUN apt-get update -y \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* \
+  && npm install -g prisma@7.10.1 --no-audit --no-fund \
+  && npm cache clean --force
 ENV NODE_ENV=production
 ENV PORT=3000
 WORKDIR /app
 
 COPY --from=builder --chown=node:node /prod/api ./
+COPY --chown=node:node --chmod=755 apps/api/docker-entrypoint.sh /app/docker-entrypoint.sh
 
 USER node
 EXPOSE 3000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["node", "dist/main.js"]

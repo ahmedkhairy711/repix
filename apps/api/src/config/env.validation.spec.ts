@@ -7,6 +7,7 @@ describe('validateEnv', () => {
       PORT: 3000,
       CORS_ORIGINS: [],
       DATABASE_URL: 'postgresql://repix:repix@localhost:5433/repix?schema=public',
+      DATABASE_CA_CERT: '',
       SESSION_COOKIE_NAME: 'repix_session',
       SESSION_COOKIE_SAME_SITE: 'lax',
       SESSION_COOKIE_DOMAIN: '',
@@ -140,15 +141,23 @@ describe('validateEnv', () => {
       /SESSION_COOKIE_DOMAIN/,
     );
     expect(() => validateEnv({ SENTRY_DSN: 'http://key@sentry.io/123' })).toThrow(/SENTRY_DSN/);
+    expect(() => validateEnv({ DATABASE_CA_CERT: 'not-a-cert' })).toThrow(/DATABASE_CA_CERT/);
+
+    const samplePemBase64 = Buffer.from(
+      '-----BEGIN CERTIFICATE-----\nMIIBIjAN\n-----END CERTIFICATE-----',
+      'utf8',
+    ).toString('base64');
 
     const env = validateEnv({
       TRUST_PROXY: 'true',
       SESSION_COOKIE_DOMAIN: '.repix.ai',
       SENTRY_DSN: 'https://abc123@o1.ingest.sentry.io/456789',
+      DATABASE_CA_CERT: samplePemBase64,
     });
     expect(env.TRUST_PROXY).toBe(true);
     expect(env.SESSION_COOKIE_DOMAIN).toBe('.repix.ai');
     expect(env.SENTRY_DSN).toBe('https://abc123@o1.ingest.sentry.io/456789');
+    expect(env.DATABASE_CA_CERT).toBe(samplePemBase64);
   });
 
   it('fails fast on invalid values', () => {

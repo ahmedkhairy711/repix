@@ -48,6 +48,7 @@ async function createAuthServiceFixture(overrides?: {
     PORT: 3000,
     CORS_ORIGINS: [],
     DATABASE_URL: 'postgresql://repix:repix@localhost:5433/repix',
+    DATABASE_CA_CERT: '',
     SESSION_COOKIE_NAME: 'repix_session',
     SESSION_COOKIE_SAME_SITE: 'lax',
     SESSION_COOKIE_DOMAIN: '',
