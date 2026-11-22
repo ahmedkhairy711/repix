@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build --config vite.config.ts && vite build --config vite.popup.config.ts && vite build --config vite.recorder.config.ts",
+    "pack": "pnpm build && mkdir -p ../../apps/web/public/downloads && (cd dist && zip -qr ../../../apps/web/public/downloads/repix-chrome-extension.zip .)",
     "lint": "oxlint --type-aware --deny-warnings src",
     "lint:fix": "oxlint --type-aware --fix src",
     "typecheck": "tsc -p tsconfig.json --noEmit",

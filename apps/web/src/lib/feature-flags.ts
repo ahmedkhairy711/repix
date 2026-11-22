@@ -12,3 +12,14 @@ const rawEnvMessagingFlag: unknown = import.meta.env.VITE_ENABLE_MESSAGING_CHANN
  * Set `VITE_ENABLE_MESSAGING_CHANNELS=false` to launch in AI Assistant / Copilot-only mode.
  */
 export const MESSAGING_CHANNELS_ENABLED = isMessagingChannelsEnabled(rawEnvMessagingFlag);
+
+const rawChromeStoreUrl: unknown = import.meta.env.VITE_CHROME_EXTENSION_URL;
+
+/**
+ * Optional Chrome Web Store URL once published. When empty, UI serves the instant
+ * downloadable beta bundle (`/downloads/repix-chrome-extension.zip`) with a 3-step install guide.
+ */
+export const CHROME_EXTENSION_STORE_URL: string | null =
+  typeof rawChromeStoreUrl === 'string' && rawChromeStoreUrl.trim().startsWith('https://')
+    ? rawChromeStoreUrl.trim()
+    : null;
