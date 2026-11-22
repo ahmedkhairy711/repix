@@ -33,6 +33,8 @@ describe('validateEnv', () => {
       AI_ANTHROPIC_API_KEY: '',
       AI_OPENAI_COMPATIBLE_BASE_URL: '',
       AI_OPENAI_COMPATIBLE_API_KEY: '',
+      AI_FALLBACK_PROVIDER: '',
+      AI_FALLBACK_MODEL: '',
       ALLOW_LOCAL_DEV_EGRESS: false,
       RESEND_API_KEY: '',
       MAIL_FROM: 'Repix <no-reply@repix.ai>',
@@ -105,6 +107,17 @@ describe('validateEnv', () => {
     expect(env.AI_DEFAULT_MODEL).toBe('gpt-4.1-mini');
     expect(env.AI_REQUEST_TIMEOUT_MS).toBe(45_000);
     expect(env.AI_OPENAI_API_KEY).toBe('sk-test-key');
+
+    expect(() => validateEnv({ AI_FALLBACK_PROVIDER: 'invalid' })).toThrow(/AI_FALLBACK_PROVIDER/);
+    expect(() =>
+      validateEnv({ AI_FALLBACK_PROVIDER: 'gemini', AI_FALLBACK_MODEL: 'gpt-4.1' }),
+    ).toThrow(/AI_FALLBACK_MODEL/);
+    const withFallback = validateEnv({
+      AI_FALLBACK_PROVIDER: 'gemini',
+      AI_FALLBACK_MODEL: 'gemini-3.5-flash-lite',
+    });
+    expect(withFallback.AI_FALLBACK_PROVIDER).toBe('gemini');
+    expect(withFallback.AI_FALLBACK_MODEL).toBe('gemini-3.5-flash-lite');
   });
 
   it('allows ALLOW_LOCAL_DEV_EGRESS only outside production and hard-rejects it in production', () => {

@@ -74,6 +74,8 @@ export interface Env {
   AI_ANTHROPIC_API_KEY: string;
   AI_OPENAI_COMPATIBLE_BASE_URL: string;
   AI_OPENAI_COMPATIBLE_API_KEY: string;
+  AI_FALLBACK_PROVIDER: AiProviderId | '';
+  AI_FALLBACK_MODEL: string;
   /** Dev/test-only opt-in to allow loopback (`localhost` / `127.0.0.1`) external systems. Hard-forbidden in production. */
   ALLOW_LOCAL_DEV_EGRESS: boolean;
   /** Empty falls back to LogOutboxMailSender; non-empty enables Resend outside NODE_ENV=test. */
@@ -330,6 +332,25 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       ? raw.AI_OPENAI_COMPATIBLE_API_KEY.trim()
       : '';
 
+  const rawFallbackProvider =
+    typeof raw.AI_FALLBACK_PROVIDER === 'string' ? raw.AI_FALLBACK_PROVIDER.trim() : '';
+  const aiFallbackProvider: AiProviderId | '' =
+    rawFallbackProvider.length === 0 ? '' : (parseAiProvider(rawFallbackProvider) ?? '');
+  if (rawFallbackProvider.length > 0 && parseAiProvider(rawFallbackProvider) === null) {
+    errors.push(`AI_FALLBACK_PROVIDER must be one of: ${Object.values(AiProviderId).join(', ')}`);
+  }
+  const aiFallbackModel =
+    typeof raw.AI_FALLBACK_MODEL === 'string' ? raw.AI_FALLBACK_MODEL.trim() : '';
+  if (
+    aiFallbackProvider !== '' &&
+    aiFallbackModel.length > 0 &&
+    !isValidAiModelForProvider(aiFallbackProvider, aiFallbackModel)
+  ) {
+    errors.push(
+      `AI_FALLBACK_MODEL (${aiFallbackModel}) is not a supported model for provider ${aiFallbackProvider}`,
+    );
+  }
+
   const allowLocalDevEgress = parseBooleanFlag(raw.ALLOW_LOCAL_DEV_EGRESS);
   if (isProd && allowLocalDevEgress) {
     errors.push('ALLOW_LOCAL_DEV_EGRESS cannot be enabled in production');
@@ -396,6 +417,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     AI_ANTHROPIC_API_KEY: aiAnthropicApiKey,
     AI_OPENAI_COMPATIBLE_BASE_URL: aiOpenAiCompatibleBaseUrl,
     AI_OPENAI_COMPATIBLE_API_KEY: aiOpenAiCompatibleApiKey,
+    AI_FALLBACK_PROVIDER: aiFallbackProvider,
+    AI_FALLBACK_MODEL: aiFallbackModel,
     ALLOW_LOCAL_DEV_EGRESS: allowLocalDevEgress,
     RESEND_API_KEY: resendApiKey,
     MAIL_FROM: mailFrom,

@@ -1,6 +1,8 @@
 import {
   AiConfigMode,
   AiFeatureSource,
+  AiManagedProfileId,
+  AiModelTier,
   AiProviderId,
   AiQuotaStatus,
   AiUsageOutcome,
@@ -22,8 +24,8 @@ import { aiSettingsApi } from './ai-settings-api';
 import { AiSettingsPage } from './ai-settings-page';
 
 const CATALOG: AiCatalogDto = {
-  defaultProvider: AiProviderId.Gemini,
-  defaultModel: 'gemini-2.5-flash',
+  defaultProvider: AiProviderId.OpenAiCompatible,
+  defaultModel: 'openai/gpt-oss-120b',
   defaultMonthlyTokenLimit: 500_000,
   managedMaxMonthlyTokenLimit: 5_000_000,
   byoMaxMonthlyTokenLimit: 50_000_000,
@@ -32,6 +34,7 @@ const CATALOG: AiCatalogDto = {
       provider: AiProviderId.Gemini,
       model: 'gemini-2.5-flash',
       displayName: 'Gemini 2.5 Flash',
+      tier: AiModelTier.Standard,
       supportsToolCalling: true,
       supportsStreaming: true,
       inputUsdPerMillion: 0.3,
@@ -41,10 +44,65 @@ const CATALOG: AiCatalogDto = {
       provider: AiProviderId.OpenAi,
       model: 'gpt-4.1-mini',
       displayName: 'GPT-4.1 mini',
+      tier: AiModelTier.Standard,
       supportsToolCalling: true,
       supportsStreaming: true,
       inputUsdPerMillion: 0.4,
       outputUsdPerMillion: 1.6,
+    },
+    {
+      provider: AiProviderId.OpenAiCompatible,
+      model: 'openai/gpt-oss-120b',
+      displayName: 'GPT-OSS 120B (Groq Free)',
+      tier: AiModelTier.Free,
+      supportsToolCalling: true,
+      supportsStreaming: true,
+      inputUsdPerMillion: 0,
+      outputUsdPerMillion: 0,
+    },
+    {
+      provider: AiProviderId.OpenAiCompatible,
+      model: 'openai/gpt-oss-20b',
+      displayName: 'GPT-OSS 20B (Groq Ultra-Fast)',
+      tier: AiModelTier.Free,
+      supportsToolCalling: true,
+      supportsStreaming: true,
+      inputUsdPerMillion: 0,
+      outputUsdPerMillion: 0,
+    },
+  ],
+  managedProfiles: [
+    {
+      id: AiManagedProfileId.FreeFast,
+      tier: AiModelTier.Free,
+      provider: AiProviderId.OpenAiCompatible,
+      model: 'openai/gpt-oss-120b',
+      available: true,
+      recommended: true,
+    },
+    {
+      id: AiManagedProfileId.FreeUltraFast,
+      tier: AiModelTier.Free,
+      provider: AiProviderId.OpenAiCompatible,
+      model: 'openai/gpt-oss-20b',
+      available: true,
+      recommended: false,
+    },
+    {
+      id: AiManagedProfileId.ProBalanced,
+      tier: AiModelTier.Standard,
+      provider: AiProviderId.Gemini,
+      model: 'gemini-3.5-flash-lite',
+      available: false,
+      recommended: false,
+    },
+    {
+      id: AiManagedProfileId.ProReasoning,
+      tier: AiModelTier.Pro,
+      provider: AiProviderId.Anthropic,
+      model: 'claude-sonnet-4-5',
+      available: false,
+      recommended: false,
     },
   ],
 };
@@ -272,6 +330,67 @@ describe('AiSettingsPage', () => {
           model: 'openai/gpt-oss-120b',
           baseUrl: 'https://api.groq.com/openai/v1',
           apiKey: 'gsk_test_key_123456',
+        }),
+      );
+    });
+  });
+
+  it('displays human-friendly Managed AI Profile Cards and disables unavailable tier profiles', async () => {
+    const config: WorkspaceAiConfigDto = {
+      mode: AiConfigMode.Managed,
+      provider: AiProviderId.OpenAiCompatible,
+      model: 'openai/gpt-oss-120b',
+      baseUrl: null,
+      hasApiKey: false,
+      apiKeyHint: null,
+      monthlyTokenLimit: 500_000,
+      autoReplyEnabled: false,
+      version: 1,
+      updatedByName: null,
+      updatedAt: null,
+    };
+    const usage: MonthlyAiUsageSummaryDto = {
+      month: '2026-11',
+      totalRequests: 0,
+      successfulRequests: 0,
+      failedRequests: 0,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      monthlyTokenLimit: 500_000,
+      percentUsed: 0,
+      quotaStatus: AiQuotaStatus.Ok,
+      estimatedCostUsd: 0,
+      breakdown: [],
+    };
+
+    vi.spyOn(aiSettingsApi, 'getCatalog').mockResolvedValue(CATALOG);
+    vi.spyOn(aiSettingsApi, 'getConfig').mockResolvedValue(config);
+    vi.spyOn(aiSettingsApi, 'getUsage').mockResolvedValue(usage);
+    const updateSpy = vi.spyOn(aiSettingsApi, 'updateConfig').mockResolvedValue({
+      ...config,
+      model: 'openai/gpt-oss-20b',
+      version: 2,
+    });
+
+    const user = userEvent.setup();
+    renderPage(TenantRole.Owner);
+
+    const balancedProBtn = await screen.findByRole('button', { name: /Repix Pro — Balanced/i });
+    expect(balancedProBtn).toBeDisabled();
+
+    const ultraFastBtn = screen.getByRole('button', { name: /Repix Free — Ultra-Fast/i });
+    expect(ultraFastBtn).toBeEnabled();
+    await user.click(ultraFastBtn);
+    await user.click(screen.getByRole('button', { name: /Save settings/i }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        'ws-1',
+        expect.objectContaining({
+          mode: AiConfigMode.Managed,
+          provider: AiProviderId.OpenAiCompatible,
+          model: 'openai/gpt-oss-20b',
         }),
       );
     });
