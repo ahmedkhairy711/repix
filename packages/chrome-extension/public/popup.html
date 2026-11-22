@@ -43,11 +43,10 @@
         align-items: center;
         gap: 10px;
       }
-      .brand img {
+      .brand svg {
         width: 34px;
-        height: 34px;
-        border-radius: 9px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        height: 30px;
+        flex-shrink: 0;
       }
       .brand-title {
         font-size: 15px;
@@ -296,7 +295,16 @@
   <body>
     <header class="hero">
       <div class="brand">
-        <img src="icons/icon.svg" alt="Repix" />
+        <svg viewBox="0 0 240 208" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4" y="59" width="55" height="51" rx="12" fill="#EDE9FE" />
+          <rect x="4" y="151" width="55" height="53" rx="12" fill="#7C3AED" />
+          <rect x="92" y="104" width="32" height="47" rx="8" fill="#A78BFA" opacity="0.45" />
+          <rect x="57" y="104" width="56" height="47" rx="11" fill="#A78BFA" />
+          <path
+            fill="#FFFFFF"
+            d="M 68 3 H 156 C 203 3 235 35 235 81 C 235 114 216 138 187 148 L 233 197 A 5 5 0 0 1 229 204 H 171 A 10 10 0 0 1 163 200 L 116 147 A 10 10 0 0 1 113 140 V 114 A 10 10 0 0 1 123 104 H 151 A 25 25 0 0 0 151 54 H 68 A 12 12 0 0 1 56 42 V 15 A 12 12 0 0 1 68 3 Z"
+          />
+        </svg>
         <div>
           <h1 class="brand-title">Repix AI Copilot</h1>
           <p class="brand-sub">مساعد الـ CRM ومسجّل الأفعال</p>
