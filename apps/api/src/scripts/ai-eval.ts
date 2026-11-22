@@ -8,6 +8,7 @@ function parseProvider(raw: string | undefined): AiProviderId | null {
     case AiProviderId.Gemini:
     case AiProviderId.OpenAi:
     case AiProviderId.Anthropic:
+    case AiProviderId.OpenAiCompatible:
       return candidate;
     default:
       return null;
@@ -22,6 +23,8 @@ function resolveKey(provider: AiProviderId): string {
       return process.env.AI_OPENAI_API_KEY ?? '';
     case AiProviderId.Anthropic:
       return process.env.AI_ANTHROPIC_API_KEY ?? '';
+    case AiProviderId.OpenAiCompatible:
+      return process.env.AI_OPENAI_COMPATIBLE_API_KEY ?? '';
     default: {
       const exhaustive: never = provider;
       throw new Error(`Unsupported provider: ${String(exhaustive)}`);

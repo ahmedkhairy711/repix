@@ -63,6 +63,18 @@ export const aiSettingsEn = {
   aiErrorInvalidLimit: 'Enter a whole monthly token limit within the allowed range.',
   aiRetry: 'Try again',
   aiCancel: 'Cancel',
+  aiBaseUrlLabel: 'Endpoint Base URL',
+  aiBaseUrlPlaceholder: 'https://api.groq.com/openai/v1',
+  aiBaseUrlHint:
+    'OpenAI-compatible /v1 endpoint (Groq, OpenRouter, DeepSeek, Ollama, or self-hosted vLLM).',
+  aiPresetsLabel: 'Quick Open-Source Presets',
+  aiModelCustomHint: 'Pick a preset or enter any model ID served by your endpoint.',
+  aiApiKeyOptionalHint:
+    'Optional for local/self-hosted Ollama or vLLM. Required for Groq, OpenRouter, or DeepSeek.',
+  aiErrorInvalidBaseUrl: 'Enter a valid endpoint URL for OpenAI-compatible mode.',
+  aiHybridSolverBannerTitle: 'Built-in Tier 0 Deterministic Solver Active',
+  aiHybridSolverBannerDesc:
+    'Greetings, approved service/price lists, policies, contact/branch lookups, and direct FAQs are answered instantly at $0 token cost — your AI provider is only called for open-ended questions.',
 } as const;
 
 export const aiSettingsAr: Record<keyof typeof aiSettingsEn, string> = {
@@ -127,4 +139,16 @@ export const aiSettingsAr: Record<keyof typeof aiSettingsEn, string> = {
   aiErrorInvalidLimit: 'أدخل حدًا شهريًا صحيحًا ضمن النطاق المسموح.',
   aiRetry: 'إعادة المحاولة',
   aiCancel: 'إلغاء',
+  aiBaseUrlLabel: 'عنوان الخادم (Base URL)',
+  aiBaseUrlPlaceholder: 'https://api.groq.com/openai/v1',
+  aiBaseUrlHint:
+    'رابط متوافق مع واجهة OpenAI (/v1) مثل Groq أو OpenRouter أو DeepSeek أو Ollama/vLLM.',
+  aiPresetsLabel: 'إعدادات جاهزة لموديلات Open-Source',
+  aiModelCustomHint: 'اختر موديلاً جاهزاً أو اكتب اسم أي موديل يعمل على خادمك.',
+  aiApiKeyOptionalHint:
+    'اختياري لخوادم Ollama/vLLM الداخلية، ومطلوب عند استخدام Groq أو OpenRouter أو DeepSeek.',
+  aiErrorInvalidBaseUrl: 'أدخل رابط خادم صحيحاً لنقطة النهاية المتوافقة مع OpenAI.',
+  aiHybridSolverBannerTitle: 'المُحلّل الحتمي المدمج (Tier 0) مفعّل',
+  aiHybridSolverBannerDesc:
+    'التحيات وقوائم الخدمات والأسعار والسياسات وبيانات الفروع والأسئلة المباشرة يُرد عليها فوراً من قاعدة المعرفة المعتمدة بـ 0 توكن — ولا يتم استدعاء مزوّد الذكاء الاصطناعي إلا للأسئلة المركّبة.',
 };

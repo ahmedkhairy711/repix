@@ -2,7 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   AI_API_KEY_MAX_LENGTH,
   AI_API_KEY_MIN_LENGTH,
+  AI_BASE_URL_MAX_LENGTH,
   AI_BYO_MAX_MONTHLY_TOKEN_LIMIT,
+  AI_MODEL_ID_MAX_LENGTH,
+  AI_MODEL_ID_MIN_LENGTH,
   AiConfigMode,
   AiProviderId,
 } from '@repix/contracts';
@@ -28,11 +31,21 @@ export class UpdateWorkspaceAiConfigDto {
   @IsEnum(AiProviderId)
   provider!: AiProviderId;
 
-  @ApiProperty({ example: 'gemini-2.5-flash' })
+  @ApiProperty({ example: 'gemini-3.5-flash-lite' })
   @IsString()
-  @MinLength(2)
-  @MaxLength(80)
+  @MinLength(AI_MODEL_ID_MIN_LENGTH)
+  @MaxLength(AI_MODEL_ID_MAX_LENGTH)
   model!: string;
+
+  @ApiPropertyOptional({
+    example: 'https://api.groq.com/openai/v1',
+    description:
+      'OpenAI-compatible endpoint base URL (required when provider is openai_compatible in BYO-Key mode).',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(AI_BASE_URL_MAX_LENGTH)
+  baseUrl?: string | null;
 
   @ApiPropertyOptional({
     description:
@@ -76,12 +89,21 @@ export class TestAiConnectionDto {
   @IsEnum(AiProviderId)
   provider?: AiProviderId;
 
-  @ApiPropertyOptional({ example: 'gemini-2.5-flash' })
+  @ApiPropertyOptional({ example: 'gemini-3.5-flash-lite' })
   @IsOptional()
   @IsString()
-  @MinLength(2)
-  @MaxLength(80)
+  @MinLength(AI_MODEL_ID_MIN_LENGTH)
+  @MaxLength(AI_MODEL_ID_MAX_LENGTH)
   model?: string;
+
+  @ApiPropertyOptional({
+    example: 'https://api.groq.com/openai/v1',
+    description: 'Optional draft OpenAI-compatible base URL to test prior to saving.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(AI_BASE_URL_MAX_LENGTH)
+  baseUrl?: string | null;
 
   @ApiPropertyOptional({
     description: 'Optional draft API key to test prior to saving. Never stored or logged.',

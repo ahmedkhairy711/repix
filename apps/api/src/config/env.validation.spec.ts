@@ -31,6 +31,8 @@ describe('validateEnv', () => {
       AI_GEMINI_API_KEY: '',
       AI_OPENAI_API_KEY: '',
       AI_ANTHROPIC_API_KEY: '',
+      AI_OPENAI_COMPATIBLE_BASE_URL: '',
+      AI_OPENAI_COMPATIBLE_API_KEY: '',
       ALLOW_LOCAL_DEV_EGRESS: false,
       RESEND_API_KEY: '',
       MAIL_FROM: 'Repix <no-reply@repix.ai>',

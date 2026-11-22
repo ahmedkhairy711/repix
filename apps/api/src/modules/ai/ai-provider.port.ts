@@ -82,7 +82,7 @@ export interface AiProviderPort {
 }
 
 export interface AiProviderFactoryPort {
-  create(provider: AiProviderId, apiKey: string): AiProviderPort;
+  create(provider: AiProviderId, apiKey: string, baseUrl?: string | null): AiProviderPort;
 }
 
 export const AI_PROVIDER_FACTORY = Symbol('AI_PROVIDER_FACTORY');

@@ -88,7 +88,12 @@ describe('VercelAiAdapter', () => {
         timeoutMs: 15_000,
       });
 
-      expect(deps.createModel).toHaveBeenCalledWith(provider, 'sk-secret-key-1234', 'test-model');
+      expect(deps.createModel).toHaveBeenCalledWith(
+        provider,
+        'sk-secret-key-1234',
+        'test-model',
+        undefined,
+      );
       expect(result).toEqual({
         text: 'Searching customer...',
         toolCalls: [

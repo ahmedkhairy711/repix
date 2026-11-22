@@ -1,8 +1,9 @@
-/** Supported AI provider identifiers (`014-ai-provider-core`, `ADR-0003`). */
+/** Supported AI provider identifiers (`014-ai-provider-core`, `039-hybrid-solver-and-open-source-ai`, `ADR-0003`). */
 export const AiProviderId = {
   Gemini: 'gemini',
   OpenAi: 'openai',
   Anthropic: 'anthropic',
+  OpenAiCompatible: 'openai_compatible',
 } as const;
 export type AiProviderId = (typeof AiProviderId)[keyof typeof AiProviderId];
 
@@ -136,13 +137,65 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     inputUsdPerMillion: 3.0,
     outputUsdPerMillion: 15.0,
   },
+  {
+    provider: AiProviderId.OpenAiCompatible,
+    model: 'llama-3.3-70b-versatile',
+    displayName: 'Llama 3.3 70B (Groq / Open-Source)',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 0.59,
+    outputUsdPerMillion: 0.79,
+  },
+  {
+    provider: AiProviderId.OpenAiCompatible,
+    model: 'qwen/qwen-2.5-72b-instruct',
+    displayName: 'Qwen 2.5 72B Instruct (OpenRouter)',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 0.35,
+    outputUsdPerMillion: 0.4,
+  },
+  {
+    provider: AiProviderId.OpenAiCompatible,
+    model: 'deepseek-chat',
+    displayName: 'DeepSeek V3 Chat',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 0.27,
+    outputUsdPerMillion: 1.1,
+  },
+  {
+    provider: AiProviderId.OpenAiCompatible,
+    model: 'qwen2.5:14b',
+    displayName: 'Qwen 2.5 14B (Self-Hosted Ollama / vLLM)',
+    supportsToolCalling: true,
+    supportsStreaming: true,
+    inputUsdPerMillion: 0,
+    outputUsdPerMillion: 0,
+  },
 ] as const;
+
+export const AI_MODEL_ID_MIN_LENGTH = 2;
+export const AI_MODEL_ID_MAX_LENGTH = 120;
+export const AI_BASE_URL_MAX_LENGTH = 512;
 
 export function findAiModel(
   provider: AiProviderId,
   model: string,
 ): AiModelCatalogEntryDto | undefined {
   return AI_MODEL_CATALOG.find((entry) => entry.provider === provider && entry.model === model);
+}
+
+/** Validates model selection; `openai_compatible` allows any non-empty custom model ID (e.g. Ollama/vLLM tags). */
+export function isValidAiModelForProvider(provider: AiProviderId, model: string): boolean {
+  const trimmed = model.trim();
+  if (trimmed.length < AI_MODEL_ID_MIN_LENGTH || trimmed.length > AI_MODEL_ID_MAX_LENGTH) {
+    return false;
+  }
+  if (provider === AiProviderId.OpenAiCompatible) {
+    return /^[\w./:-]+$/.test(trimmed);
+  }
+  return findAiModel(provider, trimmed) !== undefined;
 }
 
 export interface AiCatalogDto {
@@ -158,6 +211,7 @@ export interface WorkspaceAiConfigDto {
   mode: AiConfigMode;
   provider: AiProviderId;
   model: string;
+  baseUrl?: string | null;
   hasApiKey: boolean;
   apiKeyHint: string | null;
   monthlyTokenLimit: number;
@@ -172,6 +226,7 @@ export interface UpdateWorkspaceAiConfigInput {
   mode: AiConfigMode;
   provider: AiProviderId;
   model: string;
+  baseUrl?: string | null;
   apiKey?: string;
   monthlyTokenLimit: number;
   autoReplyEnabled?: boolean;
@@ -182,6 +237,7 @@ export interface TestAiConnectionInput {
   mode?: AiConfigMode;
   provider?: AiProviderId;
   model?: string;
+  baseUrl?: string | null;
   apiKey?: string;
 }
 

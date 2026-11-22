@@ -170,6 +170,7 @@ export const copilotEn = {
   assistantAiRateLimitError:
     'The AI provider rate limit was reached. Please wait a moment and try again.',
   assistantAiTimeoutError: 'The AI provider took too long to respond. Please try again.',
+  assistantInstantSolverBadge: 'Instant Solver · 0 tokens',
 } as const;
 
 export const copilotAr: Record<keyof typeof copilotEn, string> = {
@@ -342,4 +343,5 @@ export const copilotAr: Record<keyof typeof copilotEn, string> = {
   assistantAiRateLimitError:
     'تم الوصول إلى الحد الأقصى لطلبات مزوّد الذكاء الاصطناعي مؤقتاً. انتظر قليلاً ثم حاول مرة أخرى.',
   assistantAiTimeoutError: 'استغرق مزوّد الذكاء الاصطناعي وقتاً أطول من المعتاد. حاول مرة أخرى.',
+  assistantInstantSolverBadge: 'حل مباشر · 0 توكن',
 };
