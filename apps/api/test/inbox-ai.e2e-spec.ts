@@ -7,7 +7,6 @@ import {
   AiFeatureSource,
   AiHandoffReason,
   AiPauseReason,
-  AiProviderId,
   AuthErrorCode,
   ChannelProviderKind,
   KnowledgeEntryType,
@@ -450,7 +449,7 @@ describe('Inbox Grounded AI Reply (021-inbox-grounded-ai-reply) (e2e)', () => {
       .set(CSRF_HEADER)
       .send({
         mode: AiConfigMode.Managed,
-        provider: AiProviderId.Gemini,
+        provider: initialCfg.provider,
         model: initialCfg.model,
         monthlyTokenLimit: initialCfg.monthlyTokenLimit,
         autoReplyEnabled: true,

@@ -44,10 +44,37 @@ export const AiQuotaStatus = {
 } as const;
 export type AiQuotaStatus = (typeof AiQuotaStatus)[keyof typeof AiQuotaStatus];
 
+/** Commercial/product tier for model access & subscription gating (`040-ai-model-tiers-and-fallback`). */
+export const AiModelTier = {
+  Free: 'free',
+  Standard: 'standard',
+  Pro: 'pro',
+} as const;
+export type AiModelTier = (typeof AiModelTier)[keyof typeof AiModelTier];
+
+/** Human-friendly Repix Managed profile identifiers (`040-ai-model-tiers-and-fallback`). */
+export const AiManagedProfileId = {
+  FreeFast: 'free_fast',
+  FreeUltraFast: 'free_ultra_fast',
+  ProBalanced: 'pro_balanced',
+  ProReasoning: 'pro_reasoning',
+} as const;
+export type AiManagedProfileId = (typeof AiManagedProfileId)[keyof typeof AiManagedProfileId];
+
+export interface AiManagedProfileDto {
+  id: AiManagedProfileId;
+  tier: AiModelTier;
+  provider: AiProviderId;
+  model: string;
+  available: boolean;
+  recommended: boolean;
+}
+
 export interface AiModelCatalogEntryDto {
   provider: AiProviderId;
   model: string;
   displayName: string;
+  tier: AiModelTier;
   supportsToolCalling: boolean;
   supportsStreaming: boolean;
   inputUsdPerMillion: number;
@@ -69,6 +96,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.Gemini,
     model: 'gemini-3.5-flash-lite',
     displayName: 'Gemini 3.5 Flash-Lite (Fast)',
+    tier: AiModelTier.Standard,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 0.25,
@@ -78,6 +106,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.Gemini,
     model: 'gemini-3.8-flash',
     displayName: 'Gemini 3.8 Flash',
+    tier: AiModelTier.Pro,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 0.75,
@@ -87,6 +116,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.Gemini,
     model: 'gemini-2.5-flash',
     displayName: 'Gemini 2.5 Flash (Legacy)',
+    tier: AiModelTier.Standard,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 0.3,
@@ -96,6 +126,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.Gemini,
     model: 'gemini-2.5-pro',
     displayName: 'Gemini 2.5 Pro',
+    tier: AiModelTier.Pro,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 1.25,
@@ -105,6 +136,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.OpenAi,
     model: 'gpt-4.1-mini',
     displayName: 'GPT-4.1 mini',
+    tier: AiModelTier.Standard,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 0.4,
@@ -114,6 +146,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.OpenAi,
     model: 'gpt-4.1',
     displayName: 'GPT-4.1',
+    tier: AiModelTier.Pro,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 2.0,
@@ -123,6 +156,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.Anthropic,
     model: 'claude-haiku-4-5',
     displayName: 'Claude Haiku 4.5',
+    tier: AiModelTier.Standard,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 1.0,
@@ -132,6 +166,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.Anthropic,
     model: 'claude-sonnet-4-5',
     displayName: 'Claude Sonnet 4.5',
+    tier: AiModelTier.Pro,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 3.0,
@@ -141,6 +176,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.OpenAiCompatible,
     model: 'openai/gpt-oss-120b',
     displayName: 'GPT-OSS 120B (Groq Free / Best Arabic & Tools)',
+    tier: AiModelTier.Free,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 0,
@@ -150,6 +186,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.OpenAiCompatible,
     model: 'openai/gpt-oss-20b',
     displayName: 'GPT-OSS 20B (Groq Ultra-Fast)',
+    tier: AiModelTier.Free,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 0,
@@ -159,6 +196,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.OpenAiCompatible,
     model: 'qwen/qwen-2.5-72b-instruct',
     displayName: 'Qwen 2.5 72B Instruct (OpenRouter)',
+    tier: AiModelTier.Standard,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 0.35,
@@ -168,6 +206,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.OpenAiCompatible,
     model: 'deepseek-chat',
     displayName: 'DeepSeek V3 Chat',
+    tier: AiModelTier.Standard,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 0.27,
@@ -177,6 +216,7 @@ export const AI_MODEL_CATALOG: readonly AiModelCatalogEntryDto[] = [
     provider: AiProviderId.OpenAiCompatible,
     model: 'qwen2.5:14b',
     displayName: 'Qwen 2.5 14B (Self-Hosted Ollama / vLLM)',
+    tier: AiModelTier.Free,
     supportsToolCalling: true,
     supportsStreaming: true,
     inputUsdPerMillion: 0,
@@ -214,6 +254,7 @@ export interface AiCatalogDto {
   managedMaxMonthlyTokenLimit: number;
   byoMaxMonthlyTokenLimit: number;
   models: AiModelCatalogEntryDto[];
+  managedProfiles: AiManagedProfileDto[];
 }
 
 export interface WorkspaceAiConfigDto {

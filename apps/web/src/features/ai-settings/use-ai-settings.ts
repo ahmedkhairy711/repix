@@ -8,6 +8,7 @@ import {
 import type {
   AiCatalogDto,
   AiConnectionTestResultDto,
+  AiManagedProfileDto,
   MonthlyAiUsageSummaryDto,
   WorkspaceAiConfigDto,
 } from '@repix/contracts';
@@ -232,6 +233,42 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
     setFormErrorKey(null);
   }, []);
 
+  const applyManagedProfile = useCallback((profile: AiManagedProfileDto): void => {
+    if (!profile.available) {
+      return;
+    }
+    setMode(AiConfigMode.Managed);
+    setProvider(profile.provider);
+    setModel(profile.model);
+    setSaveSuccess(false);
+    setTestResult(null);
+    setFormErrorKey(null);
+  }, []);
+
+  const handleModeChange = useCallback(
+    (nextMode: AiConfigMode): void => {
+      setMode(nextMode);
+      setSaveSuccess(false);
+      setTestResult(null);
+      setFormErrorKey(null);
+      if (nextMode === AiConfigMode.Managed && catalog?.managedProfiles.length) {
+        const currentMatch = catalog.managedProfiles.find(
+          (entry) => entry.available && entry.provider === provider && entry.model === model,
+        );
+        if (!currentMatch) {
+          const fallback =
+            catalog.managedProfiles.find((entry) => entry.available && entry.recommended) ??
+            catalog.managedProfiles.find((entry) => entry.available);
+          if (fallback) {
+            setProvider(fallback.provider);
+            setModel(fallback.model);
+          }
+        }
+      }
+    },
+    [catalog, model, provider],
+  );
+
   const performSave = useCallback(async (): Promise<void> => {
     if (!workspaceId || !savedConfig) {
       return;
@@ -391,7 +428,9 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
     modelsForProvider,
     maxLimit,
     triggerReload,
+    handleModeChange,
     handleProviderChange,
+    applyManagedProfile,
     applyOpenSourcePreset,
     performSave,
     handleSubmit,

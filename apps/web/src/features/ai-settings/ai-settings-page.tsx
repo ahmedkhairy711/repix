@@ -14,6 +14,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { AiUsageCard } from './ai-usage-card';
+import { ManagedProfileSelector } from './managed-profile-selector';
 import { OpenSourcePresetPanel } from './open-source-preset-panel';
 import { AI_PROVIDER_LABELS, useAiSettings } from './use-ai-settings';
 
@@ -158,12 +159,7 @@ export function AiSettingsPage(): ReactElement {
               <SegmentedTabs
                 label={t('aiModeLabel')}
                 value={state.mode}
-                onChange={(nextMode) => {
-                  state.setMode(nextMode);
-                  state.setSaveSuccess(false);
-                  state.setTestResult(null);
-                  state.setFormErrorKey(null);
-                }}
+                onChange={state.handleModeChange}
                 options={[
                   { value: AiConfigMode.Managed, label: t('aiModeManaged') },
                   { value: AiConfigMode.ByoKey, label: t('aiModeByoKey') },
@@ -174,72 +170,81 @@ export function AiSettingsPage(): ReactElement {
               ) : null}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField id={providerId} label={t('aiProviderLabel')} errorKey={null} required>
-                <Listbox
-                  id={providerId}
-                  aria-label={t('aiProviderLabel')}
-                  value={state.provider}
-                  onChange={state.handleProviderChange}
-                  options={[
-                    { value: AiProviderId.Gemini, label: AI_PROVIDER_LABELS.gemini },
-                    { value: AiProviderId.OpenAi, label: AI_PROVIDER_LABELS.openai },
-                    { value: AiProviderId.Anthropic, label: AI_PROVIDER_LABELS.anthropic },
-                    {
-                      value: AiProviderId.OpenAiCompatible,
-                      label: AI_PROVIDER_LABELS.openai_compatible,
-                    },
-                  ]}
-                />
-              </FormField>
-
-              <FormField
-                id={modelId}
-                label={t('aiModelLabel')}
-                errorKey={null}
-                hint={
-                  state.provider === AiProviderId.OpenAiCompatible &&
-                  state.mode === AiConfigMode.ByoKey
-                    ? t('aiModelCustomHint')
-                    : undefined
-                }
-                required
-              >
-                {state.provider === AiProviderId.OpenAiCompatible &&
-                state.mode === AiConfigMode.ByoKey ? (
-                  <Input
-                    id={modelId}
-                    dir="ltr"
-                    value={state.model}
-                    onChange={(event) => {
-                      state.setModel(event.target.value);
-                      state.setSaveSuccess(false);
-                      state.setTestResult(null);
-                    }}
-                    placeholder="openai/gpt-oss-120b"
-                  />
-                ) : (
+            {state.mode === AiConfigMode.Managed && state.catalog.managedProfiles.length > 0 ? (
+              <ManagedProfileSelector
+                profiles={state.catalog.managedProfiles}
+                selectedProvider={state.provider}
+                selectedModel={state.model}
+                onSelect={state.applyManagedProfile}
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField id={providerId} label={t('aiProviderLabel')} errorKey={null} required>
                   <Listbox
-                    id={modelId}
-                    aria-label={t('aiModelLabel')}
-                    value={state.model}
-                    onChange={(nextModel) => {
-                      state.setModel(nextModel);
-                      state.setSaveSuccess(false);
-                      state.setTestResult(null);
-                    }}
-                    options={state.modelsForProvider.map((entry) => ({
-                      value: entry.model,
-                      label: entry.displayName,
-                      description:
-                        entry.inputUsdPerMillion === 0 && entry.outputUsdPerMillion === 0
-                          ? 'Free / $0'
-                          : `$${entry.inputUsdPerMillion} / $${entry.outputUsdPerMillion} per 1M`,
-                    }))}
+                    id={providerId}
+                    aria-label={t('aiProviderLabel')}
+                    value={state.provider}
+                    onChange={state.handleProviderChange}
+                    options={[
+                      { value: AiProviderId.Gemini, label: AI_PROVIDER_LABELS.gemini },
+                      { value: AiProviderId.OpenAi, label: AI_PROVIDER_LABELS.openai },
+                      { value: AiProviderId.Anthropic, label: AI_PROVIDER_LABELS.anthropic },
+                      {
+                        value: AiProviderId.OpenAiCompatible,
+                        label: AI_PROVIDER_LABELS.openai_compatible,
+                      },
+                    ]}
                   />
-                )}
-              </FormField>
-            </div>
+                </FormField>
+
+                <FormField
+                  id={modelId}
+                  label={t('aiModelLabel')}
+                  errorKey={null}
+                  hint={
+                    state.provider === AiProviderId.OpenAiCompatible &&
+                    state.mode === AiConfigMode.ByoKey
+                      ? t('aiModelCustomHint')
+                      : undefined
+                  }
+                  required
+                >
+                  {state.provider === AiProviderId.OpenAiCompatible &&
+                  state.mode === AiConfigMode.ByoKey ? (
+                    <Input
+                      id={modelId}
+                      dir="ltr"
+                      value={state.model}
+                      onChange={(event) => {
+                        state.setModel(event.target.value);
+                        state.setSaveSuccess(false);
+                        state.setTestResult(null);
+                      }}
+                      placeholder="openai/gpt-oss-120b"
+                    />
+                  ) : (
+                    <Listbox
+                      id={modelId}
+                      aria-label={t('aiModelLabel')}
+                      value={state.model}
+                      onChange={(nextModel) => {
+                        state.setModel(nextModel);
+                        state.setSaveSuccess(false);
+                        state.setTestResult(null);
+                      }}
+                      options={state.modelsForProvider.map((entry) => ({
+                        value: entry.model,
+                        label: entry.displayName,
+                        description:
+                          entry.inputUsdPerMillion === 0 && entry.outputUsdPerMillion === 0
+                            ? 'Free / $0'
+                            : `$${entry.inputUsdPerMillion} / $${entry.outputUsdPerMillion} per 1M`,
+                      }))}
+                    />
+                  )}
+                </FormField>
+              </div>
+            )}
 
             {state.provider === AiProviderId.OpenAiCompatible &&
             state.mode === AiConfigMode.ByoKey ? (

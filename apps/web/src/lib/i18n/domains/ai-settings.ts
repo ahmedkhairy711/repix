@@ -87,6 +87,25 @@ export const aiSettingsEn = {
   aiErrorBaseUrlProtocol: 'Endpoint Base URL must start with https:// (or http:// in local dev).',
   aiErrorCloudKeyRequired:
     'This hosted endpoint (Groq / OpenRouter / DeepSeek) requires an API key.',
+  aiManagedProfilesLabel: 'Choose your AI profile',
+  aiManagedAutoFailoverBadge: 'Auto-failover active',
+  aiProfileRecommendedBadge: 'Recommended',
+  aiProfileUnavailableLabel: 'Upgrade / Not enabled',
+  aiTierFreeBadge: 'Free · $0',
+  aiTierGrowthBadge: 'Growth',
+  aiTierBusinessBadge: 'Business',
+  aiProfileFreeFastTitle: 'Repix Free — Balanced',
+  aiProfileFreeFastDesc:
+    'Best free open-source engine for Arabic answers and live CRM tool calling.',
+  aiProfileFreeUltraFastTitle: 'Repix Free — Ultra-Fast',
+  aiProfileFreeUltraFastDesc:
+    'Sub-100ms open-source engine for high-volume instant replies at $0 token cost.',
+  aiProfileProBalancedTitle: 'Repix Pro — Balanced',
+  aiProfileProBalancedDesc:
+    'Commercial managed tier (Gemini / GPT mini) with higher monthly ceilings and priority throughput.',
+  aiProfileProReasoningTitle: 'Repix Pro — Advanced',
+  aiProfileProReasoningDesc:
+    'Flagship reasoning models (Claude / GPT-4.1) for complex multi-step workflows.',
 } as const;
 
 export const aiSettingsAr: Record<keyof typeof aiSettingsEn, string> = {
@@ -176,4 +195,23 @@ export const aiSettingsAr: Record<keyof typeof aiSettingsEn, string> = {
     'يجب أن يبدأ رابط الخادم بـ https:// (أو http:// في بيئة التطوير المحلية).',
   aiErrorCloudKeyRequired:
     'هذا المزوّد السحابي (Groq / OpenRouter / DeepSeek) يتطلب إدخال مفتاح API.',
+  aiManagedProfilesLabel: 'اختر مستوى الذكاء الاصطناعي',
+  aiManagedAutoFailoverBadge: 'تحويل تلقائي عند الضغط مفعّل',
+  aiProfileRecommendedBadge: 'مُوصى به',
+  aiProfileUnavailableLabel: 'يتطلب ترقية الباقة',
+  aiTierFreeBadge: 'مجاني · $0',
+  aiTierGrowthBadge: 'باقة Growth',
+  aiTierBusinessBadge: 'باقة Business',
+  aiProfileFreeFastTitle: 'Repix مجاني — متوازن',
+  aiProfileFreeFastDesc:
+    'أفضل محرّك مفتوح المصدر مجاني للردود العربية واستدعاء أدوات الـ CRM بدقة عالية.',
+  aiProfileFreeUltraFastTitle: 'Repix مجاني — فائق السرعة',
+  aiProfileFreeUltraFastDesc:
+    'استجابة فورية في أقل من 100 مللي ثانية للرسائل الكثيفة بتكلفة 0$ للتوكنز.',
+  aiProfileProBalancedTitle: 'Repix Pro — متوازن',
+  aiProfileProBalancedDesc:
+    'موديلات تجارية مُدارة (Gemini / GPT mini) بحدود شهرية أعلى وأولوية في الاستجابة.',
+  aiProfileProReasoningTitle: 'Repix Pro — دقة متقدمة',
+  aiProfileProReasoningDesc:
+    'أقوى موديلات التحليل (Claude / GPT-4.1) للعمليات المركّبة متعددة الخطوات.',
 };

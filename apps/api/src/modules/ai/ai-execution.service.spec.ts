@@ -12,15 +12,29 @@ import type { Env } from '../../config/env.validation.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AiConfigService } from './ai-config.service.js';
 import { AiExecutionService } from './ai-execution.service.js';
+import type { ManagedCredentialsCandidate } from './ai-managed-profiles.js';
 import { AI_PROVIDER_FACTORY, AiExecutionError } from './ai-provider.port.js';
 import { AiUsageService } from './ai-usage.service.js';
 import { MockAiAdapter } from './providers/mock-ai.adapter.js';
 
-async function createHarness() {
+interface HarnessOptions {
+  primaryCreds?: {
+    mode: AiConfigMode;
+    provider: AiProviderId;
+    model: string;
+    baseUrl: string | null;
+    apiKey: string;
+    monthlyTokenLimit: number;
+  };
+  fallbacks?: ManagedCredentialsCandidate[];
+  adaptersByKey?: Map<string, MockAiAdapter>;
+}
+
+async function createHarness(options: HarnessOptions = {}) {
   const adapter = new MockAiAdapter();
-  const createProvider = vi.fn<(provider: AiProviderId, apiKey: string) => MockAiAdapter>(
-    () => adapter,
-  );
+  const createProvider = vi.fn<
+    (provider: AiProviderId, apiKey: string, baseUrl?: string | null) => MockAiAdapter
+  >((provider) => options.adaptersByKey?.get(provider) ?? adapter);
   const assertWithinMonthlyQuota = vi
     .fn<(tenantId: string, limit?: number) => Promise<void>>()
     .mockResolvedValue(undefined);
@@ -56,11 +70,22 @@ async function createHarness() {
     AI_ANTHROPIC_API_KEY: '',
     AI_OPENAI_COMPATIBLE_BASE_URL: '',
     AI_OPENAI_COMPATIBLE_API_KEY: '',
+    AI_FALLBACK_PROVIDER: '',
+    AI_FALLBACK_MODEL: '',
     ALLOW_LOCAL_DEV_EGRESS: false,
     RESEND_API_KEY: '',
     MAIL_FROM: 'Repix <no-reply@repix.ai>',
     RESEND_API_URL: 'https://api.resend.com/emails',
     SENTRY_DSN: '',
+  };
+
+  const primaryCreds = options.primaryCreds ?? {
+    mode: AiConfigMode.Managed,
+    provider: AiProviderId.Gemini,
+    model: 'gemini-2.5-flash',
+    baseUrl: null,
+    apiKey: 'managed-secret',
+    monthlyTokenLimit: 1000,
   };
 
   const moduleRef = await Test.createTestingModule({
@@ -70,17 +95,17 @@ async function createHarness() {
       {
         provide: AiConfigService,
         useValue: {
-          resolveCredentialsForExecution: vi.fn<() => Promise<unknown>>().mockResolvedValue({
-            mode: AiConfigMode.Managed,
-            provider: AiProviderId.Gemini,
-            model: 'gemini-2.5-flash',
-            apiKey: 'managed-secret',
-            monthlyTokenLimit: 1000,
-          }),
+          resolveCredentialsForExecution: vi
+            .fn<() => Promise<unknown>>()
+            .mockResolvedValue(primaryCreds),
+          resolveManagedFallbackCandidates: vi
+            .fn<() => ManagedCredentialsCandidate[]>()
+            .mockReturnValue(options.fallbacks ?? []),
           resolveDraftOrSavedCredentialsForTest: vi.fn<() => Promise<unknown>>().mockResolvedValue({
             mode: AiConfigMode.ByoKey,
             provider: AiProviderId.OpenAi,
             model: 'gpt-4.1-mini',
+            baseUrl: null,
             apiKey: 'sk-draft-12345678',
           }),
         },
@@ -189,6 +214,124 @@ describe('AiExecutionService', () => {
       chunks.push(ev);
     }
     expect(chunks.at(-1)?.type).toBe('completed');
+  });
+
+  it('automatically fails over in Repix Managed mode when primary hits rate limit on generate() and stream()', async () => {
+    const primaryAdapter = new MockAiAdapter();
+    const fallbackAdapter = new MockAiAdapter();
+    primaryAdapter.enqueueError(Object.assign(new Error('Rate limit hit'), { statusCode: 429 }));
+    fallbackAdapter.enqueueResult({
+      text: 'رد ناجح من المزوّد الاحتياطي',
+      toolCalls: [],
+      finishReason: 'stop',
+      promptTokens: 40,
+      completionTokens: 20,
+      totalTokens: 60,
+    });
+
+    const { service, recordEvent } = await createHarness({
+      primaryCreds: {
+        mode: AiConfigMode.Managed,
+        provider: AiProviderId.OpenAiCompatible,
+        model: 'openai/gpt-oss-120b',
+        baseUrl: 'https://api.groq.com/openai/v1',
+        apiKey: 'gsk_primary',
+        monthlyTokenLimit: 100_000,
+      },
+      fallbacks: [
+        {
+          provider: AiProviderId.Gemini,
+          model: 'gemini-3.5-flash-lite',
+          baseUrl: null,
+          apiKey: 'gem_fallback',
+        },
+      ],
+      adaptersByKey: new Map([
+        [AiProviderId.OpenAiCompatible, primaryAdapter],
+        [AiProviderId.Gemini, fallbackAdapter],
+      ]),
+    });
+
+    const generated = await service.generate({
+      tenantId: 't-1',
+      featureSource: AiFeatureSource.Copilot,
+      messages: [{ role: 'user', content: 'مرحبا' }],
+    });
+
+    expect(generated.provider).toBe(AiProviderId.Gemini);
+    expect(generated.model).toBe('gemini-3.5-flash-lite');
+    expect(generated.text).toBe('رد ناجح من المزوّد الاحتياطي');
+    expect(recordEvent).toHaveBeenCalledTimes(1);
+    expect(recordEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: AiProviderId.Gemini,
+        model: 'gemini-3.5-flash-lite',
+        outcome: AiUsageOutcome.Success,
+      }),
+    );
+
+    primaryAdapter.enqueueError(
+      Object.assign(new Error('429 Too Many Requests'), { statusCode: 429 }),
+    );
+    fallbackAdapter.enqueueResult({
+      text: 'بث ناجح من الاحتياطي',
+      toolCalls: [],
+      finishReason: 'stop',
+      promptTokens: 15,
+      completionTokens: 10,
+      totalTokens: 25,
+    });
+
+    const streamEvents = [];
+    for await (const ev of service.stream({
+      tenantId: 't-1',
+      featureSource: AiFeatureSource.Copilot,
+      messages: [{ role: 'user', content: 'اختبار البث' }],
+    })) {
+      streamEvents.push(ev);
+    }
+    expect(streamEvents.at(-1)).toMatchObject({
+      type: 'completed',
+      result: { provider: AiProviderId.Gemini },
+    });
+  });
+
+  it('never fails over to platform providers in BYO-Key mode', async () => {
+    const primaryAdapter = new MockAiAdapter();
+    const fallbackAdapter = new MockAiAdapter();
+    primaryAdapter.enqueueError(Object.assign(new Error('Rate limit hit'), { statusCode: 429 }));
+
+    const { service } = await createHarness({
+      primaryCreds: {
+        mode: AiConfigMode.ByoKey,
+        provider: AiProviderId.OpenAiCompatible,
+        model: 'openai/gpt-oss-120b',
+        baseUrl: 'https://api.groq.com/openai/v1',
+        apiKey: 'gsk_customer_key',
+        monthlyTokenLimit: 100_000,
+      },
+      fallbacks: [
+        {
+          provider: AiProviderId.Gemini,
+          model: 'gemini-3.5-flash-lite',
+          baseUrl: null,
+          apiKey: 'gem_platform',
+        },
+      ],
+      adaptersByKey: new Map([
+        [AiProviderId.OpenAiCompatible, primaryAdapter],
+        [AiProviderId.Gemini, fallbackAdapter],
+      ]),
+    });
+
+    await expect(
+      service.generate({
+        tenantId: 't-1',
+        featureSource: AiFeatureSource.Copilot,
+        messages: [{ role: 'user', content: 'مرحبا' }],
+      }),
+    ).rejects.toMatchObject({ outcome: AiUsageOutcome.RateLimited });
+    expect(fallbackAdapter.calls).toHaveLength(0);
   });
 
   it('returns structured failure result on testConnection() auth error and records audit', async () => {

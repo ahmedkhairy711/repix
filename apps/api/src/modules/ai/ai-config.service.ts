@@ -37,6 +37,13 @@ import {
   normalizeAndValidateBaseUrl,
   validateOptionalApiKey,
 } from './ai-config-validation.js';
+import {
+  buildManagedFallbackCandidates,
+  buildManagedProfiles,
+  extractPlatformCredentialsMap,
+  lookupManagedProviderCredentials,
+  type ManagedCredentialsCandidate,
+} from './ai-managed-profiles.js';
 import { AiExecutionError } from './ai-provider.port.js';
 
 export interface ResolvedAiCredentials {
@@ -70,6 +77,15 @@ export class AiConfigService {
     this.allowLocalDevEgress = this.configService.get('ALLOW_LOCAL_DEV_EGRESS', { infer: true });
   }
 
+  resolveManagedFallbackCandidates(
+    primary: ManagedCredentialsCandidate,
+  ): ManagedCredentialsCandidate[] {
+    return buildManagedFallbackCandidates(
+      primary,
+      extractPlatformCredentialsMap(this.configService),
+    );
+  }
+
   getCatalog(): AiCatalogDto {
     return {
       defaultProvider: this.defaultProvider,
@@ -78,6 +94,11 @@ export class AiConfigService {
       managedMaxMonthlyTokenLimit: AI_MANAGED_MAX_MONTHLY_TOKEN_LIMIT,
       byoMaxMonthlyTokenLimit: AI_BYO_MAX_MONTHLY_TOKEN_LIMIT,
       models: [...AI_MODEL_CATALOG],
+      managedProfiles: buildManagedProfiles(
+        extractPlatformCredentialsMap(this.configService),
+        this.defaultProvider,
+        this.defaultModel,
+      ),
     };
   }
 
@@ -275,28 +296,10 @@ export class AiConfigService {
   }
 
   getManagedApiKey(provider: AiProviderId): string {
-    switch (provider) {
-      case AiProviderId.Gemini:
-        return this.configService.get('AI_GEMINI_API_KEY', { infer: true });
-      case AiProviderId.OpenAi:
-        return this.configService.get('AI_OPENAI_API_KEY', { infer: true });
-      case AiProviderId.Anthropic:
-        return this.configService.get('AI_ANTHROPIC_API_KEY', { infer: true });
-      case AiProviderId.OpenAiCompatible:
-        return this.configService.get('AI_OPENAI_COMPATIBLE_API_KEY', { infer: true });
-      default: {
-        const exhaustive: never = provider;
-        throw new Error(`Unsupported AI provider: ${String(exhaustive)}`);
-      }
-    }
-  }
-
-  getManagedBaseUrl(provider: AiProviderId): string | null {
-    if (provider !== AiProviderId.OpenAiCompatible) {
-      return null;
-    }
-    const raw = this.configService.get('AI_OPENAI_COMPATIBLE_BASE_URL', { infer: true });
-    return raw.length > 0 ? raw : null;
+    return lookupManagedProviderCredentials(
+      provider,
+      extractPlatformCredentialsMap(this.configService),
+    ).apiKey;
   }
 
   async resolveCredentialsForExecution(tenantId: string): Promise<ResolvedAiCredentials> {
@@ -333,20 +336,15 @@ export class AiConfigService {
       return { mode, provider, model, baseUrl, apiKey, monthlyTokenLimit };
     }
 
-    const managedBaseUrl = this.getManagedBaseUrl(provider);
-    const managedKey = this.getManagedApiKey(provider);
-    if (provider === AiProviderId.OpenAiCompatible && !managedBaseUrl) {
+    const managed = lookupManagedProviderCredentials(
+      provider,
+      extractPlatformCredentialsMap(this.configService),
+    );
+    if (managed.missingReason) {
       throw new AiExecutionError(
         AiUsageOutcome.ProviderNotConfigured,
         AuthErrorCode.AiProviderNotConfigured,
-        'Platform managed OpenAI-compatible base URL is not configured',
-      );
-    }
-    if (provider !== AiProviderId.OpenAiCompatible && managedKey.length === 0) {
-      throw new AiExecutionError(
-        AiUsageOutcome.ProviderNotConfigured,
-        AuthErrorCode.AiProviderNotConfigured,
-        `Platform managed credentials for ${provider} are not configured`,
+        managed.missingReason,
       );
     }
 
@@ -354,8 +352,8 @@ export class AiConfigService {
       mode,
       provider,
       model,
-      baseUrl: managedBaseUrl,
-      apiKey: managedKey,
+      baseUrl: managed.baseUrl,
+      apiKey: managed.apiKey,
       monthlyTokenLimit,
     };
   }
@@ -427,21 +425,17 @@ export class AiConfigService {
       });
     }
 
-    const managedBaseUrl = this.getManagedBaseUrl(provider);
-    const managedKey = this.getManagedApiKey(provider);
-    if (provider === AiProviderId.OpenAiCompatible && !managedBaseUrl) {
+    const managed = lookupManagedProviderCredentials(
+      provider,
+      extractPlatformCredentialsMap(this.configService),
+    );
+    if (managed.missingReason) {
       throw new ServiceUnavailableException({
         code: AuthErrorCode.AiProviderNotConfigured,
-        message: 'Platform managed OpenAI-compatible base URL is not configured',
-      });
-    }
-    if (provider !== AiProviderId.OpenAiCompatible && managedKey.length === 0) {
-      throw new ServiceUnavailableException({
-        code: AuthErrorCode.AiProviderNotConfigured,
-        message: `Platform managed credentials for ${provider} are not configured`,
+        message: managed.missingReason,
       });
     }
 
-    return { mode, provider, model, baseUrl: managedBaseUrl, apiKey: managedKey };
+    return { mode, provider, model, baseUrl: managed.baseUrl, apiKey: managed.apiKey };
   }
 }
