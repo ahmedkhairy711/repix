@@ -163,6 +163,13 @@ export const copilotEn = {
   assistantThreadsHeading: 'Recent chats',
   assistantThreadsEmpty: 'Your saved conversations will appear here.',
   assistantDeleteThread: 'Delete conversation',
+  assistantAiAuthError:
+    'Your configured AI provider API key was rejected. Please update your key in AI Settings.',
+  assistantAiNotConfiguredError:
+    'No AI provider is configured yet for this workspace. Add an API key in AI Settings to start.',
+  assistantAiRateLimitError:
+    'The AI provider rate limit was reached. Please wait a moment and try again.',
+  assistantAiTimeoutError: 'The AI provider took too long to respond. Please try again.',
 } as const;
 
 export const copilotAr: Record<keyof typeof copilotEn, string> = {
@@ -328,4 +335,11 @@ export const copilotAr: Record<keyof typeof copilotEn, string> = {
   assistantThreadsHeading: 'المحادثات السابقة',
   assistantThreadsEmpty: 'ستظهر محادثاتك المحفوظة هنا تلقائياً.',
   assistantDeleteThread: 'حذف المحادثة',
+  assistantAiAuthError:
+    'تم رفض مفتاح مزوّد الذكاء الاصطناعي المُعدّ حالياً (غير صالح أو منتهي). حدّث المفتاح من إعدادات الذكاء الاصطناعي للمتابعة.',
+  assistantAiNotConfiguredError:
+    'لم يتم إعداد مزوّد ذكاء اصطناعي لمساحة العمل بعد. أضف مفتاح API من إعدادات الذكاء الاصطناعي للبدء.',
+  assistantAiRateLimitError:
+    'تم الوصول إلى الحد الأقصى لطلبات مزوّد الذكاء الاصطناعي مؤقتاً. انتظر قليلاً ثم حاول مرة أخرى.',
+  assistantAiTimeoutError: 'استغرق مزوّد الذكاء الاصطناعي وقتاً أطول من المعتاد. حاول مرة أخرى.',
 };

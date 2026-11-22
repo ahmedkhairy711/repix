@@ -24,6 +24,7 @@ export interface KnowledgeStreamHandlerContext {
   upsertThreadSummary: (threadId: string, title: string) => void;
   setNeedsAiConfig: (value: boolean) => void;
   setErrorMsg: (value: string | null) => void;
+  formatError: (code: string, fallbackMessage: string) => string;
 }
 
 export function createKnowledgeStreamHandler(
@@ -80,10 +81,10 @@ export function createKnowledgeStreamHandler(
         }
         break;
       case 'message.error':
-        if (evt.data.code === 'AI_PROVIDER_NOT_CONFIGURED') {
+        if (evt.data.code === 'AI_PROVIDER_NOT_CONFIGURED' || evt.data.code === 'AI_AUTH_ERROR') {
           ctx.setNeedsAiConfig(true);
         }
-        ctx.setErrorMsg(evt.data.message);
+        ctx.setErrorMsg(ctx.formatError(evt.data.code, evt.data.message));
         break;
     }
   };

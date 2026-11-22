@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ArrowRightIcon, CheckCircleIcon, Logout2Icon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,6 +38,8 @@ export function CreateWorkspacePage() {
   const [defaultLanguage, setDefaultLanguage] = useState<LanguageCode>(locale);
   const [timezone, setTimezone] = useState<string>(DEFAULT_WORKSPACE_TIMEZONE);
   const [submitting, setSubmitting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutDialogOpen, setSignOutDialogOpen] = useState(false);
   const [acceptingInviteId, setAcceptingInviteId] = useState<string | null>(null);
   const [pendingInvites, setPendingInvites] = useState<PendingUserInvitationDto[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -135,8 +138,14 @@ export function CreateWorkspacePage() {
   }
 
   async function handleSignOut(): Promise<void> {
-    await logout();
-    await navigate('/login');
+    setSigningOut(true);
+    try {
+      await logout();
+      setSignOutDialogOpen(false);
+      await navigate('/login');
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   const isBusy = submitting || acceptingInviteId !== null;
@@ -165,9 +174,9 @@ export function CreateWorkspacePage() {
             <button
               type="button"
               onClick={() => {
-                void handleSignOut();
+                setSignOutDialogOpen(true);
               }}
-              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               <Logout2Icon aria-hidden="true" className="size-4 rtl:-scale-x-100" />
               <span>{t('signOutButton')}</span>
@@ -300,6 +309,22 @@ export function CreateWorkspacePage() {
           </Button>
         </form>
       </div>
+
+      <ConfirmDialog
+        open={signOutDialogOpen}
+        from="top"
+        title={t('signOutConfirmTitle')}
+        description={t('signOutConfirmDescription')}
+        confirmLabel={signingOut ? t('signingOut') : t('signOutButton')}
+        cancelLabel={t('signOutCancelButton')}
+        closeLabel={t('dialogCloseLabel')}
+        icon={<Logout2Icon aria-hidden="true" className="size-5 rtl:-scale-x-100" />}
+        busy={signingOut}
+        onCancel={() => setSignOutDialogOpen(false)}
+        onConfirm={() => {
+          void handleSignOut();
+        }}
+      />
     </AuthCardLayout>
   );
 }

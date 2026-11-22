@@ -86,7 +86,7 @@ export function AssistantPage(): ReactElement {
             options={selectorOptions}
             onChange={portal.setSelectedSystemId}
           />
-          {portal.messages.length > 0 ? (
+          {!portal.isKnowledgeMode && portal.messages.length > 0 ? (
             <Button type="button" variant="outline" size="sm" onClick={portal.resetChat}>
               <RestartIcon aria-hidden="true" className="size-4" />
               <span>{t('assistantNewChat')}</span>

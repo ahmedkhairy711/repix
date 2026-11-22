@@ -28,7 +28,7 @@ export function AssistantThreadsSidebar({
   return (
     <Card className="flex flex-col gap-3 p-3 lg:w-64 lg:shrink-0">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <h2 className="whitespace-nowrap text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           {t('assistantThreadsHeading')}
         </h2>
         <Button type="button" variant="outline" size="sm" onClick={onNewChat}>

@@ -232,13 +232,37 @@ export function useAssistantPortal(workspaceId: string | null) {
               upsertThreadSummary: threadState.upsertThreadSummary,
               setNeedsAiConfig,
               setErrorMsg,
+              formatError: (code, fallback) => {
+                if (code === 'AI_AUTH_ERROR') {
+                  return t('assistantAiAuthError');
+                }
+                if (code === 'AI_PROVIDER_NOT_CONFIGURED') {
+                  return t('assistantAiNotConfiguredError');
+                }
+                if (code === 'AI_RATE_LIMITED') {
+                  return t('assistantAiRateLimitError');
+                }
+                if (code === 'AI_TIMEOUT') {
+                  return t('assistantAiTimeoutError');
+                }
+                return fallback || t('assistantRunError');
+              },
             }),
           );
         } catch (err: unknown) {
-          if (err instanceof ApiClientError && err.code === 'AI_PROVIDER_NOT_CONFIGURED') {
+          if (
+            err instanceof ApiClientError &&
+            (err.code === 'AI_PROVIDER_NOT_CONFIGURED' || err.code === 'AI_AUTH_ERROR')
+          ) {
             setNeedsAiConfig(true);
+            setErrorMsg(
+              err.code === 'AI_AUTH_ERROR'
+                ? t('assistantAiAuthError')
+                : t('assistantAiNotConfiguredError'),
+            );
+          } else {
+            setErrorMsg(err instanceof Error ? err.message : t('assistantRunError'));
           }
-          setErrorMsg(err instanceof Error ? err.message : t('assistantRunError'));
         } finally {
           setRunning(false);
         }
