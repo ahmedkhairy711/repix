@@ -20,6 +20,7 @@ const VALID_SSE_EVENTS = new Set<string>([
   'step.local_fetch',
   'run.clarification',
   'run.action_proposed',
+  'run.form_fill_proposed',
   'run.approval_pending',
   'run.message_delta',
   'run.completed',

@@ -1,8 +1,9 @@
-import {
-  CopilotRunStatus,
-  type CopilotLocalFetchEventPayload,
-  type CopilotPageContextDto,
-  type CopilotSseEvent,
+import type {
+  CopilotFormFillItemDto,
+  CopilotLocalFetchEventPayload,
+  CopilotPageContextDto,
+  CopilotPageSnapshotDto,
+  CopilotSseEvent,
 } from '@repix/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -16,24 +17,27 @@ import {
   type ChatMessage,
   type CopilotEmbedCopy,
   type EmbedConfig,
+  type HostFormFillResult,
   type HostIdentityResult,
   type HostLocalFetchResult,
 } from './copilot-embed-types';
 import { formatCopilotUserError } from './copilot-error-format';
-import { copilotEmbedApi, streamCopilotRun } from './copilot-sse-client';
+import { runLocalFetchStepLoop } from './copilot-local-fetch-handler';
+import { streamCopilotRun } from './copilot-sse-client';
 import { formatProposalIntro, useCopilotProposals } from './use-copilot-proposals';
-
-const MAX_LOCAL_FETCH_HOPS = 4;
 
 interface UseCopilotChatOptions {
   config: EmbedConfig | null;
   locale: 'ar' | 'en';
   copy: CopilotEmbedCopy;
   pageContext: CopilotPageContextDto | undefined;
+  readPageEnabled: boolean;
   requestHostIdentity: () => Promise<HostIdentityResult>;
   requestHostLocalFetch: (
     instruction: CopilotLocalFetchEventPayload,
   ) => Promise<HostLocalFetchResult>;
+  requestPageSnapshot: () => Promise<CopilotPageSnapshotDto | null>;
+  requestFormFill: (fields: CopilotFormFillItemDto[]) => Promise<HostFormFillResult>;
   notifyActionCompleted: (payload: {
     actionSlug: string;
     executionId: string;
@@ -50,8 +54,11 @@ export function useCopilotChat(opts: UseCopilotChatOptions) {
     locale,
     copy,
     pageContext,
+    readPageEnabled,
     requestHostIdentity,
     requestHostLocalFetch,
+    requestPageSnapshot,
+    requestFormFill,
     notifyActionCompleted,
     refreshApprovals,
     onError,
@@ -83,118 +90,24 @@ export function useCopilotChat(opts: UseCopilotChatOptions) {
       identity: HostIdentityResult,
       targetMessageId?: string,
     ): Promise<void> => {
-      const upsertAssistantMessage = (nextMsg: Omit<ChatMessage, 'id'>): void => {
-        if (targetMessageId) {
-          setMessages((prev) =>
-            prev.map((m) => (m.id === targetMessageId ? { ...nextMsg, id: m.id } : m)),
-          );
-          return;
-        }
-        setMessages((prev) => [...prev, { ...nextMsg, id: nextId() }]);
-      };
-
-      let currentInstruction: CopilotLocalFetchEventPayload | null = initialInstruction;
-
-      for (let hop = 0; hop < MAX_LOCAL_FETCH_HOPS && currentInstruction !== null; hop += 1) {
-        const activeInstruction = currentInstruction;
-        currentInstruction = null;
-        setStatusBanner(copy.localFetchRunning);
-        // Sequential multi-step Level 1 browser lookups
-        // oxlint-disable-next-line no-await-in-loop
-        const localResult = await requestHostLocalFetch(activeInstruction);
-        // oxlint-disable-next-line no-await-in-loop
-        const responseEvent = await copilotEmbedApi.submitLocalResult(
-          activeConfig.apiBaseUrl,
-          activeInstruction.executionId,
-          {
-            publicKey: activeConfig.publicKey,
-            ok: localResult.ok,
-            httpStatus: localResult.httpStatus,
-            redactedData: localResult.redactedData,
-            errorMessage: localResult.errorMessage,
-            identityToken: identity.token ?? undefined,
-            browserActorContext: identity.browserActorContext,
-          },
-        );
-        setStatusBanner(null);
-
-        switch (responseEvent.event) {
-          case 'step.local_fetch':
-            currentInstruction = responseEvent.data;
-            break;
-          case 'run.action_proposed': {
-            const proposal = responseEvent.data;
-            registerProposalRef.current(proposal);
-            upsertAssistantMessage({
-              role: 'assistant',
-              text: formatProposalIntro(proposal, locale),
-              proposal,
-            });
-            return;
-          }
-          case 'run.approval_pending':
-            upsertAssistantMessage({
-              role: 'assistant',
-              text: responseEvent.data.summaryText,
-              approval: responseEvent.data,
-            });
-            void refreshApprovals(activeConfig);
-            return;
-          case 'run.completed': {
-            const isWriteAction = Boolean(targetMessageId || responseEvent.data.actionSlug);
-            const isFailure =
-              !localResult.ok || responseEvent.data.status === CopilotRunStatus.Failed;
-            upsertAssistantMessage({
-              role: 'assistant',
-              text:
-                responseEvent.data.message || (isFailure ? copy.failedLabel : copy.completedLabel),
-              statusLabel: isFailure
-                ? copy.failedLabel
-                : isWriteAction
-                  ? copy.completedLabel
-                  : undefined,
-              statusTone: isFailure ? 'error' : 'success',
-              actionSlug: responseEvent.data.actionSlug,
-              resultData: isWriteAction && !isFailure ? responseEvent.data.resultData : undefined,
-            });
-            notifyActionCompleted({
-              actionSlug: responseEvent.data.actionSlug ?? 'local_action',
-              executionId: activeInstruction.executionId,
-              status: isFailure ? 'failed' : 'completed',
-              resultData: responseEvent.data.resultData,
-            });
-            return;
-          }
-          case 'run.error':
-            onError(formatCopilotUserError(responseEvent.data, locale));
-            return;
-          case 'run.clarification':
-            upsertAssistantMessage({
-              role: 'assistant',
-              text: responseEvent.data.message,
-              clarificationOptions: responseEvent.data.options,
-            });
-            return;
-          case 'run.message_delta':
-            upsertAssistantMessage({ role: 'assistant', text: responseEvent.data.delta });
-            return;
-          case 'run.started':
-          case 'step.lookup':
-            return;
-        }
-      }
+      await runLocalFetchStepLoop({
+        activeConfig,
+        initialInstruction,
+        identity,
+        targetMessageId,
+        locale,
+        copy,
+        nextId,
+        setMessages,
+        setStatusBanner,
+        registerProposal: (proposal) => registerProposalRef.current(proposal),
+        requestHostLocalFetch,
+        notifyActionCompleted,
+        refreshApprovals,
+        onError,
+      });
     },
-    [
-      copy.completedLabel,
-      copy.failedLabel,
-      copy.localFetchRunning,
-      locale,
-      nextId,
-      notifyActionCompleted,
-      onError,
-      refreshApprovals,
-      requestHostLocalFetch,
-    ],
+    [copy, locale, nextId, notifyActionCompleted, onError, refreshApprovals, requestHostLocalFetch],
   );
 
   const proposals = useCopilotProposals({
@@ -260,7 +173,13 @@ export function useCopilotChat(opts: UseCopilotChatOptions) {
       ]);
 
       try {
-        const identity = await requestHostIdentity();
+        const [identity, liveSnapshot] = await Promise.all([
+          requestHostIdentity(),
+          readPageEnabled ? requestPageSnapshot() : Promise.resolve(null),
+        ]);
+        const effectivePageContext: CopilotPageContextDto | undefined = liveSnapshot
+          ? { ...pageContext, pageSnapshot: liveSnapshot }
+          : pageContext;
         const activeConfig = config;
         const pendingLocalFetches: CopilotLocalFetchEventPayload[] = [];
         let streamedMessageId: string | null = null;
@@ -272,7 +191,7 @@ export function useCopilotChat(opts: UseCopilotChatOptions) {
             prompt: trimmed,
             sessionId,
             locale,
-            pageContext,
+            pageContext: effectivePageContext,
             identityToken: identity.token ?? undefined,
             browserActorContext: identity.browserActorContext,
           },
@@ -311,6 +230,17 @@ export function useCopilotChat(opts: UseCopilotChatOptions) {
                     role: 'assistant',
                     text: formatProposalIntro(sseEvent.data, locale),
                     proposal: sseEvent.data,
+                  },
+                ]);
+                break;
+              case 'run.form_fill_proposed':
+                setMessages((prev) => [
+                  ...prev,
+                  {
+                    id: nextId(),
+                    role: 'assistant',
+                    text: sseEvent.data.summary,
+                    formFill: sseEvent.data,
                   },
                 ]);
                 break;
@@ -403,11 +333,21 @@ export function useCopilotChat(opts: UseCopilotChatOptions) {
       onError,
       pageContext,
       proposals,
+      readPageEnabled,
       refreshApprovals,
       requestHostIdentity,
+      requestPageSnapshot,
       sessionId,
       streaming,
     ],
+  );
+
+  const applyFormFill = useCallback(
+    async (messageId: string, fields: CopilotFormFillItemDto[]): Promise<void> => {
+      const res = await requestFormFill(fields);
+      setMessages((prev) => patchMessageById(prev, messageId, { formFillResult: res }));
+    },
+    [requestFormFill],
   );
 
   return {
@@ -420,6 +360,7 @@ export function useCopilotChat(opts: UseCopilotChatOptions) {
     restoreForPublicKey,
     handleNewChat,
     submitPrompt,
+    applyFormFill,
     confirmProposal: proposals.confirmProposal,
     cancelProposal: proposals.cancelProposal,
     updateProposalField: proposals.updateProposalField,

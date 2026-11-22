@@ -18,14 +18,16 @@ import { filterPermittedActions } from '../policy-engine/policy-evaluator.js';
 import type { VerifiedCopilotContext } from './copilot-identity.service.js';
 import {
   BUILTIN_CHOICE_TOOL_DEF,
+  BUILTIN_FORM_FILL_TOOL_DEF,
   BUILTIN_KNOWLEDGE_TOOL_DEF,
   CONFIRMATION_TTL_MS,
-  parseClarificationOptions,
   stripServerBoundParamsFromSchema,
   toPrismaJson,
   toTargetAction,
 } from './copilot-prompt-helpers.js';
 import { routePermittedActions } from './tool-router.js';
+
+export { handleChoiceToolStep, handleFormFillToolStep } from './copilot-builtin-steps.js';
 
 export function preparePlannerToolsAndActions(params: {
   enabledActions: ActionDefinitionDto[];
@@ -59,6 +61,9 @@ export function preparePlannerToolsAndActions(params: {
   }));
   if (hasKnowledgeSearch) {
     tools.push(BUILTIN_KNOWLEDGE_TOOL_DEF);
+  }
+  if ((pageContext?.pageSnapshot?.fields?.length ?? 0) > 0) {
+    tools.push(BUILTIN_FORM_FILL_TOOL_DEF);
   }
   tools.push(BUILTIN_CHOICE_TOOL_DEF);
 
@@ -99,37 +104,6 @@ export async function lookupKnowledgeForCopilot(
   } catch {
     return JSON.stringify({ matches: [], upcomingClosures: [] });
   }
-}
-
-export async function handleChoiceToolStep(params: {
-  prisma: PrismaService;
-  runId: string;
-  locale: 'ar' | 'en';
-  call: AiToolCall;
-  workingMessages: AiChatMessage[];
-}): Promise<CopilotSseEvent> {
-  const { prisma, runId, locale, call, workingMessages } = params;
-  const question =
-    typeof call.arguments.question === 'string' && call.arguments.question.trim().length > 0
-      ? call.arguments.question.trim()
-      : locale === 'ar'
-        ? 'أي خيار تقصد؟'
-        : 'Which option did you mean?';
-  const options = parseClarificationOptions(call.arguments.options);
-  const choiceSummary = options.length > 0 ? ` (${options.map((o) => o.label).join(' / ')})` : '';
-  workingMessages.push({ role: 'assistant', content: `${question}${choiceSummary}` });
-  await prisma.copilotRun.update({
-    where: { id: runId },
-    data: {
-      status: CopilotRunStatus.NeedsClarification,
-      messagesJson: toPrismaJson(workingMessages),
-      decisionSummary: question.slice(0, 500),
-    },
-  });
-  return {
-    event: 'run.clarification',
-    data: { runId, message: question, ...(options.length > 0 ? { options } : {}) },
-  };
 }
 
 export async function handleAutoExecuteStep(params: {

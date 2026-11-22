@@ -34,6 +34,7 @@ import { CopilotIdentityService, type VerifiedCopilotContext } from './copilot-i
 import {
   handleAutoExecuteStep,
   handleChoiceToolStep,
+  handleFormFillToolStep,
   handleTier1ProposalStep,
   handleTier2ApprovalStep,
   lookupKnowledgeForCopilot,
@@ -43,6 +44,7 @@ import {
 import {
   buildCopilotSystemPrompt,
   BUILTIN_CHOICE_TOOL_SLUG,
+  BUILTIN_FORM_FILL_TOOL_SLUG,
   BUILTIN_KNOWLEDGE_TOOL_SLUG,
   MAX_PLANNER_STEPS,
   toPrismaJson,
@@ -206,6 +208,19 @@ export class CopilotOrchestratorService {
           runId,
           locale,
           call: firstCall,
+          workingMessages,
+        });
+        return;
+      }
+
+      if (firstCall.name === BUILTIN_FORM_FILL_TOOL_SLUG) {
+        // oxlint-disable-next-line eslint/no-await-in-loop
+        yield await handleFormFillToolStep({
+          prisma: this.prisma,
+          runId,
+          locale,
+          call: firstCall,
+          pageContext,
           workingMessages,
         });
         return;

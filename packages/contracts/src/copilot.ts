@@ -13,6 +13,47 @@ export const CopilotRunStatus = {
 } as const;
 export type CopilotRunStatus = (typeof CopilotRunStatus)[keyof typeof CopilotRunStatus];
 
+export interface CopilotPageFieldOptionDto {
+  value: string;
+  label: string;
+}
+
+export interface CopilotPageFieldDto {
+  /** Stable key used to target this visible non-sensitive field during safe form fill. */
+  fieldKey: string;
+  label: string;
+  name?: string;
+  id?: string;
+  tag: 'input' | 'textarea' | 'select';
+  inputType?: string;
+  placeholder?: string;
+  required?: boolean;
+  currentValue?: string;
+  options?: CopilotPageFieldOptionDto[];
+}
+
+export interface CopilotPageSnapshotDto {
+  title?: string;
+  headings?: string[];
+  /** Bounded sanitized visible text excerpt (never includes password/secret fields). */
+  visibleTextExcerpt?: string;
+  /** Visible non-sensitive form fields detected on the current host page. */
+  fields?: CopilotPageFieldDto[];
+  capturedAt?: string;
+}
+
+export interface CopilotFormFillItemDto {
+  fieldKey: string;
+  label: string;
+  value: string;
+}
+
+export interface CopilotFormFillProposalDto {
+  proposalId: string;
+  summary: string;
+  fields: CopilotFormFillItemDto[];
+}
+
 export interface CopilotPageContextDto {
   route?: string;
   activeEntity?: {
@@ -21,6 +62,8 @@ export interface CopilotPageContextDto {
     label?: string;
     metadata?: Record<string, unknown>;
   } | null;
+  /** Optional sanitized live DOM snapshot captured when the user enables page reading. */
+  pageSnapshot?: CopilotPageSnapshotDto;
 }
 
 /** Used in Level 1 (`browser_proxy`) when no signed backend Host JWT exists. */
@@ -121,6 +164,7 @@ export type CopilotSseEvent =
       data: { runId: string; message: string; options?: CopilotClarificationOptionDto[] };
     }
   | { event: 'run.action_proposed'; data: CopilotActionProposalDto }
+  | { event: 'run.form_fill_proposed'; data: CopilotFormFillProposalDto }
   | { event: 'run.approval_pending'; data: ApprovalRequestDto }
   | { event: 'run.message_delta'; data: { delta: string } }
   | {
@@ -162,7 +206,15 @@ export type HostToWidgetMessage =
       errorMessage?: string | null;
     }
   | { type: 'REPIX_THEME_UPDATE'; theme: 'light' | 'dark' }
-  | { type: 'REPIX_TOGGLE_OPEN'; open: boolean };
+  | { type: 'REPIX_TOGGLE_OPEN'; open: boolean }
+  | { type: 'REPIX_PAGE_SNAPSHOT_RESPONSE'; requestId: string; snapshot: CopilotPageSnapshotDto }
+  | {
+      type: 'REPIX_FORM_FILL_RESULT';
+      requestId: string;
+      filledCount: number;
+      skippedFields: string[];
+      errorMessage?: string;
+    };
 
 export type WidgetToHostMessage =
   | { type: 'REPIX_READY' }
@@ -177,7 +229,9 @@ export type WidgetToHostMessage =
     }
   | { type: 'REPIX_NAVIGATE'; path: string }
   | { type: 'REPIX_THEME_CHANGED'; theme: 'light' | 'dark' }
-  | { type: 'REPIX_RESIZE_STATE'; open: boolean };
+  | { type: 'REPIX_RESIZE_STATE'; open: boolean }
+  | { type: 'REPIX_PAGE_SNAPSHOT_REQUEST'; requestId: string }
+  | { type: 'REPIX_FORM_FILL_REQUEST'; requestId: string; fields: CopilotFormFillItemDto[] };
 
 /** Session bootstrap returned by Repix backend for the Standalone Assistant Portal (`/app/assistant`). */
 export interface CopilotPortalSessionDto {

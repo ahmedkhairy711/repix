@@ -6,6 +6,11 @@ import type {
 } from '@repix/contracts';
 import { runAutoInitFromScriptTag } from './auto-init.js';
 import { executeLocalFetch } from './local-fetch-bridge.js';
+import {
+  applySafeFormFill,
+  captureSanitizedPageSnapshot,
+  inferPageContextFromPath,
+} from './page-dom-bridge.js';
 import { CLOSE_ICON_SVG, createWidgetDom, REPIX_MARK_SVG } from './widget-dom.js';
 
 export interface RepixActionCompletedPayload {
@@ -75,28 +80,14 @@ function isWidgetToHostMessage(data: unknown): data is WidgetToHostMessage {
     type === 'REPIX_ACTION_COMPLETED' ||
     type === 'REPIX_NAVIGATE' ||
     type === 'REPIX_THEME_CHANGED' ||
-    type === 'REPIX_RESIZE_STATE'
+    type === 'REPIX_RESIZE_STATE' ||
+    type === 'REPIX_PAGE_SNAPSHOT_REQUEST' ||
+    type === 'REPIX_FORM_FILL_REQUEST'
   );
 }
 
 function isSafeRelativePath(path: string): boolean {
   return path.startsWith('/') && !path.startsWith('//') && !path.includes('\\');
-}
-
-function inferPageContextFromPath(pathname: string): CopilotPageContextDto {
-  const clean = pathname.split('?')[0] ?? '/';
-  const segments = clean.split('/').filter(Boolean);
-  if (segments.length >= 2) {
-    const resource = segments[segments.length - 2];
-    const maybeId = segments[segments.length - 1];
-    if (resource && maybeId && /^(\d+|[a-f0-9-]{8,}|[A-Z]{2,5}-\d+)$/i.test(maybeId)) {
-      return {
-        route: clean,
-        activeEntity: { type: resource.replace(/s$/i, ''), id: maybeId },
-      };
-    }
-  }
-  return { route: clean };
 }
 
 function normalizeOrigin(rawUrl: string): { origin: string; iframeUrl: string } {
@@ -285,6 +276,23 @@ export function init(options: RepixCopilotInitOptions): RepixCopilotInstance {
       case 'REPIX_RESIZE_STATE':
         applyOpenState(msg.open);
         break;
+      case 'REPIX_PAGE_SNAPSHOT_REQUEST':
+        postToWidget({
+          type: 'REPIX_PAGE_SNAPSHOT_RESPONSE',
+          requestId: msg.requestId,
+          snapshot: captureSanitizedPageSnapshot(document),
+        });
+        break;
+      case 'REPIX_FORM_FILL_REQUEST': {
+        const result = applySafeFormFill(document, msg.fields);
+        postToWidget({
+          type: 'REPIX_FORM_FILL_RESULT',
+          requestId: msg.requestId,
+          filledCount: result.filledCount,
+          skippedFields: result.skippedFields,
+        });
+        break;
+      }
     }
   }
 
