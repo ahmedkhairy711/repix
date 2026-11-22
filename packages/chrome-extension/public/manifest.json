@@ -2,14 +2,26 @@
   "manifest_version": 3,
   "name": "Repix AI Copilot",
   "version": "1.1.0",
-  "description": "Enterprise AI Copilot overlay & zero-code Action Recorder for your CRM & ERP — supports centralized Google Workspace & Microsoft Intune policies.",
+  "description": "AI Copilot & Zero-Code Action Recorder for your CRM & ERP — deploy individually or via Google Workspace / Microsoft Intune.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": ["storage", "activeTab"],
   "storage": {
     "managed_schema": "managed_schema.json"
   },
   "action": {
     "default_title": "Repix AI Copilot",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
   },
   "web_accessible_resources": [
     {
