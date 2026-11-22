@@ -2,6 +2,7 @@
 export interface ChromeStorageArea {
   get: (keys?: string[] | null) => Promise<Record<string, unknown>>;
   set: (items: Record<string, unknown>) => Promise<void>;
+  remove: (keys: string | string[]) => Promise<void>;
   clear: () => Promise<void>;
 }
 
@@ -11,12 +12,23 @@ export interface ChromeStorageNamespace {
   local?: ChromeStorageArea;
 }
 
+export interface ActiveTabInfo {
+  id: number;
+  url: string;
+}
+
+export interface TabMessageResult {
+  delivered: boolean;
+  response?: unknown;
+}
+
 function asStorageArea(value: unknown): ChromeStorageArea | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }
   const getFn: unknown = Reflect.get(value, 'get');
   const setFn: unknown = Reflect.get(value, 'set');
+  const removeFn: unknown = Reflect.get(value, 'remove');
   const clearFn: unknown = Reflect.get(value, 'clear');
   if (typeof getFn !== 'function') {
     return undefined;
@@ -32,6 +44,10 @@ function asStorageArea(value: unknown): ChromeStorageArea | undefined {
       typeof setFn === 'function'
         ? Promise.resolve(Reflect.apply(setFn, value, [items])).then(() => undefined)
         : Promise.resolve(),
+    remove: (keys: string | string[]) =>
+      typeof removeFn === 'function'
+        ? Promise.resolve(Reflect.apply(removeFn, value, [keys])).then(() => undefined)
+        : Promise.resolve(),
     clear: () =>
       typeof clearFn === 'function'
         ? Promise.resolve(Reflect.apply(clearFn, value, [])).then(() => undefined)
@@ -39,12 +55,16 @@ function asStorageArea(value: unknown): ChromeStorageArea | undefined {
   };
 }
 
-function getChromeGlobal(): Record<string, unknown> | null {
+function getChromeNamespace(key: string): object | null {
   const globalChrome: unknown = Reflect.get(globalThis, 'chrome');
   if (typeof globalChrome !== 'object' || globalChrome === null) {
     return null;
   }
-  return Object.fromEntries(Object.entries(globalChrome));
+  const ns: unknown = Reflect.get(globalChrome, key);
+  if (typeof ns !== 'object' || ns === null) {
+    return null;
+  }
+  return ns;
 }
 
 export function getChromeStorage(): ChromeStorageNamespace | null {
@@ -66,13 +86,41 @@ export function getChromeStorage(): ChromeStorageNamespace | null {
   };
 }
 
-export function getExtensionResourceUrl(path: string): string | null {
+export function onStorageChanged(
+  handler: (changes: Record<string, unknown>, areaName: string) => void,
+): void {
   const globalChrome: unknown = Reflect.get(globalThis, 'chrome');
   if (typeof globalChrome !== 'object' || globalChrome === null) {
-    return null;
+    return;
   }
-  const runtime: unknown = Reflect.get(globalChrome, 'runtime');
-  if (typeof runtime !== 'object' || runtime === null) {
+  const storage: unknown = Reflect.get(globalChrome, 'storage');
+  if (typeof storage !== 'object' || storage === null) {
+    return;
+  }
+  const onChanged: unknown = Reflect.get(storage, 'onChanged');
+  if (typeof onChanged !== 'object' || onChanged === null) {
+    return;
+  }
+  const addListenerFn: unknown = Reflect.get(onChanged, 'addListener');
+  if (typeof addListenerFn === 'function') {
+    Reflect.apply(addListenerFn, onChanged, [
+      (changes: unknown, areaName: unknown) => {
+        if (
+          typeof changes === 'object' &&
+          changes !== null &&
+          !Array.isArray(changes) &&
+          typeof areaName === 'string'
+        ) {
+          handler(Object.fromEntries(Object.entries(changes)), areaName);
+        }
+      },
+    ]);
+  }
+}
+
+export function getExtensionResourceUrl(path: string): string | null {
+  const runtime = getChromeNamespace('runtime');
+  if (!runtime) {
     return null;
   }
   const getUrlFn: unknown = Reflect.get(runtime, 'getURL');
@@ -83,13 +131,11 @@ export function getExtensionResourceUrl(path: string): string | null {
   return typeof result === 'string' ? result : null;
 }
 
-export function onRuntimeMessage(handler: (message: unknown) => void): void {
-  const globalChrome: unknown = Reflect.get(globalThis, 'chrome');
-  if (typeof globalChrome !== 'object' || globalChrome === null) {
-    return;
-  }
-  const runtime: unknown = Reflect.get(globalChrome, 'runtime');
-  if (typeof runtime !== 'object' || runtime === null) {
+export function onRuntimeMessage(
+  handler: (message: unknown, sendResponse: (response: unknown) => void) => void,
+): void {
+  const runtime = getChromeNamespace('runtime');
+  if (!runtime) {
     return;
   }
   const onMessage: unknown = Reflect.get(runtime, 'onMessage');
@@ -99,53 +145,98 @@ export function onRuntimeMessage(handler: (message: unknown) => void): void {
   const addListenerFn: unknown = Reflect.get(onMessage, 'addListener');
   if (typeof addListenerFn === 'function') {
     Reflect.apply(addListenerFn, onMessage, [
-      (message: unknown) => {
-        handler(message);
+      (message: unknown, _sender: unknown, sendResponse: unknown) => {
+        const reply = (payload: unknown): void => {
+          if (typeof sendResponse === 'function') {
+            Reflect.apply(sendResponse, undefined, [payload]);
+          }
+        };
+        handler(message, reply);
       },
     ]);
   }
 }
 
-export async function sendMessageToActiveTab(message: Record<string, unknown>): Promise<void> {
-  const globalChrome: unknown = Reflect.get(globalThis, 'chrome');
-  if (typeof globalChrome !== 'object' || globalChrome === null) {
-    return;
-  }
-  const tabs: unknown = Reflect.get(globalChrome, 'tabs');
-  if (typeof tabs !== 'object' || tabs === null) {
-    return;
+export async function getActiveTabInfo(): Promise<ActiveTabInfo | null> {
+  const tabs = getChromeNamespace('tabs');
+  if (!tabs) {
+    return null;
   }
   const queryFn: unknown = Reflect.get(tabs, 'query');
-  const sendMessageFn: unknown = Reflect.get(tabs, 'sendMessage');
-  if (typeof queryFn !== 'function' || typeof sendMessageFn !== 'function') {
-    return;
+  if (typeof queryFn !== 'function') {
+    return null;
   }
   try {
     const found: unknown = await Promise.resolve(
       Reflect.apply(queryFn, tabs, [{ active: true, currentWindow: true }]),
     );
     if (!Array.isArray(found) || found.length === 0) {
-      return;
+      return null;
     }
     const firstTab: unknown = found[0];
     if (typeof firstTab !== 'object' || firstTab === null) {
-      return;
+      return null;
     }
-    const tabId: unknown = Reflect.get(firstTab, 'id');
-    if (typeof tabId === 'number') {
-      await Promise.resolve(Reflect.apply(sendMessageFn, tabs, [tabId, message])).catch(
-        () => undefined,
-      );
+    const id: unknown = Reflect.get(firstTab, 'id');
+    const url: unknown = Reflect.get(firstTab, 'url');
+    if (typeof id !== 'number' || typeof url !== 'string') {
+      return null;
     }
+    return { id, url };
   } catch {
-    // Ignore tabs without content scripts (e.g. chrome://)
+    return null;
+  }
+}
+
+export async function sendMessageToActiveTab(
+  message: Record<string, unknown>,
+): Promise<TabMessageResult> {
+  const tabs = getChromeNamespace('tabs');
+  if (!tabs) {
+    return { delivered: false };
+  }
+  const sendMessageFn: unknown = Reflect.get(tabs, 'sendMessage');
+  if (typeof sendMessageFn !== 'function') {
+    return { delivered: false };
+  }
+  const activeTab = await getActiveTabInfo();
+  if (!activeTab) {
+    return { delivered: false };
+  }
+  try {
+    const response: unknown = await Promise.resolve(
+      Reflect.apply(sendMessageFn, tabs, [activeTab.id, message]),
+    );
+    return { delivered: true, response };
+  } catch {
+    return { delivered: false };
+  }
+}
+
+export async function reloadActiveTab(): Promise<boolean> {
+  const tabs = getChromeNamespace('tabs');
+  if (!tabs) {
+    return false;
+  }
+  const reloadFn: unknown = Reflect.get(tabs, 'reload');
+  if (typeof reloadFn !== 'function') {
+    return false;
+  }
+  const activeTab = await getActiveTabInfo();
+  if (!activeTab) {
+    return false;
+  }
+  try {
+    await Promise.resolve(Reflect.apply(reloadFn, tabs, [activeTab.id]));
+    return true;
+  } catch {
+    return false;
   }
 }
 
 export function openNewTab(url: string): void {
-  const chromeObj = getChromeGlobal();
-  const tabs: unknown = chromeObj ? chromeObj.tabs : null;
-  if (typeof tabs === 'object' && tabs !== null) {
+  const tabs = getChromeNamespace('tabs');
+  if (tabs) {
     const createFn: unknown = Reflect.get(tabs, 'create');
     if (typeof createFn === 'function') {
       Reflect.apply(createFn, tabs, [{ url }]);

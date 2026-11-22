@@ -22,7 +22,7 @@
         box-sizing: border-box;
       }
       body {
-        width: 372px;
+        width: 382px;
         margin: 0;
         padding: 0;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, sans-serif;
@@ -128,8 +128,48 @@
       p.hint {
         font-size: 11.5px;
         color: var(--muted);
-        margin: 0 0 12px;
+        margin: 0 0 10px;
         line-height: 1.55;
+      }
+      .notice {
+        border-radius: 9px;
+        padding: 9px 10px;
+        margin-bottom: 10px;
+        font-size: 11.5px;
+        line-height: 1.5;
+      }
+      .notice.ok {
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        color: #065f46;
+      }
+      .notice.warn {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+      }
+      .notice-actions {
+        margin-top: 7px;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .notice-btn {
+        border: 1px solid currentColor;
+        background: #ffffff;
+        color: inherit;
+        border-radius: 7px;
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .label-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 4px;
       }
       label {
         display: block;
@@ -138,10 +178,27 @@
         color: #334155;
         margin-bottom: 4px;
       }
+      .label-row label {
+        margin-bottom: 0;
+      }
+      .mini-link {
+        border: 0;
+        background: transparent;
+        color: var(--primary);
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 0;
+      }
+      .mini-link:hover {
+        text-decoration: underline;
+      }
+      .field {
+        margin-bottom: 9px;
+      }
       input {
         width: 100%;
         padding: 8px 10px;
-        margin-bottom: 10px;
         border: 1px solid #cbd5e1;
         border-radius: 8px;
         font-size: 12px;
@@ -153,6 +210,16 @@
       input:focus {
         border-color: var(--primary);
         box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+      }
+      input.invalid {
+        border-color: var(--danger);
+        background: #fef2f2;
+      }
+      .field-error {
+        font-size: 10.5px;
+        color: var(--danger);
+        margin-top: 3px;
+        min-height: 0;
       }
       button.primary {
         width: 100%;
@@ -277,8 +344,16 @@
       .status {
         margin-top: 8px;
         font-size: 11.5px;
-        color: #047857;
         line-height: 1.45;
+      }
+      .status.ok {
+        color: #047857;
+      }
+      .status.error {
+        color: #b91c1c;
+      }
+      .status.muted {
+        color: #475569;
       }
       .badge {
         display: inline-block;
@@ -339,7 +414,28 @@
             سجّل طلبات الـ API أثناء عملك العادي داخل الـ CRM. يتم حذف كل التوكنز والبيانات الشخصية
             تلقائياً.
           </p>
-          <button type="button" id="recorder-toggle-btn" class="primary">
+          <div id="recorder-readiness" class="notice warn">
+            <div id="recorder-readiness-text">جارٍ فحص حالة الربط والصفحة الحالية…</div>
+            <div class="notice-actions">
+              <button
+                type="button"
+                id="recorder-goto-setup-btn"
+                class="notice-btn"
+                style="display: none"
+              >
+                اذهب إلى ربط النظام
+              </button>
+              <button
+                type="button"
+                id="recorder-reload-tab-btn"
+                class="notice-btn"
+                style="display: none"
+              >
+                تحديث الصفحة الآن
+              </button>
+            </div>
+          </div>
+          <button type="button" id="recorder-toggle-btn" class="primary" disabled>
             ابدأ تسجيل أفعال النظام
           </button>
           <ul id="recorder-list" class="list"></ul>
@@ -364,36 +460,62 @@
             <ul id="managed-list" class="list"></ul>
           </div>
 
-          <form id="sync-form">
+          <div id="connected-banner" class="notice ok" style="display: none"></div>
+          <div id="draft-banner" class="notice warn" style="display: none">
+            مسودة محفوظة تلقائياً — يمكنك التنقّل بين التبويبات لنسخ البيانات دون فقدانها، ثم اضغط
+            «حفظ وتفعيل المساعد».
+          </div>
+
+          <form id="sync-form" novalidate>
             <p class="hint">
-              اربط نظام شركتك مرة واحدة لإظهار أيقونة مساعد Repix داخل متصفحك على جميع أجهزتك.
+              اربط نظام شركتك مرة واحدة لإظهار أيقونة مساعد Repix وتفعيل مسجّل الأفعال.
             </p>
-            <label for="widgetUrl">رابط Repix Web</label>
-            <input
-              id="widgetUrl"
-              dir="ltr"
-              value="https://repix-web.vercel.app"
-              placeholder="https://repix-web.vercel.app"
-              required
-            />
+            <div class="field">
+              <label for="widgetUrl">رابط Repix Web</label>
+              <input
+                id="widgetUrl"
+                dir="ltr"
+                value="https://repix-web.vercel.app"
+                placeholder="https://repix-web.vercel.app"
+                required
+              />
+              <div id="err-widgetUrl" class="field-error"></div>
+            </div>
 
-            <label for="apiUrl">رابط Repix API</label>
-            <input
-              id="apiUrl"
-              dir="ltr"
-              value="https://repix-api.onrender.com"
-              placeholder="https://repix-api.onrender.com"
-              required
-            />
+            <div class="field">
+              <label for="apiUrl">رابط Repix API</label>
+              <input
+                id="apiUrl"
+                dir="ltr"
+                value="https://repix-api.onrender.com"
+                placeholder="https://repix-api.onrender.com"
+                required
+              />
+              <div id="err-apiUrl" class="field-error"></div>
+            </div>
 
-            <label for="domain">دومين الـ CRM (مثال: crm.company.com)</label>
-            <input id="domain" dir="ltr" placeholder="crm.company.com" required />
+            <div class="field">
+              <div class="label-row">
+                <label for="domain">دومين الـ CRM (مثال: crm.company.com)</label>
+                <button type="button" id="use-current-domain-btn" class="mini-link">
+                  التقاط دومين الصفحة
+                </button>
+              </div>
+              <input id="domain" dir="ltr" placeholder="crm.company.com" required />
+              <div id="err-domain" class="field-error"></div>
+            </div>
 
-            <label for="publicKey">المفتاح العام (Public Key)</label>
-            <input id="publicKey" dir="ltr" placeholder="pk_live_..." required />
+            <div class="field">
+              <label for="publicKey">المفتاح العام (Public Key)</label>
+              <input id="publicKey" dir="ltr" placeholder="pk_live_..." required />
+              <div id="err-publicKey" class="field-error"></div>
+            </div>
 
-            <label for="tokenKey">اسم مفتاح التوكن في localStorage (اختياري)</label>
-            <input id="tokenKey" dir="ltr" placeholder="auth_token" />
+            <div class="field">
+              <label for="tokenKey">اسم مفتاح التوكن في localStorage (اختياري)</label>
+              <input id="tokenKey" dir="ltr" placeholder="auth_token" />
+              <div id="err-tokenKey" class="field-error"></div>
+            </div>
 
             <button type="submit" class="primary">حفظ وتفعيل المساعد</button>
             <button type="button" id="clear-btn" class="secondary">مسح الإعدادات المحلية</button>
