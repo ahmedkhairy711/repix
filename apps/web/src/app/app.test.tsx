@@ -115,4 +115,14 @@ describe('App', () => {
       expect(screen.queryByText(filler)).not.toBeInTheDocument();
     }
   });
+
+  it('skips /auth/me and full-app splash on /embed/copilot routes', async () => {
+    window.history.pushState({}, '', '/embed/copilot?publicKey=pk_live_test&locale=en');
+    const sessionSpy = vi.spyOn(authApi, 'getSession');
+
+    render(<App />);
+
+    expect(sessionSpy).not.toHaveBeenCalled();
+    expect(await screen.findByPlaceholderText(/ask to perform a task/i)).toBeInTheDocument();
+  });
 });
