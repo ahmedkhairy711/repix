@@ -6,8 +6,15 @@ import { LocaleProvider } from '@/lib/i18n/locale-provider';
 import { ThemeProvider } from '@/lib/theme/theme-provider';
 import { AppRoutes } from './router';
 
-function AppShellWithSplash(): ReactElement {
+function isEmbeddedRoute(): boolean {
+  return typeof window !== 'undefined' && window.location.pathname.startsWith('/embed/');
+}
+
+function AppShellWithSplash({ embedded }: { embedded: boolean }): ReactElement {
   const { status } = useAuth();
+  if (embedded) {
+    return <AppRoutes />;
+  }
   return (
     <AnimatedSplash ready={status !== 'loading'}>
       <AppRoutes />
@@ -16,12 +23,13 @@ function AppShellWithSplash(): ReactElement {
 }
 
 export function App(): ReactElement {
+  const embedded = isEmbeddedRoute();
   return (
     <ThemeProvider>
       <LocaleProvider>
-        <AuthProvider>
+        <AuthProvider skipInitialFetch={embedded}>
           <BrowserRouter>
-            <AppShellWithSplash />
+            <AppShellWithSplash embedded={embedded} />
           </BrowserRouter>
         </AuthProvider>
       </LocaleProvider>
