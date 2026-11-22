@@ -1,10 +1,12 @@
 import type { ApprovalRequestDto } from '@repix/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import type { EmbedConfig, HostIdentityResult } from './copilot-embed-types';
+import { formatCopilotUserError } from './copilot-error-format';
 import { copilotEmbedApi } from './copilot-sse-client';
 
 interface UseCopilotApprovalsOptions {
   config: EmbedConfig | null;
+  locale: 'ar' | 'en';
   requestHostIdentity: () => Promise<HostIdentityResult>;
   onError: (message: string | null) => void;
 }
@@ -25,6 +27,7 @@ export interface CopilotApprovalsState {
  */
 export function useCopilotApprovals({
   config,
+  locale,
   requestHostIdentity,
   onError,
 }: UseCopilotApprovalsOptions): CopilotApprovalsState {
@@ -118,12 +121,12 @@ export function useCopilotApprovals({
         });
         await refreshApprovals(config);
       } catch (err: unknown) {
-        onError(err instanceof Error ? err.message : 'Approval decision failed');
+        onError(formatCopilotUserError(err, locale));
       } finally {
         setDecidingApprovalId(null);
       }
     },
-    [config, onError, reasonByApprovalId, refreshApprovals, requestHostIdentity],
+    [config, locale, onError, reasonByApprovalId, refreshApprovals, requestHostIdentity],
   );
 
   return {

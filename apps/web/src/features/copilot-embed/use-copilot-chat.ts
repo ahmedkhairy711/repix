@@ -19,6 +19,7 @@ import {
   type HostIdentityResult,
   type HostLocalFetchResult,
 } from './copilot-embed-types';
+import { formatCopilotUserError } from './copilot-error-format';
 import { copilotEmbedApi, streamCopilotRun } from './copilot-sse-client';
 import { formatProposalIntro, useCopilotProposals } from './use-copilot-proposals';
 
@@ -165,7 +166,7 @@ export function useCopilotChat(opts: UseCopilotChatOptions) {
             return;
           }
           case 'run.error':
-            onError(responseEvent.data.message);
+            onError(formatCopilotUserError(responseEvent.data, locale));
             return;
           case 'run.clarification':
             upsertAssistantMessage({
@@ -373,7 +374,7 @@ export function useCopilotChat(opts: UseCopilotChatOptions) {
               }
               case 'run.error':
                 setStatusBanner(null);
-                onError(sseEvent.data.message);
+                onError(formatCopilotUserError(sseEvent.data, locale));
                 break;
             }
           },
@@ -384,7 +385,7 @@ export function useCopilotChat(opts: UseCopilotChatOptions) {
           await handleLocalFetchStep(activeConfig, instruction, identity);
         }
       } catch (err: unknown) {
-        onError(err instanceof Error ? err.message : 'Request failed');
+        onError(formatCopilotUserError(err, locale));
       } finally {
         setStatusBanner(null);
         setStreaming(false);

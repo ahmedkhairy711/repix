@@ -7,6 +7,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   readQueryConfig,
+  resolveEmbedApiBaseUrl,
   type EmbedConfig,
   type HostIdentityResult,
   type HostLocalFetchResult,
@@ -92,7 +93,7 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
           }
           setConfig({
             publicKey: msg.publicKey,
-            apiBaseUrl: msg.apiBaseUrl,
+            apiBaseUrl: resolveEmbedApiBaseUrl(msg.apiBaseUrl),
             locale: msg.locale,
             accentColor: msg.accentColor,
             theme: msg.theme,

@@ -13,6 +13,7 @@ import {
   UserHandUpIcon,
 } from '@/components/ui/icons';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { resolveApiUrl } from '@/lib/api-client';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { MODE_LABELS } from './action-studio-constants';
 import { NonTechSetupGuide } from './non-tech-setup-guide';
@@ -73,6 +74,7 @@ export function IntegrationGuideCard({
     typeof window !== 'undefined' && window.location.origin
       ? window.location.origin
       : 'https://app.repix.ai';
+  const apiOrigin = resolveApiUrl('').trim().replace(/\/+$/, '') || origin;
 
   const oneLineSnippet = useMemo(
     () =>
@@ -81,15 +83,15 @@ export function IntegrationGuideCard({
         system.publicKey,
         system.executionMode,
         origin,
-        origin,
+        apiOrigin,
       ),
-    [origin, system.executionMode, system.publicKey],
+    [apiOrigin, origin, system.executionMode, system.publicKey],
   );
 
   const snippetCode = useMemo(
     () =>
-      generateSetupSnippet(snippetStack, system.publicKey, system.executionMode, origin, origin),
-    [origin, snippetStack, system.executionMode, system.publicKey],
+      generateSetupSnippet(snippetStack, system.publicKey, system.executionMode, origin, apiOrigin),
+    [apiOrigin, origin, snippetStack, system.executionMode, system.publicKey],
   );
 
   const developerBrief = useMemo(

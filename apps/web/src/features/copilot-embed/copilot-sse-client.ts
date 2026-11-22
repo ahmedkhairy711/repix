@@ -7,6 +7,7 @@ import type {
   WidgetApprovalsAuthInput,
   WidgetDecideApprovalInput,
 } from '@repix/contracts';
+import { CopilotHttpError } from './copilot-error-format';
 
 export interface WidgetDecideApprovalResponse {
   approval: ApprovalRequestDto;
@@ -101,20 +102,26 @@ async function postJson<TResponse>(
 
   if (!response.ok) {
     let message = `HTTP ${String(response.status)}`;
+    let code: string | undefined;
     try {
       const errBody: unknown = await response.json();
-      if (
-        typeof errBody === 'object' &&
-        errBody !== null &&
-        'message' in errBody &&
-        typeof errBody.message === 'string'
-      ) {
-        message = errBody.message;
+      if (typeof errBody === 'object' && errBody !== null) {
+        if ('message' in errBody && typeof errBody.message === 'string') {
+          message = errBody.message;
+        }
+        if ('code' in errBody && typeof errBody.code === 'string') {
+          code = errBody.code;
+        }
       }
     } catch {
       // Use fallback status message
     }
-    throw new Error(message);
+    throw new CopilotHttpError(response.status, message, code);
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (contentType && !contentType.includes('application/json')) {
+    throw new CopilotHttpError(502, 'Unexpected non-JSON response from Copilot API');
   }
 
   const data: TResponse = await response.json();
@@ -139,20 +146,26 @@ export async function streamCopilotRun(
 
   if (!response.ok) {
     let message = `Copilot stream failed with HTTP ${String(response.status)}`;
+    let code: string | undefined;
     try {
       const errBody: unknown = await response.json();
-      if (
-        typeof errBody === 'object' &&
-        errBody !== null &&
-        'message' in errBody &&
-        typeof errBody.message === 'string'
-      ) {
-        message = errBody.message;
+      if (typeof errBody === 'object' && errBody !== null) {
+        if ('message' in errBody && typeof errBody.message === 'string') {
+          message = errBody.message;
+        }
+        if ('code' in errBody && typeof errBody.code === 'string') {
+          code = errBody.code;
+        }
       }
     } catch {
       // Fallback
     }
-    throw new Error(message);
+    throw new CopilotHttpError(response.status, message, code);
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (contentType.includes('text/html')) {
+    throw new CopilotHttpError(502, 'Unexpected HTML response from Copilot stream endpoint');
   }
 
   if (!response.body) {
