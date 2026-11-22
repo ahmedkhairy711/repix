@@ -95,7 +95,11 @@ export class CopilotOrchestratorService {
     input: StartCopilotRunInput,
     requestOrigin?: string,
   ): AsyncIterable<CopilotSseEvent> {
-    const ctx = await this.identityService.verifyContext({ ...input, requestOrigin });
+    const ctx = await this.identityService.verifyContext({
+      ...input,
+      requestOrigin,
+      allowBrowserSessionFallback: true,
+    });
     const locale = input.locale ?? 'ar';
 
     const session = await resolveOrCreateCopilotSession(
@@ -208,6 +212,19 @@ export class CopilotOrchestratorService {
           runId,
           locale,
           call: firstCall,
+          workingMessages,
+        });
+        return;
+      }
+
+      if (firstCall.name === BUILTIN_FORM_FILL_TOOL_SLUG) {
+        // oxlint-disable-next-line eslint/no-await-in-loop
+        yield await handleFormFillToolStep({
+          prisma: this.prisma,
+          runId,
+          locale,
+          call: firstCall,
+          pageContext,
           workingMessages,
         });
         return;
@@ -375,7 +392,11 @@ export class CopilotOrchestratorService {
     input: ConfirmActionExecutionInput,
     requestOrigin?: string,
   ): Promise<CopilotSseEvent> {
-    const ctx = await this.identityService.verifyContext({ ...input, requestOrigin });
+    const ctx = await this.identityService.verifyContext({
+      ...input,
+      requestOrigin,
+      allowBrowserSessionFallback: true,
+    });
     return runConfirmExecution(this.executionDeps, ctx, executionId, input);
   }
 
@@ -384,7 +405,11 @@ export class CopilotOrchestratorService {
     input: SubmitLocalFetchResultInput,
     requestOrigin?: string,
   ): Promise<CopilotSseEvent> {
-    const ctx = await this.identityService.verifyContext({ ...input, requestOrigin });
+    const ctx = await this.identityService.verifyContext({
+      ...input,
+      requestOrigin,
+      allowBrowserSessionFallback: true,
+    });
     const outcome = await processLocalFetchSubmission(this.prisma, ctx, executionId, input);
     if (outcome.kind === 'resume_planner') {
       let finalEvent: CopilotSseEvent | null = null;
