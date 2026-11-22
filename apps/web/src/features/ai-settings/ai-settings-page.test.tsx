@@ -235,27 +235,32 @@ describe('AiSettingsPage', () => {
       ...config,
       mode: AiConfigMode.ByoKey,
       provider: AiProviderId.OpenAiCompatible,
-      model: 'llama-3.3-70b-versatile',
+      model: 'openai/gpt-oss-120b',
       baseUrl: 'https://api.groq.com/openai/v1',
+      hasApiKey: true,
+      apiKeyHint: '1234',
       version: 2,
     });
 
     const user = userEvent.setup();
     renderPage(TenantRole.Owner);
 
+    await user.click(await screen.findByRole('tab', { name: /Bring Your Own Key/i }));
     const providerSelect = await screen.findByLabelText(/AI Provider/i);
     await user.click(providerSelect);
     await user.click(screen.getByRole('option', { name: /Open-Source \/ Custom/i }));
 
-    await user.click(screen.getByRole('button', { name: /Groq \(Llama 3.3 70B\)/i }));
+    await user.click(screen.getByRole('button', { name: /Groq Free \(GPT-OSS 120B\)/i }));
 
     expect(screen.getByPlaceholderText('https://api.groq.com/openai/v1')).toHaveValue(
       'https://api.groq.com/openai/v1',
     );
-    expect(screen.getByPlaceholderText('llama-3.3-70b-versatile')).toHaveValue(
-      'llama-3.3-70b-versatile',
-    );
+    expect(screen.getByPlaceholderText('openai/gpt-oss-120b')).toHaveValue('openai/gpt-oss-120b');
 
+    await user.type(
+      screen.getByPlaceholderText(/Paste your provider API key/i),
+      'gsk_test_key_123456',
+    );
     await user.click(screen.getByRole('button', { name: /Save settings/i }));
 
     await waitFor(() => {
@@ -264,8 +269,9 @@ describe('AiSettingsPage', () => {
         expect.objectContaining({
           mode: AiConfigMode.ByoKey,
           provider: AiProviderId.OpenAiCompatible,
-          model: 'llama-3.3-70b-versatile',
+          model: 'openai/gpt-oss-120b',
           baseUrl: 'https://api.groq.com/openai/v1',
+          apiKey: 'gsk_test_key_123456',
         }),
       );
     });

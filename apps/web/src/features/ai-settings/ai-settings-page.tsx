@@ -14,7 +14,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { AiUsageCard } from './ai-usage-card';
-import { AI_PROVIDER_LABELS, OPEN_SOURCE_AI_PRESETS, useAiSettings } from './use-ai-settings';
+import { OpenSourcePresetPanel } from './open-source-preset-panel';
+import { AI_PROVIDER_LABELS, useAiSettings } from './use-ai-settings';
 
 export function AiSettingsPage(): ReactElement {
   const { session } = useAuth();
@@ -168,6 +169,9 @@ export function AiSettingsPage(): ReactElement {
                   { value: AiConfigMode.ByoKey, label: t('aiModeByoKey') },
                 ]}
               />
+              {state.mode === AiConfigMode.Managed ? (
+                <p className="text-xs text-muted-foreground">{t('aiManagedReadyHint')}</p>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -194,13 +198,15 @@ export function AiSettingsPage(): ReactElement {
                 label={t('aiModelLabel')}
                 errorKey={null}
                 hint={
-                  state.provider === AiProviderId.OpenAiCompatible
+                  state.provider === AiProviderId.OpenAiCompatible &&
+                  state.mode === AiConfigMode.ByoKey
                     ? t('aiModelCustomHint')
                     : undefined
                 }
                 required
               >
-                {state.provider === AiProviderId.OpenAiCompatible ? (
+                {state.provider === AiProviderId.OpenAiCompatible &&
+                state.mode === AiConfigMode.ByoKey ? (
                   <Input
                     id={modelId}
                     dir="ltr"
@@ -210,7 +216,7 @@ export function AiSettingsPage(): ReactElement {
                       state.setSaveSuccess(false);
                       state.setTestResult(null);
                     }}
-                    placeholder="llama-3.3-70b-versatile"
+                    placeholder="openai/gpt-oss-120b"
                   />
                 ) : (
                   <Listbox
@@ -225,56 +231,36 @@ export function AiSettingsPage(): ReactElement {
                     options={state.modelsForProvider.map((entry) => ({
                       value: entry.model,
                       label: entry.displayName,
-                      description: `$${entry.inputUsdPerMillion} / $${entry.outputUsdPerMillion} per 1M`,
+                      description:
+                        entry.inputUsdPerMillion === 0 && entry.outputUsdPerMillion === 0
+                          ? 'Free / $0'
+                          : `$${entry.inputUsdPerMillion} / $${entry.outputUsdPerMillion} per 1M`,
                     }))}
                   />
                 )}
               </FormField>
             </div>
 
-            {state.provider === AiProviderId.OpenAiCompatible ? (
-              <div className="space-y-3 rounded-md border border-border/80 bg-muted/25 p-4">
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-semibold text-muted-foreground">
-                    {t('aiPresetsLabel')}
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {OPEN_SOURCE_AI_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => state.applyOpenSourcePreset(preset)}
-                        className="inline-flex cursor-pointer items-center rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-accent"
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {state.mode === AiConfigMode.ByoKey ? (
-                  <FormField
-                    id={baseUrlId}
-                    label={t('aiBaseUrlLabel')}
-                    errorKey={null}
-                    hint={t('aiBaseUrlHint')}
-                    required
-                  >
-                    <Input
-                      id={baseUrlId}
-                      dir="ltr"
-                      value={state.baseUrl}
-                      onChange={(event) => {
-                        state.setBaseUrl(event.target.value);
-                        state.setSaveSuccess(false);
-                        state.setTestResult(null);
-                        state.setFormErrorKey(null);
-                      }}
-                      placeholder={t('aiBaseUrlPlaceholder')}
-                    />
-                  </FormField>
-                ) : null}
-              </div>
+            {state.provider === AiProviderId.OpenAiCompatible &&
+            state.mode === AiConfigMode.ByoKey ? (
+              <OpenSourcePresetPanel
+                baseUrlId={baseUrlId}
+                baseUrl={state.baseUrl}
+                model={state.model}
+                baseUrlError={
+                  state.formErrorKey === 'aiErrorInvalidBaseUrl' ||
+                  state.formErrorKey === 'aiErrorBaseUrlProtocol'
+                    ? t(state.formErrorKey)
+                    : null
+                }
+                onBaseUrlChange={(nextVal) => {
+                  state.setBaseUrl(nextVal);
+                  state.setSaveSuccess(false);
+                  state.setTestResult(null);
+                  state.setFormErrorKey(null);
+                }}
+                onApplyPreset={state.applyOpenSourcePreset}
+              />
             ) : null}
 
             {state.mode === AiConfigMode.ByoKey ? (
@@ -304,7 +290,7 @@ export function AiSettingsPage(): ReactElement {
                   <Input
                     id={apiKeyId}
                     type="password"
-                    dir="ltr"
+                    dir={state.apiKeyInput ? 'ltr' : undefined}
                     autoComplete="off"
                     value={state.apiKeyInput}
                     onChange={(event) => {

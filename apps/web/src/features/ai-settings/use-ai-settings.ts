@@ -33,10 +33,16 @@ export interface OpenSourceAiPreset {
 
 export const OPEN_SOURCE_AI_PRESETS: readonly OpenSourceAiPreset[] = [
   {
-    id: 'groq',
-    label: 'Groq (Llama 3.3 70B)',
+    id: 'groq-120b',
+    label: 'Groq Free (GPT-OSS 120B)',
     baseUrl: 'https://api.groq.com/openai/v1',
-    model: 'llama-3.3-70b-versatile',
+    model: 'openai/gpt-oss-120b',
+  },
+  {
+    id: 'groq-20b',
+    label: 'Groq Ultra-Fast (GPT-OSS 20B)',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'openai/gpt-oss-20b',
   },
   {
     id: 'openrouter',
@@ -57,6 +63,20 @@ export const OPEN_SOURCE_AI_PRESETS: readonly OpenSourceAiPreset[] = [
     model: 'qwen2.5:14b',
   },
 ];
+
+function isHostedOpenSourceEndpoint(url: string): boolean {
+  const lower = url.toLowerCase();
+  return (
+    lower.includes('api.groq.com') ||
+    lower.includes('openrouter.ai') ||
+    lower.includes('api.deepseek.com') ||
+    lower.includes('api.together.xyz')
+  );
+}
+
+function isValidHttpUrl(url: string): boolean {
+  return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(url);
+}
 
 function mapSaveErrorKey(error: unknown): MessageKey {
   if (error instanceof ApiClientError) {
@@ -191,14 +211,15 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
       if (firstModel) {
         setModel(firstModel.model);
       }
-      if (nextProvider === AiProviderId.OpenAiCompatible) {
-        setMode(AiConfigMode.ByoKey);
-        if (!baseUrl) {
-          setBaseUrl(OPEN_SOURCE_AI_PRESETS[0]?.baseUrl ?? '');
-        }
+      if (
+        nextProvider === AiProviderId.OpenAiCompatible &&
+        mode === AiConfigMode.ByoKey &&
+        !baseUrl
+      ) {
+        setBaseUrl(OPEN_SOURCE_AI_PRESETS[0]?.baseUrl ?? '');
       }
     },
-    [baseUrl, catalog],
+    [baseUrl, catalog, mode],
   );
 
   const applyOpenSourcePreset = useCallback((preset: OpenSourceAiPreset): void => {
@@ -224,8 +245,23 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
     const trimmedKey = apiKeyInput.trim();
     const trimmedBaseUrl = baseUrl.trim();
     const isCustomProvider = provider === AiProviderId.OpenAiCompatible;
-    if (isCustomProvider && mode === AiConfigMode.ByoKey && trimmedBaseUrl.length === 0) {
-      setFormErrorKey('aiErrorInvalidBaseUrl');
+    if (isCustomProvider && mode === AiConfigMode.ByoKey) {
+      if (trimmedBaseUrl.length === 0) {
+        setFormErrorKey('aiErrorInvalidBaseUrl');
+        return;
+      }
+      if (!isValidHttpUrl(trimmedBaseUrl)) {
+        setFormErrorKey('aiErrorBaseUrlProtocol');
+        return;
+      }
+    }
+    const requiresHostedKey =
+      isCustomProvider &&
+      mode === AiConfigMode.ByoKey &&
+      isHostedOpenSourceEndpoint(trimmedBaseUrl) &&
+      (!savedConfig.hasApiKey || savedConfig.provider !== provider);
+    if (requiresHostedKey && trimmedKey.length < AI_API_KEY_MIN_LENGTH) {
+      setFormErrorKey('aiErrorCloudKeyRequired');
       return;
     }
     const needsKey =

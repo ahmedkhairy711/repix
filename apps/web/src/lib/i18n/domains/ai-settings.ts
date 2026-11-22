@@ -75,6 +75,18 @@ export const aiSettingsEn = {
   aiHybridSolverBannerTitle: 'Built-in Tier 0 Deterministic Solver Active',
   aiHybridSolverBannerDesc:
     'Greetings, approved service/price lists, policies, contact/branch lookups, and direct FAQs are answered instantly at $0 token cost — your AI provider is only called for open-ended questions.',
+  aiManagedReadyHint:
+    'Managed by Repix — no API key needed. Includes free open-source models and automatic failover.',
+  aiOpenSourceGuideSummary: 'How to connect a free Groq or Open-Source model in 60 seconds',
+  aiOpenSourceGuideStep1:
+    'Pick a preset above (we recommend "Groq Free — GPT-OSS 120B" for fast Arabic + CRM tool calling).',
+  aiOpenSourceGuideStep2:
+    'Create a free API key at console.groq.com/keys (starts with gsk_) and paste it below.',
+  aiOpenSourceGuideStep3:
+    'Click "Test connection" to verify latency in milliseconds, then click "Save settings".',
+  aiErrorBaseUrlProtocol: 'Endpoint Base URL must start with https:// (or http:// in local dev).',
+  aiErrorCloudKeyRequired:
+    'This hosted endpoint (Groq / OpenRouter / DeepSeek) requires an API key.',
 } as const;
 
 export const aiSettingsAr: Record<keyof typeof aiSettingsEn, string> = {
@@ -151,4 +163,17 @@ export const aiSettingsAr: Record<keyof typeof aiSettingsEn, string> = {
   aiHybridSolverBannerTitle: 'المُحلّل الحتمي المدمج (Tier 0) مفعّل',
   aiHybridSolverBannerDesc:
     'التحيات وقوائم الخدمات والأسعار والسياسات وبيانات الفروع والأسئلة المباشرة يُرد عليها فوراً من قاعدة المعرفة المعتمدة بـ 0 توكن — ولا يتم استدعاء مزوّد الذكاء الاصطناعي إلا للأسئلة المركّبة.',
+  aiManagedReadyHint:
+    'مُدار بالكامل بواسطة Repix — لا تحتاج لأي مفتاح API. يشمل الموديلات المفتوحة المجانية للتجربة الفورية.',
+  aiOpenSourceGuideSummary: 'كيف تربط موديلاً مجانياً (Groq أو Open-Source) خلال 60 ثانية؟',
+  aiOpenSourceGuideStep1:
+    'اختر إعداداً جاهزاً من الأعلى (نرشّح "Groq مجاني — GPT-OSS 120B" لسرعته الفائقة في العربي وأكشنز الـ CRM).',
+  aiOpenSourceGuideStep2:
+    'أنشئ مفتاح API مجاني من console.groq.com/keys (يبدأ بـ gsk_) والصقه في خانة المفتاح بالأسفل.',
+  aiOpenSourceGuideStep3:
+    'اضغط "اختبار الاتصال" للتأكد من جاهزية الربط خلال أجزاء من الثانية، ثم اضغط "حفظ الإعدادات".',
+  aiErrorBaseUrlProtocol:
+    'يجب أن يبدأ رابط الخادم بـ https:// (أو http:// في بيئة التطوير المحلية).',
+  aiErrorCloudKeyRequired:
+    'هذا المزوّد السحابي (Groq / OpenRouter / DeepSeek) يتطلب إدخال مفتاح API.',
 };

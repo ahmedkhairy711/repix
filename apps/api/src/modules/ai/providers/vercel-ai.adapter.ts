@@ -395,7 +395,7 @@ export class VercelAiAdapter implements AiProviderPort {
     await this.generate({
       model,
       messages: [{ role: 'user', content: 'Reply with OK.' }],
-      maxOutputTokens: 8,
+      maxOutputTokens: 64,
       temperature: 0,
       timeoutMs,
     });
