@@ -106,6 +106,22 @@ export const aiSettingsEn = {
   aiProfileProReasoningTitle: 'Repix Pro — Advanced',
   aiProfileProReasoningDesc:
     'Flagship reasoning models (Claude / GPT-4.1) for complex multi-step workflows.',
+  aiStep1Title: '1. Operating mode',
+  aiStep2Title: '2. Engine & credentials',
+  aiStep3Title: '3. Monthly budget & controls',
+  aiByoKeyReadyHint:
+    'Connect your own provider account directly. Your key is encrypted with AES-256-GCM and never shown again.',
+  aiActiveEngineBadge: 'Active: {model}',
+  aiUnsavedChangesLabel: 'You have unsaved changes',
+  aiAllSavedLabel: 'All changes saved',
+  aiResetChangesButton: 'Reset',
+  aiShowKeyLabel: 'Show',
+  aiHideKeyLabel: 'Hide',
+  aiLimitPresetsLabel: 'Quick presets:',
+  aiErrorModelRequired: 'Enter a valid model ID without spaces (e.g. openai/gpt-oss-120b).',
+  aiErrorApiKeyTooShort: 'API key looks too short — make sure you copied the complete key.',
+  aiErrorApiKeySpaces: 'API key must not contain spaces.',
+  aiValidationFixFields: 'Please fix the highlighted fields below before continuing.',
 } as const;
 
 export const aiSettingsAr: Record<keyof typeof aiSettingsEn, string> = {
@@ -214,4 +230,20 @@ export const aiSettingsAr: Record<keyof typeof aiSettingsEn, string> = {
   aiProfileProReasoningTitle: 'Repix Pro — دقة متقدمة',
   aiProfileProReasoningDesc:
     'أقوى موديلات التحليل (Claude / GPT-4.1) للعمليات المركّبة متعددة الخطوات.',
+  aiStep1Title: '١. طريقة التشغيل',
+  aiStep2Title: '٢. اختيار المحرّك والمفاتيح',
+  aiStep3Title: '٣. الميزانية والحد الشهري',
+  aiByoKeyReadyHint:
+    'اربط حساب مزوّد الذكاء الاصطناعي الخاص بك مباشرةً. يُحفظ المفتاح مشفّراً بـ AES-256-GCM ولا يظهر مرة أخرى.',
+  aiActiveEngineBadge: 'المفعّل حالياً: {model}',
+  aiUnsavedChangesLabel: 'لديك تعديلات غير محفوظة',
+  aiAllSavedLabel: 'كل الإعدادات محفوظة',
+  aiResetChangesButton: 'تراجع',
+  aiShowKeyLabel: 'إظهار',
+  aiHideKeyLabel: 'إخفاء',
+  aiLimitPresetsLabel: 'قيم جاهزة:',
+  aiErrorModelRequired: 'أدخل اسم موديل صحيح بدون مسافات (مثال: openai/gpt-oss-120b).',
+  aiErrorApiKeyTooShort: 'مفتاح الـ API قصير جداً — تأكد من نسخه بالكامل.',
+  aiErrorApiKeySpaces: 'مفتاح الـ API يجب ألا يحتوي على مسافات.',
+  aiValidationFixFields: 'يرجى تصحيح الحقول المحددة بالأسفل قبل المتابعة.',
 };

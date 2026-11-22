@@ -1,22 +1,26 @@
-import { AiConfigMode, AiProviderId, TenantRole } from '@repix/contracts';
+import { AiConfigMode, TenantRole } from '@repix/contracts';
 import { useId, type ReactElement } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { FormField } from '@/components/ui/form-field';
-import { BoltIcon, CpuBoltIcon, RestartIcon, ShieldUserIcon } from '@/components/ui/icons';
-import { Input } from '@/components/ui/input';
-import { Listbox } from '@/components/ui/listbox';
+import {
+  BoltIcon,
+  CheckCircleIcon,
+  CpuBoltIcon,
+  RestartIcon,
+  ShieldUserIcon,
+} from '@/components/ui/icons';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/features/auth/auth-provider';
 import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
 import { useLocale } from '@/lib/i18n/locale-provider';
+import { AiBudgetFields, AiByoEngineFields } from './ai-settings-form-fields';
+import { AiSettingsSkeleton } from './ai-settings-skeleton';
 import { AiUsageCard } from './ai-usage-card';
 import { ManagedProfileSelector } from './managed-profile-selector';
-import { OpenSourcePresetPanel } from './open-source-preset-panel';
 import { AI_PROVIDER_LABELS, useAiSettings } from './use-ai-settings';
 
 export function AiSettingsPage(): ReactElement {
@@ -35,17 +39,12 @@ export function AiSettingsPage(): ReactElement {
   const state = useAiSettings(workspace?.id ?? null, canEdit);
 
   if (state.loading) {
-    return (
-      <div className="flex min-h-64 items-center justify-center gap-3">
-        <Spinner />
-        <span className="text-sm text-muted-foreground">{t('aiLoading')}</span>
-      </div>
-    );
+    return <AiSettingsSkeleton />;
   }
 
   if (state.loadError || !state.catalog || !state.savedConfig || !state.usage) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
+      <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
         <Alert variant="error">{state.loadError ?? t('aiErrorLoadFailed')}</Alert>
         <Button type="button" variant="outline" onClick={state.triggerReload}>
           <RestartIcon aria-hidden="true" className="size-4" />
@@ -67,30 +66,23 @@ export function AiSettingsPage(): ReactElement {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('aiSettingsSubtitle')}</p>
         </div>
-        {!canEdit ? (
-          <Badge variant="outline">
-            <ShieldUserIcon aria-hidden="true" className="size-3.5" />
-            <span>{t('aiReadOnlyBadge')}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="primary" className="max-w-full">
+            <CheckCircleIcon aria-hidden="true" className="size-3.5 shrink-0" />
+            <span className="truncate">
+              {t('aiActiveEngineBadge').replace('{model}', savedConfig.model)}
+            </span>
           </Badge>
-        ) : null}
+          {!canEdit ? (
+            <Badge variant="outline">
+              <ShieldUserIcon aria-hidden="true" className="size-3.5" />
+              <span>{t('aiReadOnlyBadge')}</span>
+            </Badge>
+          ) : null}
+        </div>
       </header>
 
-      <AiUsageCard usage={usage} />
-
-      <Card className="border-primary/25 bg-primary/5 p-4">
-        <div className="flex items-start gap-3">
-          <BoltIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
-          <div className="space-y-1">
-            <h2 className="text-sm font-semibold text-foreground">
-              {t('aiHybridSolverBannerTitle')}
-            </h2>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t('aiHybridSolverBannerDesc')}
-            </p>
-          </div>
-        </div>
-      </Card>
-
+      {/* Primary Configuration Card (3 clear visual steps) */}
       <Card className="p-6">
         <CardHeader className="p-0">
           <CardTitle className="text-base">{t('aiProviderConfigTitle')}</CardTitle>
@@ -133,7 +125,7 @@ export function AiSettingsPage(): ReactElement {
             ) : null}
           </dl>
         ) : (
-          <form onSubmit={state.handleSubmit} className="mt-5 space-y-5">
+          <form onSubmit={state.handleSubmit} noValidate className="mt-5 space-y-6">
             {state.formErrorKey ? (
               <Alert variant="error">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -163,8 +155,11 @@ export function AiSettingsPage(): ReactElement {
               </Alert>
             ) : null}
 
-            <div className="space-y-2">
-              <span className="block text-sm font-medium text-foreground">{t('aiModeLabel')}</span>
+            {/* Step 1: Operating Mode */}
+            <section className="space-y-2.5" aria-label={t('aiStep1Title')}>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t('aiStep1Title')}
+              </h2>
               <SegmentedTabs
                 label={t('aiModeLabel')}
                 value={state.mode}
@@ -174,220 +169,147 @@ export function AiSettingsPage(): ReactElement {
                   { value: AiConfigMode.ByoKey, label: t('aiModeByoKey') },
                 ]}
               />
-              {state.mode === AiConfigMode.Managed ? (
-                <p className="text-xs text-muted-foreground">{t('aiManagedReadyHint')}</p>
-              ) : null}
-            </div>
+              <p className="text-xs text-muted-foreground">
+                {state.mode === AiConfigMode.Managed
+                  ? t('aiManagedReadyHint')
+                  : t('aiByoKeyReadyHint')}
+              </p>
+            </section>
 
-            {state.mode === AiConfigMode.Managed && state.catalog.managedProfiles.length > 0 ? (
-              <ManagedProfileSelector
-                profiles={state.catalog.managedProfiles}
-                selectedProvider={state.provider}
-                selectedModel={state.model}
-                onSelect={state.applyManagedProfile}
-              />
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <FormField id={providerId} label={t('aiProviderLabel')} errorKey={null} required>
-                  <Listbox
-                    id={providerId}
-                    aria-label={t('aiProviderLabel')}
-                    value={state.provider}
-                    onChange={state.handleProviderChange}
-                    options={[
-                      { value: AiProviderId.Gemini, label: AI_PROVIDER_LABELS.gemini },
-                      { value: AiProviderId.OpenAi, label: AI_PROVIDER_LABELS.openai },
-                      { value: AiProviderId.Anthropic, label: AI_PROVIDER_LABELS.anthropic },
-                      {
-                        value: AiProviderId.OpenAiCompatible,
-                        label: AI_PROVIDER_LABELS.openai_compatible,
-                      },
-                    ]}
-                  />
-                </FormField>
-
-                <FormField
-                  id={modelId}
-                  label={t('aiModelLabel')}
-                  errorKey={null}
-                  hint={
-                    state.provider === AiProviderId.OpenAiCompatible &&
-                    state.mode === AiConfigMode.ByoKey
-                      ? t('aiModelCustomHint')
-                      : undefined
-                  }
-                  required
-                >
-                  {state.provider === AiProviderId.OpenAiCompatible &&
-                  state.mode === AiConfigMode.ByoKey ? (
-                    <Input
-                      id={modelId}
-                      dir="ltr"
-                      value={state.model}
-                      onChange={(event) => {
-                        state.setModel(event.target.value);
-                        state.setSaveSuccess(false);
-                        state.setTestResult(null);
-                      }}
-                      placeholder="openai/gpt-oss-120b"
-                    />
-                  ) : (
-                    <Listbox
-                      id={modelId}
-                      aria-label={t('aiModelLabel')}
-                      value={state.model}
-                      onChange={(nextModel) => {
-                        state.setModel(nextModel);
-                        state.setSaveSuccess(false);
-                        state.setTestResult(null);
-                      }}
-                      options={state.modelsForProvider.map((entry) => ({
-                        value: entry.model,
-                        label: entry.displayName,
-                        description:
-                          entry.inputUsdPerMillion === 0 && entry.outputUsdPerMillion === 0
-                            ? 'Free / $0'
-                            : `$${entry.inputUsdPerMillion} / $${entry.outputUsdPerMillion} per 1M`,
-                      }))}
-                    />
-                  )}
-                </FormField>
-              </div>
-            )}
-
-            {state.provider === AiProviderId.OpenAiCompatible &&
-            state.mode === AiConfigMode.ByoKey ? (
-              <OpenSourcePresetPanel
-                baseUrlId={baseUrlId}
-                baseUrl={state.baseUrl}
-                model={state.model}
-                baseUrlError={
-                  state.formErrorKey === 'aiErrorInvalidBaseUrl' ||
-                  state.formErrorKey === 'aiErrorBaseUrlProtocol'
-                    ? t(state.formErrorKey)
-                    : null
-                }
-                onBaseUrlChange={(nextVal) => {
-                  state.setBaseUrl(nextVal);
-                  state.setSaveSuccess(false);
-                  state.setTestResult(null);
-                  state.setFormErrorKey(null);
-                }}
-                onApplyPreset={state.applyOpenSourcePreset}
-              />
-            ) : null}
-
-            {state.mode === AiConfigMode.ByoKey ? (
-              <FormField
-                id={apiKeyId}
-                label={t('aiApiKeyLabel')}
-                errorKey={null}
-                hint={
-                  state.provider === AiProviderId.OpenAiCompatible
-                    ? t('aiApiKeyOptionalHint')
-                    : t('aiApiKeyHint')
-                }
-                required={
-                  state.provider !== AiProviderId.OpenAiCompatible &&
-                  (!savedConfig.hasApiKey || savedConfig.provider !== state.provider)
-                }
-              >
-                <div className="space-y-2">
-                  {savedConfig.hasApiKey && savedConfig.provider === state.provider ? (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Badge variant="success">{t('aiApiKeySavedBadge')}</Badge>
-                      <span dir="ltr" className="font-mono">
-                        ••••{savedConfig.apiKeyHint ?? ''}
-                      </span>
-                    </div>
-                  ) : null}
-                  <Input
-                    id={apiKeyId}
-                    type="password"
-                    dir={state.apiKeyInput ? 'ltr' : undefined}
-                    autoComplete="off"
-                    value={state.apiKeyInput}
-                    onChange={(event) => {
-                      state.setApiKeyInput(event.target.value);
-                      state.setSaveSuccess(false);
-                      state.setFormErrorKey(null);
-                    }}
-                    placeholder={
-                      savedConfig.hasApiKey && savedConfig.provider === state.provider
-                        ? t('aiApiKeyRotatePlaceholder')
-                        : t('aiApiKeyNewPlaceholder')
-                    }
-                  />
-                </div>
-              </FormField>
-            ) : null}
-
-            <FormField
-              id={limitId}
-              label={t('aiMonthlyLimitLabel')}
-              errorKey={null}
-              hint={t('aiMonthlyLimitHint').replace('{max}', state.maxLimit.toLocaleString())}
-              required
+            {/* Step 2: Engine & Credentials */}
+            <section
+              className="space-y-3 border-t border-border/70 pt-5"
+              aria-label={t('aiStep2Title')}
             >
-              <Input
-                id={limitId}
-                type="number"
-                dir="ltr"
-                min={1}
-                max={state.maxLimit}
-                value={state.monthlyLimitInput}
-                onChange={(event) => {
-                  state.setMonthlyLimitInput(event.target.value);
-                  state.setSaveSuccess(false);
-                  state.setFormErrorKey(null);
-                }}
-              />
-            </FormField>
-
-            {MESSAGING_CHANNELS_ENABLED ? (
-              <div className="flex items-start justify-between gap-4 rounded-sm border border-border bg-muted/30 p-4">
-                <div className="space-y-1">
-                  <label
-                    htmlFor={autoReplyId}
-                    className="block cursor-pointer text-sm font-medium text-foreground"
-                  >
-                    {t('aiAutoReplyLabel')}
-                  </label>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {t('aiAutoReplyDesc')}
-                  </p>
-                </div>
-                <input
-                  id={autoReplyId}
-                  type="checkbox"
-                  checked={state.autoReplyEnabled}
-                  onChange={(event) => {
-                    state.setAutoReplyEnabled(event.target.checked);
-                    state.setSaveSuccess(false);
-                    state.setFormErrorKey(null);
-                  }}
-                  className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t('aiStep2Title')}
+              </h2>
+              {state.mode === AiConfigMode.Managed && state.catalog.managedProfiles.length > 0 ? (
+                <ManagedProfileSelector
+                  profiles={state.catalog.managedProfiles}
+                  selectedProvider={state.provider}
+                  selectedModel={state.model}
+                  onSelect={state.applyManagedProfile}
                 />
-              </div>
-            ) : null}
+              ) : (
+                <AiByoEngineFields
+                  providerId={providerId}
+                  modelId={modelId}
+                  baseUrlId={baseUrlId}
+                  apiKeyId={apiKeyId}
+                  mode={state.mode}
+                  provider={state.provider}
+                  model={state.model}
+                  baseUrl={state.baseUrl}
+                  apiKeyInput={state.apiKeyInput}
+                  savedConfig={savedConfig}
+                  modelsForProvider={state.modelsForProvider}
+                  fieldErrors={state.fieldErrors}
+                  onProviderChange={state.handleProviderChange}
+                  onModelChange={(next) => {
+                    state.setModel(next);
+                    state.setSaveSuccess(false);
+                    state.setTestResult(null);
+                    state.clearFieldError('model');
+                  }}
+                  onBaseUrlChange={(next) => {
+                    state.setBaseUrl(next);
+                    state.setSaveSuccess(false);
+                    state.setTestResult(null);
+                    state.clearFieldError('baseUrl');
+                  }}
+                  onApiKeyChange={(next) => {
+                    state.setApiKeyInput(next);
+                    state.setSaveSuccess(false);
+                    state.clearFieldError('apiKey');
+                  }}
+                  onApplyPreset={state.applyOpenSourcePreset}
+                />
+              )}
+            </section>
 
-            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={state.testing || state.saving}
-                onClick={() => void state.handleTestConnection()}
-              >
-                {state.testing ? <Spinner /> : <BoltIcon aria-hidden="true" className="size-4" />}
-                <span>{t('aiTestConnectionButton')}</span>
-              </Button>
-              <Button type="submit" disabled={state.saving || state.testing}>
-                {state.saving ? <Spinner /> : null}
-                <span>{t('aiSaveConfigButton')}</span>
-              </Button>
+            {/* Step 3: Monthly Budget & Controls */}
+            <section
+              className="space-y-3 border-t border-border/70 pt-5"
+              aria-label={t('aiStep3Title')}
+            >
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t('aiStep3Title')}
+              </h2>
+              <AiBudgetFields
+                limitId={limitId}
+                autoReplyId={autoReplyId}
+                monthlyLimitInput={state.monthlyLimitInput}
+                maxLimit={state.maxLimit}
+                autoReplyEnabled={state.autoReplyEnabled}
+                fieldErrors={state.fieldErrors}
+                onMonthlyLimitChange={(next) => {
+                  state.setMonthlyLimitInput(next);
+                  state.setSaveSuccess(false);
+                }}
+                onAutoReplyChange={(next) => {
+                  state.setAutoReplyEnabled(next);
+                  state.setSaveSuccess(false);
+                }}
+                onClearError={state.clearFieldError}
+              />
+            </section>
+
+            {/* Sticky-feeling Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
+              <div className="flex items-center gap-2 text-xs">
+                {state.hasUnsavedChanges ? (
+                  <>
+                    <Badge variant="warning">{t('aiUnsavedChangesLabel')}</Badge>
+                    <button
+                      type="button"
+                      onClick={state.resetChanges}
+                      disabled={state.saving || state.testing}
+                      className="cursor-pointer font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+                    >
+                      {t('aiResetChangesButton')}
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">{t('aiAllSavedLabel')}</span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={state.testing || state.saving}
+                  onClick={() => void state.handleTestConnection()}
+                >
+                  {state.testing ? <Spinner /> : <BoltIcon aria-hidden="true" className="size-4" />}
+                  <span>{t('aiTestConnectionButton')}</span>
+                </Button>
+                <Button type="submit" disabled={state.saving || state.testing}>
+                  {state.saving ? <Spinner /> : null}
+                  <span>{t('aiSaveConfigButton')}</span>
+                </Button>
+              </div>
             </div>
           </form>
         )}
+      </Card>
+
+      {/* Secondary Section: Monthly Usage & Built-in Zero-Cost Solver */}
+      <AiUsageCard usage={usage} />
+
+      <Card className="border-primary/25 bg-primary/5 p-4">
+        <div className="flex items-start gap-3">
+          <BoltIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-foreground">
+              {t('aiHybridSolverBannerTitle')}
+            </h2>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('aiHybridSolverBannerDesc')}
+            </p>
+          </div>
+        </div>
       </Card>
 
       <ConfirmDialog
