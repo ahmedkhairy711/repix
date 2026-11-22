@@ -7,6 +7,8 @@ import { actionStudioApi } from './action-studio-api';
 export function useActionStudioData(workspaceId: string | null) {
   const { t } = useLocale();
   const [loading, setLoading] = useState(true);
+  const [loadedActionsSystemId, setLoadedActionsSystemId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -43,9 +45,29 @@ export function useActionStudioData(workspaceId: string | null) {
     );
   }, []);
 
+  const triggerReload = useCallback((): void => {
+    if (!workspaceId) {
+      return;
+    }
+    const wsId = workspaceId;
+    setLoading(true);
+    setLoadError(null);
+    setErrorMsg(null);
+    void (async () => {
+      try {
+        await reloadWorkspaceData(wsId);
+      } catch (err: unknown) {
+        setLoadError(err instanceof Error ? err.message : t('copilotStudioLoadError'));
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [reloadWorkspaceData, t, workspaceId]);
+
   const reloadActions = useCallback(async (wsId: string, systemId: string): Promise<void> => {
     const nextActions = await actionStudioApi.listActions(wsId, systemId);
     setActions(nextActions);
+    setLoadedActionsSystemId(systemId);
     setSelectedActionId((prev) =>
       nextActions.some((a) => a.id === prev) ? prev : (nextActions[0]?.id ?? ''),
     );
@@ -72,12 +94,13 @@ export function useActionStudioData(workspaceId: string | null) {
           setSystems(nextSystems);
           setApprovals(nextApprovals);
           setSelectedSystemId(nextSystems[0]?.id ?? '');
+          setLoadError(null);
           setErrorMsg(null);
           setLoading(false);
         }
       } catch (err: unknown) {
         if (!controller.signal.aborted) {
-          setErrorMsg(err instanceof Error ? err.message : t('copilotStudioLoadError'));
+          setLoadError(err instanceof Error ? err.message : t('copilotStudioLoadError'));
           setLoading(false);
         }
       }
@@ -99,14 +122,19 @@ export function useActionStudioData(workspaceId: string | null) {
         if (!controller.signal.aborted) {
           setActions(nextActions);
           setSelectedActionId(nextActions[0]?.id ?? '');
+          setLoadedActionsSystemId(systemId);
         }
       } catch {
-        // Keep previous state on abort/error
+        if (!controller.signal.aborted) {
+          setLoadedActionsSystemId(systemId);
+        }
       }
     }
     void run();
     return () => controller.abort();
   }, [workspaceId, selectedSystem]);
+
+  const loadingActions = Boolean(selectedSystem && loadedActionsSystemId !== selectedSystem.id);
 
   const copyToClipboard = useCallback(
     async (value: string): Promise<void> => {
@@ -122,6 +150,8 @@ export function useActionStudioData(workspaceId: string | null) {
 
   return {
     loading,
+    loadingActions,
+    loadError,
     errorMsg,
     successMsg,
     setErrorMsg,
@@ -136,6 +166,7 @@ export function useActionStudioData(workspaceId: string | null) {
     setSelectedActionId,
     approvals,
     pendingApprovalsCount,
+    triggerReload,
     reloadWorkspaceData,
     reloadActions,
     reloadApprovals,
