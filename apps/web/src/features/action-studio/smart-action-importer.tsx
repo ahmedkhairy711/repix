@@ -15,6 +15,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { ActionImportPreviewTable } from './action-import-preview-table';
 import { actionStudioApi } from './action-studio-api';
+import { ChromeExtensionDownloadCard } from './chrome-extension-download-card';
 
 interface SmartActionImporterProps {
   workspaceId: string;
@@ -213,6 +214,8 @@ export function SmartActionImporter({
             : 'Paste a Chrome DevTools cURL command, fetch a Swagger URL, or upload an OpenAPI, Postman, or HAR file with safe preview before saving.'}
         </CardDescription>
       </CardHeader>
+
+      <ChromeExtensionDownloadCard compact />
 
       <SegmentedTabs<ImporterTab>
         label={isAr ? 'مصدر الاستيراد' : 'Discovery source'}

@@ -122,7 +122,12 @@ describe('ActionStudioPage (018-embedded-copilot-widget)', () => {
     expect(await screen.findByText('Laravel CRM Staging')).toBeInTheDocument();
     expect(screen.getByText('pk_live_laravel_123')).toBeInTheDocument();
 
-    // Dual-Persona Guide: Non-Technical 3-step accordion & AnimatedButton copy actions are present
+    // Dual-Persona Guide: Non-Technical 3-step accordion, Chrome Extension download link, & copy actions are present
+    expect(
+      screen.getByRole('link', {
+        name: /Download Extension \(\.zip\)|تحميل إضافة Chrome \(\.zip\)/i,
+      }),
+    ).toHaveAttribute('href', '/downloads/repix-chrome-extension.zip');
     expect(
       screen.getByRole('button', {
         name: /Copy Ready Message for Your Developer|نسخ رسالة جاهزة لإرسالها للمطور/i,

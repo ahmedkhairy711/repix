@@ -12,6 +12,7 @@ import {
   UserHandUpIcon,
 } from '@/components/ui/icons';
 import { useLocale } from '@/lib/i18n/locale-provider';
+import { ChromeExtensionDownloadCard } from './chrome-extension-download-card';
 
 interface NonTechSetupGuideProps {
   system: ExternalSystemDto;
@@ -110,10 +111,13 @@ export function NonTechSetupGuide({
               </p>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {isAr
-                  ? 'تُفعّل للموظفين عبر البريد المؤسسي بدون الحاجة لتعديل كود النظام الأصلي.'
-                  : 'Deploy centrally via Google Workspace / Intune with zero changes to CRM code.'}
+                  ? 'حمّلها لتشغيل المساعد داخل أي نظام بدون تعديل الكود أو لتسجيل الأفعال تلقائياً.'
+                  : 'Download to run Copilot on any CRM with zero code changes or record actions automatically.'}
               </p>
             </div>
+          </div>
+          <div className="mt-3">
+            <ChromeExtensionDownloadCard compact onCopy={onCopy} />
           </div>
         </AnimatedAccordionItem>
 
