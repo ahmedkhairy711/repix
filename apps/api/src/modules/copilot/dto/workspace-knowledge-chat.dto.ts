@@ -6,6 +6,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -29,6 +30,11 @@ export class WorkspaceKnowledgeChatDto {
   @MinLength(1)
   @MaxLength(1500)
   message!: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  threadId?: string;
 
   @ApiPropertyOptional({ enum: ['ar', 'en'] })
   @IsOptional()

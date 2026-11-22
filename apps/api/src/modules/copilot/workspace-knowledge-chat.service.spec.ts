@@ -18,6 +18,7 @@ import { AiExecutionService } from '../ai/ai-execution.service.js';
 import { AiExecutionError, type AiGenerateResult } from '../ai/ai-provider.port.js';
 import { KnowledgeSearchService } from '../knowledge/knowledge-search.service.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
+import { AssistantThreadsService } from './assistant-threads.service.js';
 import { WorkspaceKnowledgeChatService } from './workspace-knowledge-chat.service.js';
 
 const WORKSPACE: WorkspaceSummaryDto = {
@@ -86,6 +87,16 @@ async function buildService(overrides: {
       {
         provide: AiExecutionService,
         useValue: { generate },
+      },
+      {
+        provide: AssistantThreadsService,
+        useValue: {
+          ensureThread: vi.fn<() => Promise<{ id: string; title: string }>>().mockResolvedValue({
+            id: 'thread-1',
+            title: 'Test thread',
+          }),
+          persistTurn: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        },
       },
     ],
   }).compile();

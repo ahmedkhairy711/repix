@@ -160,6 +160,9 @@ export const copilotEn = {
   seedSampleSuccess: 'Added {count} approved sample entries. You can ask Repix AI right now!',
   seedSampleAlreadyReady: 'Your workspace already has approved knowledge ready to use.',
   seedSampleError: 'Could not add sample entries. Please try again.',
+  assistantThreadsHeading: 'Recent chats',
+  assistantThreadsEmpty: 'Your saved conversations will appear here.',
+  assistantDeleteThread: 'Delete conversation',
 } as const;
 
 export const copilotAr: Record<keyof typeof copilotEn, string> = {
@@ -322,4 +325,7 @@ export const copilotAr: Record<keyof typeof copilotEn, string> = {
   seedSampleSuccess: 'تمت إضافة {count} عناصر تجريبية معتمدة. يمكنك سؤال مساعد Repix الآن مباشرة!',
   seedSampleAlreadyReady: 'مساحة عملك تحتوي بالفعل على عناصر معتمدة جاهزة للاستخدام.',
   seedSampleError: 'تعذّر إضافة البيانات التجريبية. حاول مرة أخرى.',
+  assistantThreadsHeading: 'المحادثات السابقة',
+  assistantThreadsEmpty: 'ستظهر محادثاتك المحفوظة هنا تلقائياً.',
+  assistantDeleteThread: 'حذف المحادثة',
 };

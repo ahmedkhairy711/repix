@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import {
   AiFeatureSource,
+  type KnowledgeChatStreamEvent,
   type KnowledgeEntryDto,
-  type ServicePrice,
   type WorkspaceKnowledgeActionLinkDto,
   type WorkspaceKnowledgeChatInput,
   type WorkspaceKnowledgeChatResponseDto,
@@ -15,136 +15,16 @@ import { AiExecutionError, type AiChatMessage } from '../ai/ai-provider.port.js'
 import { todayIn } from '../knowledge/closure-status.js';
 import { KnowledgeSearchService } from '../knowledge/knowledge-search.service.js';
 import { knowledgeInclude, KnowledgeService } from '../knowledge/knowledge.service.js';
+import { AssistantThreadsService } from './assistant-threads.service.js';
+import {
+  buildEmptyKnowledgeReply,
+  buildProfileBlock,
+  entryTitle,
+  formatEntryForPrompt,
+} from './workspace-knowledge-prompt.js';
 
 const FALLBACK_ENTRIES_LIMIT = 8;
 const MAX_HISTORY_TURNS = 10;
-
-interface ProfileSummaryRow {
-  category: string | null;
-  categoryCustomLabel: string | null;
-  description: string | null;
-  publicPhone: string | null;
-  businessEmail: string | null;
-  website: string | null;
-  governorateCity: string | null;
-  streetAddress: string | null;
-}
-
-function formatPrice(price: ServicePrice): string {
-  switch (price.kind) {
-    case 'fixed':
-      return `${String(price.amountMinor / 100)} EGP`;
-    case 'from':
-      return `from ${String(price.amountMinor / 100)} EGP`;
-    case 'range':
-      return `${String(price.minMinor / 100)}–${String(price.maxMinor / 100)} EGP`;
-    case 'on_request':
-      return 'price on request';
-    default:
-      return 'price on request';
-  }
-}
-
-function entryTitle(entry: KnowledgeEntryDto): string {
-  switch (entry.type) {
-    case 'service':
-      return entry.content.name;
-    case 'faq':
-      return entry.content.question;
-    case 'policy':
-      return entry.content.title;
-    case 'branch':
-      return entry.content.name;
-    case 'closure':
-      return entry.content.title;
-    default:
-      return '';
-  }
-}
-
-function formatEntryForPrompt(entry: KnowledgeEntryDto): string {
-  switch (entry.type) {
-    case 'service': {
-      const desc = entry.content.description ? ` — ${entry.content.description}` : '';
-      return `[Service] ${entry.content.name} (${formatPrice(entry.content.price)})${desc}`;
-    }
-    case 'faq':
-      return `[FAQ] Q: ${entry.content.question}\nA: ${entry.content.answer}`;
-    case 'policy':
-      return `[Policy: ${entry.content.kind}] ${entry.content.title}: ${entry.content.body}`;
-    case 'branch': {
-      const details = [entry.content.area, entry.content.streetAddress, entry.content.phone]
-        .filter(Boolean)
-        .join(' | ');
-      return `[Branch] ${entry.content.name}: ${details}`;
-    }
-    case 'closure': {
-      const scope = entry.branchName ? ` (${entry.branchName})` : ' (all branches)';
-      return `[Closure] ${entry.content.title}${scope}: ${entry.content.startsOn} to ${entry.content.endsOn}`;
-    }
-    default:
-      return '';
-  }
-}
-
-function buildProfileBlock(
-  workspaceName: string,
-  profile: ProfileSummaryRow | null,
-): string | null {
-  if (!profile) {
-    return null;
-  }
-  const lines = [
-    profile.description ? `Description: ${profile.description}` : null,
-    profile.categoryCustomLabel || profile.category
-      ? `Category: ${profile.categoryCustomLabel ?? profile.category}`
-      : null,
-    profile.governorateCity || profile.streetAddress
-      ? `Address: ${[profile.governorateCity, profile.streetAddress].filter(Boolean).join(', ')}`
-      : null,
-    profile.publicPhone ? `Phone: ${profile.publicPhone}` : null,
-    profile.businessEmail ? `Email: ${profile.businessEmail}` : null,
-    profile.website ? `Website: ${profile.website}` : null,
-  ].filter((line): line is string => line !== null);
-
-  if (lines.length === 0) {
-    return null;
-  }
-  return `Business Profile (${workspaceName}):\n${lines.join('\n')}`;
-}
-
-const GREETING_AR_REGEX =
-  /(صباح الخير|صباح النور|مساء الخير|السلام عليكم|أهلا|اهلا|مرحبا|مرحبًا|ازيك|إزيك|ايه الاخبار|إيه الأخبار)/i;
-const GREETING_EN_REGEX = /^(hi|hello|hey|good morning|good evening|good afternoon)\b/i;
-
-function buildEmptyKnowledgeReply(
-  workspaceName: string,
-  locale: 'ar' | 'en',
-  message: string,
-): { reply: string; actions: WorkspaceKnowledgeActionLinkDto[] } {
-  if (locale === 'ar') {
-    const greeting = GREETING_AR_REGEX.test(message)
-      ? 'صباح النور وأهلاً بك!'
-      : 'أهلاً بك في مساعد Repix!';
-    return {
-      reply: `${greeting} مساحة عمل **"${workspaceName}"** لا تحتوي بعد على عناصر معتمدة في قاعدة المعرفة أو تفاصيل في ملف النشاط.\n\nاختر خطوتك الأولى مباشرة من الأزرار بالأسفل للبدء خلال ثوانٍ:`,
-      actions: [
-        { label: 'فتح قاعدة المعرفة', to: '/app/knowledge', variant: 'primary' },
-        { label: 'إكمال ملف النشاط', to: '/app/settings/business', variant: 'outline' },
-        { label: 'ربط نظام CRM', to: '/app/copilot', variant: 'outline' },
-      ],
-    };
-  }
-  const greeting = GREETING_EN_REGEX.test(message) ? 'Hello and welcome!' : 'Welcome to Repix!';
-  return {
-    reply: `${greeting} **"${workspaceName}"** does not have any approved Knowledge Base entries or business profile details yet.\n\nJump straight to any setup screen below to get started in seconds:`,
-    actions: [
-      { label: 'Open Knowledge Base', to: '/app/knowledge', variant: 'primary' },
-      { label: 'Complete Business Profile', to: '/app/settings/business', variant: 'outline' },
-      { label: 'Connect CRM', to: '/app/copilot', variant: 'outline' },
-    ],
-  };
-}
 
 @Injectable()
 export class WorkspaceKnowledgeChatService {
@@ -153,6 +33,7 @@ export class WorkspaceKnowledgeChatService {
     private readonly knowledgeService: KnowledgeService,
     private readonly knowledgeSearch: KnowledgeSearchService,
     private readonly aiExecution: AiExecutionService,
+    private readonly threads: AssistantThreadsService,
   ) {}
 
   async chat(
@@ -162,8 +43,192 @@ export class WorkspaceKnowledgeChatService {
   ): Promise<WorkspaceKnowledgeChatResponseDto> {
     const locale: 'ar' | 'en' = input.locale ?? (workspace.defaultLanguage === 'en' ? 'en' : 'ar');
     const message = input.message.trim();
-    const viewer = { role: workspace.role, timezone: workspace.timezone };
+    const thread = await this.threads.ensureThread(
+      workspace.id,
+      actorUserId,
+      input.threadId,
+      message,
+    );
+    const prepared = await this.prepareContext(workspace, locale, message, input.history);
 
+    if (prepared.kind === 'empty') {
+      await this.threads.persistTurn({
+        tenantId: workspace.id,
+        threadId: thread.id,
+        userMessage: message,
+        assistantReply: prepared.reply,
+        citations: [],
+        actions: prepared.actions,
+        grounded: false,
+        provider: null,
+        model: null,
+      });
+      return {
+        threadId: thread.id,
+        reply: prepared.reply,
+        citations: [],
+        actions: prepared.actions,
+        grounded: false,
+        provider: null,
+        model: null,
+      };
+    }
+
+    try {
+      const result = await this.aiExecution.generate({
+        tenantId: workspace.id,
+        featureSource: AiFeatureSource.Copilot,
+        actorUserId,
+        temperature: 0.2,
+        maxOutputTokens: 700,
+        messages: prepared.messages,
+      });
+
+      const reply = result.text.trim();
+      await this.threads.persistTurn({
+        tenantId: workspace.id,
+        threadId: thread.id,
+        userMessage: message,
+        assistantReply: reply,
+        citations: prepared.citations,
+        grounded: true,
+        provider: result.provider,
+        model: result.model,
+      });
+
+      return {
+        threadId: thread.id,
+        reply,
+        citations: prepared.citations,
+        grounded: true,
+        provider: result.provider,
+        model: result.model,
+      };
+    } catch (err: unknown) {
+      if (err instanceof AiExecutionError) {
+        throw new ServiceUnavailableException({
+          code: err.errorCode,
+          message: err.message,
+        });
+      }
+      throw err;
+    }
+  }
+
+  async *streamChat(
+    workspace: WorkspaceSummaryDto,
+    actorUserId: string,
+    input: WorkspaceKnowledgeChatInput,
+  ): AsyncIterable<KnowledgeChatStreamEvent> {
+    const locale: 'ar' | 'en' = input.locale ?? (workspace.defaultLanguage === 'en' ? 'en' : 'ar');
+    const message = input.message.trim();
+    const thread = await this.threads.ensureThread(
+      workspace.id,
+      actorUserId,
+      input.threadId,
+      message,
+    );
+
+    yield { event: 'thread.ready', data: { threadId: thread.id, title: thread.title } };
+
+    const prepared = await this.prepareContext(workspace, locale, message, input.history);
+    if (prepared.kind === 'empty') {
+      await this.threads.persistTurn({
+        tenantId: workspace.id,
+        threadId: thread.id,
+        userMessage: message,
+        assistantReply: prepared.reply,
+        citations: [],
+        actions: prepared.actions,
+        grounded: false,
+        provider: null,
+        model: null,
+      });
+      yield {
+        event: 'message.completed',
+        data: {
+          threadId: thread.id,
+          reply: prepared.reply,
+          citations: [],
+          actions: prepared.actions,
+          grounded: false,
+          provider: null,
+          model: null,
+        },
+      };
+      return;
+    }
+
+    let fullText = '';
+    let provider: string | null = null;
+    let model: string | null = null;
+
+    try {
+      for await (const chunk of this.aiExecution.stream({
+        tenantId: workspace.id,
+        featureSource: AiFeatureSource.Copilot,
+        actorUserId,
+        temperature: 0.2,
+        maxOutputTokens: 700,
+        messages: prepared.messages,
+      })) {
+        if (chunk.type === 'text_delta') {
+          fullText += chunk.delta;
+          yield { event: 'message.delta', data: { delta: chunk.delta } };
+        } else if (chunk.type === 'completed') {
+          if (!fullText && chunk.result.text) {
+            fullText = chunk.result.text;
+          }
+          provider = chunk.result.provider;
+          model = chunk.result.model;
+        }
+      }
+    } catch (err: unknown) {
+      if (err instanceof AiExecutionError) {
+        yield {
+          event: 'message.error',
+          data: { code: err.errorCode, message: err.message },
+        };
+        return;
+      }
+      throw err;
+    }
+
+    const reply = fullText.trim();
+    await this.threads.persistTurn({
+      tenantId: workspace.id,
+      threadId: thread.id,
+      userMessage: message,
+      assistantReply: reply,
+      citations: prepared.citations,
+      grounded: true,
+      provider,
+      model,
+    });
+
+    yield {
+      event: 'message.completed',
+      data: {
+        threadId: thread.id,
+        reply,
+        citations: prepared.citations,
+        grounded: true,
+        provider,
+        model,
+      },
+    };
+  }
+
+  private async prepareContext(
+    workspace: WorkspaceSummaryDto,
+    locale: 'ar' | 'en',
+    message: string,
+    history: WorkspaceKnowledgeChatInput['history'],
+  ): Promise<
+    | { kind: 'empty'; reply: string; actions: WorkspaceKnowledgeActionLinkDto[] }
+    | { kind: 'grounded'; messages: AiChatMessage[]; citations: WorkspaceKnowledgeCitationDto[] }
+  > {
+    const viewer = { role: workspace.role, timezone: workspace.timezone };
     const [profile, entries] = await Promise.all([
       this.prisma.businessProfile.findUnique({
         where: { tenantId: workspace.id },
@@ -184,14 +249,7 @@ export class WorkspaceKnowledgeChatService {
     const profileBlock = buildProfileBlock(workspace.name, profile);
     if (entries.length === 0 && !profileBlock) {
       const empty = buildEmptyKnowledgeReply(workspace.name, locale, message);
-      return {
-        reply: empty.reply,
-        citations: [],
-        actions: empty.actions,
-        grounded: false,
-        provider: null,
-        model: null,
-      };
+      return { kind: 'empty', reply: empty.reply, actions: empty.actions };
     }
 
     const citations: WorkspaceKnowledgeCitationDto[] = entries.map((entry) => ({
@@ -200,11 +258,7 @@ export class WorkspaceKnowledgeChatService {
       type: entry.type,
     }));
     if (profileBlock) {
-      citations.push({
-        id: 'business-profile',
-        title: workspace.name,
-        type: 'profile',
-      });
+      citations.push({ id: 'business-profile', title: workspace.name, type: 'profile' });
     }
 
     const contextSections: string[] = [];
@@ -228,40 +282,19 @@ export class WorkspaceKnowledgeChatService {
       contextSections.join('\n\n'),
     ].join('\n');
 
-    const historyMessages: AiChatMessage[] = (input.history ?? [])
+    const historyMessages: AiChatMessage[] = (history ?? [])
       .slice(-MAX_HISTORY_TURNS)
       .map((turn) => ({ role: turn.role, content: turn.content }));
 
-    try {
-      const result = await this.aiExecution.generate({
-        tenantId: workspace.id,
-        featureSource: AiFeatureSource.Copilot,
-        actorUserId,
-        temperature: 0.2,
-        maxOutputTokens: 700,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          ...historyMessages,
-          { role: 'user', content: message },
-        ],
-      });
-
-      return {
-        reply: result.text.trim(),
-        citations,
-        grounded: true,
-        provider: result.provider,
-        model: result.model,
-      };
-    } catch (err: unknown) {
-      if (err instanceof AiExecutionError) {
-        throw new ServiceUnavailableException({
-          code: err.errorCode,
-          message: err.message,
-        });
-      }
-      throw err;
-    }
+    return {
+      kind: 'grounded',
+      citations,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...historyMessages,
+        { role: 'user', content: message },
+      ],
+    };
   }
 
   private async resolveRelevantApprovedEntries(

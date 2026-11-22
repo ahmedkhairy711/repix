@@ -12,6 +12,11 @@ import { copilotEmbedApi, streamCopilotRun } from '@/features/copilot-embed/copi
 import { ApiClientError, resolveApiUrl } from '@/lib/api-client';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { assistantApi } from './assistant-api';
+import {
+  createKnowledgeStreamHandler,
+  createPortalStreamHandler,
+} from './assistant-stream-helpers';
+import { useAssistantThreads } from './use-assistant-threads';
 
 export const WORKSPACE_KNOWLEDGE_SYSTEM_ID = '__workspace_knowledge__';
 
@@ -35,18 +40,6 @@ function getApiBaseUrl(): string {
   return window.location.origin;
 }
 
-function appendPortalDelta(
-  messages: PortalChatMessage[],
-  targetId: string,
-  delta: string,
-): PortalChatMessage[] {
-  return messages.map((m) => (m.id === targetId ? { ...m, text: `${m.text}${delta}` } : m));
-}
-
-function markPortalCompleted(messages: PortalChatMessage[], targetId: string): PortalChatMessage[] {
-  return messages.map((m) => (m.id === targetId ? { ...m, statusBadge: 'completed' } : m));
-}
-
 export function useAssistantPortal(workspaceId: string | null) {
   const { locale, t } = useLocale();
 
@@ -64,6 +57,8 @@ export function useAssistantPortal(workspaceId: string | null) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [needsAiConfig, setNeedsAiConfig] = useState(false);
+
+  const threadState = useAssistantThreads(workspaceId);
 
   const counterRef = useRef(0);
   const nextId = useCallback((): string => {
@@ -165,7 +160,38 @@ export function useAssistantPortal(workspaceId: string | null) {
     setChatSessionId(undefined);
     setErrorMsg(null);
     setNeedsAiConfig(false);
-  }, []);
+    threadState.setActiveThreadId(null);
+  }, [threadState]);
+
+  const selectThread = useCallback(
+    async (threadId: string): Promise<void> => {
+      setErrorMsg(null);
+      setNeedsAiConfig(false);
+      try {
+        const loaded = await threadState.loadThreadMessages(threadId);
+        if (loaded) {
+          setMessages(loaded);
+        }
+      } catch {
+        setErrorMsg(t('assistantRunError'));
+      }
+    },
+    [t, threadState],
+  );
+
+  const deleteThread = useCallback(
+    async (threadId: string): Promise<void> => {
+      try {
+        const wasActive = await threadState.removeThread(threadId);
+        if (wasActive) {
+          setMessages([]);
+        }
+      } catch {
+        setErrorMsg(t('assistantRunError'));
+      }
+    },
+    [t, threadState],
+  );
 
   const sendPromptText = useCallback(
     async (rawText: string): Promise<void> => {
@@ -191,22 +217,23 @@ export function useAssistantPortal(workspaceId: string | null) {
         setNeedsAiConfig(false);
         setMessages((prev) => [...prev, { id: nextId(), role: 'user', text }]);
         try {
-          const res = await assistantApi.sendKnowledgeChat(workspaceId, {
-            message: text,
-            locale,
-            history,
-          });
-          setMessages((prev) => [
-            ...prev,
+          await assistantApi.streamKnowledgeChat(
+            workspaceId,
             {
-              id: nextId(),
-              role: 'assistant',
-              text: res.reply,
-              citations: res.citations,
-              ...(res.actions ? { actions: res.actions } : {}),
-              grounded: res.grounded,
+              message: text,
+              ...(threadState.activeThreadId ? { threadId: threadState.activeThreadId } : {}),
+              locale,
+              history,
             },
-          ]);
+            createKnowledgeStreamHandler({
+              promptText: text,
+              nextId,
+              setMessages,
+              upsertThreadSummary: threadState.upsertThreadSummary,
+              setNeedsAiConfig,
+              setErrorMsg,
+            }),
+          );
         } catch (err: unknown) {
           if (err instanceof ApiClientError && err.code === 'AI_PROVIDER_NOT_CONFIGURED') {
             setNeedsAiConfig(true);
@@ -232,7 +259,6 @@ export function useAssistantPortal(workspaceId: string | null) {
         { id: nextId(), role: 'user', text },
       ]);
 
-      let streamedId: string | null = null;
       try {
         await streamCopilotRun(
           getApiBaseUrl(),
@@ -243,78 +269,14 @@ export function useAssistantPortal(workspaceId: string | null) {
             locale,
             ...(effectiveToken ? { identityToken: effectiveToken } : {}),
           },
-          (sse) => {
-            switch (sse.event) {
-              case 'run.started':
-                setChatSessionId(sse.data.sessionId);
-                break;
-              case 'run.message_delta':
-                if (!streamedId) {
-                  const id = nextId();
-                  streamedId = id;
-                  setMessages((prev) => [...prev, { id, role: 'assistant', text: sse.data.delta }]);
-                } else {
-                  const targetId = streamedId;
-                  setMessages((prev) => appendPortalDelta(prev, targetId, sse.data.delta));
-                }
-                break;
-              case 'run.clarification':
-                setMessages((prev) => [
-                  ...prev,
-                  {
-                    id: nextId(),
-                    role: 'assistant',
-                    text: sse.data.message,
-                    clarificationOptions: sse.data.options,
-                  },
-                ]);
-                break;
-              case 'run.action_proposed':
-                setMessages((prev) => [
-                  ...prev,
-                  {
-                    id: nextId(),
-                    role: 'assistant',
-                    text: locale === 'ar' ? sse.data.displayNameAr : sse.data.displayNameEn,
-                    proposal: sse.data,
-                  },
-                ]);
-                break;
-              case 'run.approval_pending':
-                setMessages((prev) => [
-                  ...prev,
-                  {
-                    id: nextId(),
-                    role: 'assistant',
-                    text: t('assistantApprovalSubmitted'),
-                    statusBadge: 'approval_pending',
-                  },
-                ]);
-                break;
-              case 'run.completed':
-                if (streamedId) {
-                  const targetId = streamedId;
-                  setMessages((prev) => markPortalCompleted(prev, targetId));
-                } else if (sse.data.message) {
-                  setMessages((prev) => [
-                    ...prev,
-                    {
-                      id: nextId(),
-                      role: 'assistant',
-                      text: sse.data.message,
-                      statusBadge: 'completed',
-                    },
-                  ]);
-                }
-                break;
-              case 'run.error':
-                setErrorMsg(sse.data.message);
-                break;
-              case 'step.lookup':
-              case 'step.local_fetch':
-                break;
-            }
-          },
+          createPortalStreamHandler({
+            locale,
+            approvalSubmittedText: t('assistantApprovalSubmitted'),
+            nextId,
+            setChatSessionId,
+            setMessages,
+            setErrorMsg,
+          }),
         );
       } catch (err: unknown) {
         setErrorMsg(err instanceof Error ? err.message : t('assistantRunError'));
@@ -332,6 +294,7 @@ export function useAssistantPortal(workspaceId: string | null) {
       nextId,
       portalSession,
       t,
+      threadState,
       workspaceId,
     ],
   );
@@ -392,6 +355,11 @@ export function useAssistantPortal(workspaceId: string | null) {
     errorMsg,
     needsAiConfig,
     canSend,
+    threads: threadState.threads,
+    threadsLoading: threadState.threadsLoading,
+    activeThreadId: threadState.activeThreadId,
+    selectThread,
+    deleteThread,
     resetChat,
     sendPromptText,
     confirmProposal,

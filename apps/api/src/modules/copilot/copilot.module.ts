@@ -6,6 +6,7 @@ import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { MembershipsModule } from '../memberships/memberships.module.js';
 import { PolicyEngineModule } from '../policy-engine/policy-engine.module.js';
 import { TenantsModule } from '../tenants/tenants.module.js';
+import { AssistantThreadsService } from './assistant-threads.service.js';
 import { CopilotIdentityService } from './copilot-identity.service.js';
 import { CopilotOrchestratorService } from './copilot-orchestrator.service.js';
 import { CopilotPortalService } from './copilot-portal.service.js';
@@ -25,6 +26,7 @@ import { WorkspaceKnowledgeChatService } from './workspace-knowledge-chat.servic
   ],
   controllers: [CopilotController, WorkspaceCopilotPortalController],
   providers: [
+    AssistantThreadsService,
     CopilotIdentityService,
     CopilotOrchestratorService,
     CopilotPortalService,

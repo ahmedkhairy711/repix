@@ -31,13 +31,13 @@ export function AuthCardLayout({ title, subtitle, children, footer }: AuthCardLa
             </span>
           </div>
 
-          {/* Notion-Style Editorial Character Illustration */}
-          <div className="pointer-events-none relative z-10 my-auto flex items-center justify-center py-4">
+          {/* Notion-Style Editorial Character Illustration (Transparent PNG) */}
+          <div className="pointer-events-none relative z-10 my-auto flex items-center justify-center py-6">
             <img
-              src="/illustrations/login-character.jpg"
+              src="/illustrations/login-character.png"
               alt=""
               aria-hidden="true"
-              className="w-full max-w-[440px] object-contain mix-blend-lighten select-none [mask-image:radial-gradient(ellipse_82%_80%_at_center,black_66%,transparent_100%)]"
+              className="w-full max-w-[380px] object-contain select-none"
             />
           </div>
 
