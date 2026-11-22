@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { RepixMark } from '@/components/brand/repix-logo';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Drawer } from '@/components/ui/drawer';
 import { CloseCircleIcon, GlobalIcon, HamburgerMenuIcon, Logout2Icon } from '@/components/ui/icons';
 import { Spinner } from '@/components/ui/spinner';
@@ -27,6 +28,7 @@ export function WorkspaceLayout(): ReactElement | null {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutDialogOpen, setSignOutDialogOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const unreadCount = useUnreadConversations(
     MESSAGING_CHANNELS_ENABLED ? (session?.activeWorkspace?.id ?? '') : '',
@@ -58,6 +60,7 @@ export function WorkspaceLayout(): ReactElement | null {
     setSigningOut(true);
     try {
       await logout();
+      setSignOutDialogOpen(false);
       await navigate('/login');
     } finally {
       setSigningOut(false);
@@ -119,7 +122,8 @@ export function WorkspaceLayout(): ReactElement | null {
                 aria-label={signingOut ? t('signingOut') : t('signOutButton')}
                 className="ms-auto w-9 px-0"
                 onClick={() => {
-                  void handleSignOut();
+                  setMenuOpen(false);
+                  setSignOutDialogOpen(true);
                 }}
               >
                 {signingOut ? (
@@ -182,7 +186,8 @@ export function WorkspaceLayout(): ReactElement | null {
                 disabled={signingOut}
                 aria-label={signingOut ? t('signingOut') : t('signOutButton')}
                 onClick={() => {
-                  void handleSignOut();
+                  setMenuOpen(false);
+                  setSignOutDialogOpen(true);
                 }}
               >
                 {signingOut ? (
@@ -200,6 +205,22 @@ export function WorkspaceLayout(): ReactElement | null {
           <Outlet />
         </main>
       </div>
+
+      <ConfirmDialog
+        open={signOutDialogOpen}
+        from="top"
+        title={t('signOutConfirmTitle')}
+        description={t('signOutConfirmDescription')}
+        confirmLabel={signingOut ? t('signingOut') : t('signOutButton')}
+        cancelLabel={t('signOutCancelButton')}
+        closeLabel={t('dialogCloseLabel')}
+        icon={<Logout2Icon aria-hidden="true" className="size-5 rtl:-scale-x-100" />}
+        busy={signingOut}
+        onCancel={() => setSignOutDialogOpen(false)}
+        onConfirm={() => {
+          void handleSignOut();
+        }}
+      />
     </div>
   );
 }

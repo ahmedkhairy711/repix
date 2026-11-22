@@ -1,6 +1,13 @@
-import { useEffect, useRef, type ReactElement } from 'react';
-import { haptic } from '@/lib/haptics';
+import type { ReactElement, ReactNode } from 'react';
 import { Button } from './button';
+import {
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  type DialogFromDirection,
+} from './dialog';
 import { Spinner } from './spinner';
 
 export interface ConfirmDialogProps {
@@ -9,6 +16,10 @@ export interface ConfirmDialogProps {
   description: string;
   confirmLabel: string;
   cancelLabel: string;
+  closeLabel?: string;
+  confirmVariant?: 'destructive' | 'primary';
+  from?: DialogFromDirection;
+  icon?: ReactNode;
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -20,59 +31,52 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   cancelLabel,
+  closeLabel,
+  confirmVariant = 'destructive',
+  from = 'top',
+  icon,
   busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps): ReactElement {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
-      return;
-    }
-    if (open && !dialog.open) {
-      haptic('warning');
-      if (typeof dialog.showModal === 'function') {
-        dialog.showModal();
-      } else {
-        dialog.setAttribute('open', '');
-      }
-    } else if (!open && dialog.open) {
-      if (typeof dialog.close === 'function') {
-        dialog.close();
-      } else {
-        dialog.removeAttribute('open');
-      }
-    }
-  }, [open]);
-
   return (
-    <dialog
-      ref={dialogRef}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!busy) {
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
           onCancel();
         }
       }}
-      className="repix-dialog-in m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-border bg-card p-6 text-start text-card-foreground shadow-xl backdrop:bg-navy-950/55 backdrop:backdrop-blur-xs"
+      from={from}
+      busy={busy}
+      closeLabel={closeLabel ?? 'Close'}
+      hapticCue="warning"
+      className="sm:max-w-md"
     >
-      {open ? (
-        <>
-          <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p>
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" disabled={busy} autoFocus onClick={onCancel}>
-              {cancelLabel}
-            </Button>
-            <Button type="button" variant="destructive" disabled={busy} onClick={onConfirm}>
-              {busy ? <Spinner /> : null}
-              <span>{confirmLabel}</span>
-            </Button>
+      <DialogHeader>
+        {icon ? (
+          <div className="mb-1 flex size-10 items-center justify-center rounded-md bg-destructive/10 text-destructive">
+            {icon}
           </div>
-        </>
-      ) : null}
-    </dialog>
+        ) : null}
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{description}</DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onCancel}>
+          {cancelLabel}
+        </Button>
+        <Button
+          type="button"
+          variant={confirmVariant}
+          size="sm"
+          disabled={busy}
+          onClick={onConfirm}
+        >
+          {busy ? <Spinner /> : null}
+          <span>{confirmLabel}</span>
+        </Button>
+      </DialogFooter>
+    </Dialog>
   );
 }

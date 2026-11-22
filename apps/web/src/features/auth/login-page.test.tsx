@@ -1,5 +1,5 @@
 import { OAuthLoginErrorCode } from '@repix/contracts';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -144,6 +144,8 @@ describe('LoginPage & Google OAuth UX (US1 + US2)', () => {
     expect(container.querySelector(`img[src="${avatarUrl}"]`)).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: /sign out/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /^sign out$/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /sign in to repix/i })).toBeInTheDocument();
