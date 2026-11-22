@@ -395,4 +395,75 @@ describe('AiSettingsPage', () => {
       );
     });
   });
+
+  it('shows shimmer skeleton while loading and validates invalid fields inline before calling API', async () => {
+    const config: WorkspaceAiConfigDto = {
+      mode: AiConfigMode.Managed,
+      provider: AiProviderId.OpenAiCompatible,
+      model: 'openai/gpt-oss-120b',
+      baseUrl: null,
+      hasApiKey: false,
+      apiKeyHint: null,
+      monthlyTokenLimit: 500_000,
+      autoReplyEnabled: false,
+      version: 1,
+      updatedByName: null,
+      updatedAt: null,
+    };
+    const usage: MonthlyAiUsageSummaryDto = {
+      month: '2026-11',
+      totalRequests: 0,
+      successfulRequests: 0,
+      failedRequests: 0,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      monthlyTokenLimit: 500_000,
+      percentUsed: 0,
+      quotaStatus: AiQuotaStatus.Ok,
+      estimatedCostUsd: 0,
+      breakdown: [],
+    };
+
+    const deferred: { resolve?: (value: AiCatalogDto) => void } = {};
+    vi.spyOn(aiSettingsApi, 'getCatalog').mockReturnValue(
+      new Promise<AiCatalogDto>((resolve) => {
+        deferred.resolve = resolve;
+      }),
+    );
+    vi.spyOn(aiSettingsApi, 'getConfig').mockResolvedValue(config);
+    vi.spyOn(aiSettingsApi, 'getUsage').mockResolvedValue(usage);
+    const testSpy = vi.spyOn(aiSettingsApi, 'testConnection');
+    const updateSpy = vi.spyOn(aiSettingsApi, 'updateConfig');
+
+    const { container } = renderPage(TenantRole.Owner);
+
+    expect(screen.getByRole('status', { name: /Loading AI settings/i })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    expect(container.querySelectorAll('.repix-skeleton').length).toBeGreaterThan(5);
+
+    deferred.resolve?.(CATALOG);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('tab', { name: /Bring Your Own Key/i }));
+    const providerSelect = await screen.findByLabelText(/AI Provider/i);
+    await user.click(providerSelect);
+    await user.click(screen.getByRole('option', { name: /OpenAI$/i }));
+
+    // Test connection without API key should show inline error and NOT call backend
+    await user.click(screen.getByRole('button', { name: /Test connection/i }));
+    expect(testSpy).not.toHaveBeenCalled();
+    expect(screen.getByText(/Enter a valid API key to enable BYO-Key mode/i)).toBeInTheDocument();
+
+    // Quick limit preset chip + Reset changes button
+    await user.click(screen.getByRole('button', { name: '1M' }));
+    expect(screen.getByRole('spinbutton', { name: /Monthly token limit/i })).toHaveValue(1_000_000);
+    expect(screen.getByText(/You have unsaved changes/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Reset/i }));
+    expect(screen.getByRole('spinbutton', { name: /Monthly token limit/i })).toHaveValue(500_000);
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
 });
