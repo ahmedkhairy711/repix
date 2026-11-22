@@ -260,6 +260,15 @@ export function IntegrationGuideCard({
                       ? 'ينفذ الطلبات مباشرة من متصفح الموظف بنفس جلسة الـ CRM (`getLocalFetchHeaders`) بدون أي كود سيرفر.'
                       : 'Executes requests directly via the authenticated browser tab (`getLocalFetchHeaders`) with zero backend code.'}
                   </p>
+                  {canEdit && system.executionMode !== ExecutionMode.BrowserProxy ? (
+                    <AnimatedButton
+                      variant="glass"
+                      size="sm"
+                      onClick={() => void onUpgradeMode(system, ExecutionMode.BrowserProxy)}
+                    >
+                      {isAr ? 'التحويل للمستوى ١ (بدون كود)' : 'Switch to Level 1 (Zero Code)'}
+                    </AnimatedButton>
+                  ) : null}
                 </div>
 
                 <div className="space-y-2 rounded-xl border border-border bg-card p-3.5 text-xs">

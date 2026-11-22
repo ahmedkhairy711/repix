@@ -62,7 +62,7 @@ describe('CopilotIdentityService', () => {
     expect(ctx.actor.roles).toEqual(['sales_agent']);
     expect(ctx.actor.attributes).toEqual({ branch_id: 'cairo_01' });
 
-    // Forged JWT signed with wrong secret MUST be rejected
+    // Forged JWT signed with wrong secret MUST be rejected even when allowBrowserSessionFallback is true
     const forgedJwt = await new SignJWT({ roles: ['super_admin'] })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('emp_482')
@@ -70,8 +70,21 @@ describe('CopilotIdentityService', () => {
       .sign(new TextEncoder().encode('wrong-secret-key-0000000000000000'));
 
     await expect(
-      service.verifyContext({ publicKey: 'pk_stg_123', identityToken: forgedJwt }),
+      service.verifyContext({
+        publicKey: 'pk_stg_123',
+        identityToken: forgedJwt,
+        allowBrowserSessionFallback: true,
+      }),
     ).rejects.toThrow(/Invalid or expired/);
+
+    // When no identityToken is supplied and allowBrowserSessionFallback is true, safely downgrades to BrowserProxy with serviceApiKey stripped
+    const fallbackCtx = await service.verifyContext({
+      publicKey: 'pk_stg_123',
+      allowBrowserSessionFallback: true,
+    });
+    expect(fallbackCtx.system.executionMode).toBe(ExecutionMode.BrowserProxy);
+    expect(fallbackCtx.targetSystem.serviceApiKey).toBeNull();
+    expect(fallbackCtx.actor.externalUserId).toBe('browser_session_user');
   });
 
   it('supports Level 1 browser_proxy without requiring a Host JWT', async () => {

@@ -65,6 +65,13 @@ export class CopilotIdentityService {
     identityToken?: string;
     browserActorContext?: CopilotBrowserActorContextDto;
     requestOrigin?: string;
+    /**
+     * When true and no `identityToken` is supplied (e.g. Chrome Extension or zero-code
+     * browser embed on a Level 2/3 system), safely downgrades the turn to Level 1
+     * `browser_proxy` with `serviceApiKey: null` so page reading, form fill, KB Q&A,
+     * and browser-session local fetches work without exposing server-side credentials.
+     */
+    allowBrowserSessionFallback?: boolean;
   }): Promise<VerifiedCopilotContext> {
     const resolved = await this.externalSystemsService.resolveByPublicKey(params.publicKey.trim());
     if (!resolved) {
@@ -88,6 +95,15 @@ export class CopilotIdentityService {
     const effectiveSigningSecret = signingSecret ?? system.publicKey;
 
     if (system.executionMode === ExecutionMode.ServerActAs) {
+      if (!params.identityToken && params.allowBrowserSessionFallback) {
+        return this.buildBrowserProxyFallbackContext(
+          tenantId,
+          system,
+          targetSystem,
+          effectiveSigningSecret,
+          params.browserActorContext,
+        );
+      }
       if (!params.identityToken || !jwtSigningSecret) {
         throw new UnauthorizedException({
           code: AuthErrorCode.Unauthenticated,
@@ -106,6 +122,15 @@ export class CopilotIdentityService {
     }
 
     if (system.executionMode === ExecutionMode.UserTokenPassthrough) {
+      if (!params.identityToken && params.allowBrowserSessionFallback) {
+        return this.buildBrowserProxyFallbackContext(
+          tenantId,
+          system,
+          targetSystem,
+          effectiveSigningSecret,
+          params.browserActorContext,
+        );
+      }
       if (!params.identityToken) {
         throw new UnauthorizedException({
           code: AuthErrorCode.Unauthenticated,
@@ -140,12 +165,31 @@ export class CopilotIdentityService {
     }
 
     // Level 1: browser_proxy (Zero Backend Code)
-    const browserCtx = params.browserActorContext;
-    return {
+    return this.buildBrowserProxyFallbackContext(
       tenantId,
       system,
       targetSystem,
-      signingSecret: effectiveSigningSecret,
+      effectiveSigningSecret,
+      params.browserActorContext,
+    );
+  }
+
+  private buildBrowserProxyFallbackContext(
+    tenantId: string,
+    system: ExternalSystem,
+    targetSystem: ExecutionTargetSystem,
+    signingSecret: string,
+    browserCtx?: CopilotBrowserActorContextDto,
+  ): VerifiedCopilotContext {
+    return {
+      tenantId,
+      system: { ...system, executionMode: ExecutionMode.BrowserProxy },
+      targetSystem: {
+        ...targetSystem,
+        executionMode: ExecutionMode.BrowserProxy,
+        serviceApiKey: null,
+      },
+      signingSecret,
       actor: {
         externalUserId: browserCtx?.externalUserId?.trim() || 'browser_session_user',
         email: browserCtx?.email ?? null,

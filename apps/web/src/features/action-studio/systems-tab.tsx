@@ -1,8 +1,8 @@
-import type {
+import {
   ExecutionMode,
-  ExternalSystemDto,
-  ExternalSystemGeneratedSecretsDto,
-  TestSystemHandshakeResultDto,
+  type ExternalSystemDto,
+  type ExternalSystemGeneratedSecretsDto,
+  type TestSystemHandshakeResultDto,
 } from '@repix/contracts';
 import { useState, type ReactElement } from 'react';
 import { Alert } from '@/components/ui/alert';
@@ -248,7 +248,20 @@ export function SystemsTab({
                     </div>
                     <Badge variant="outline">{sys.environment}</Badge>
                   </div>
-                  <Badge variant="success">{MODE_LABELS[sys.executionMode][locale]}</Badge>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge variant="success">{MODE_LABELS[sys.executionMode][locale]}</Badge>
+                    {canEdit && sys.executionMode !== ExecutionMode.BrowserProxy ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isBusy}
+                        onClick={() => void handleUpgradeMode(sys, ExecutionMode.BrowserProxy)}
+                      >
+                        {isAr ? 'التحويل للمستوى ١ (بدون كود)' : 'Switch to Level 1 (Zero Code)'}
+                      </Button>
+                    ) : null}
+                  </div>
                   <div className="flex items-center justify-between gap-2 rounded-sm bg-muted/50 px-3 py-2 text-xs">
                     <span dir="ltr" className="truncate font-mono">
                       {sys.publicKey}
