@@ -285,6 +285,7 @@ export function ActionsCatalogTab({
               systemId={systemId}
               action={selectedAction}
               onUpdated={() => onReloadActions(systemId)}
+              onOpenDryRun={() => setInspectorTab('dryrun')}
               onError={onError}
               onSuccess={onSuccess}
             />
@@ -322,7 +323,7 @@ export function ActionsCatalogTab({
           {inspectorTab === 'policies' || !canEdit ? (
             <PolicyRulesPanel
               workspaceId={workspaceId}
-              actionId={selectedAction.id}
+              action={selectedAction}
               canEdit={canEdit}
               onError={onError}
               onSuccess={onSuccess}
