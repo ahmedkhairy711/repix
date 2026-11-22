@@ -14,6 +14,7 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
+import { evaluateTenantSubscription } from '../tenants/tenant-entitlements.policy.js';
 import { todayIn } from './closure-status.js';
 import { searchTextFor } from './knowledge-content.policy.js';
 import {
@@ -379,10 +380,16 @@ export class KnowledgeService {
   }
 
   private async assertCapacity(tx: Tx, tenantId: string, type: KnowledgeEntryType): Promise<void> {
-    const active = await tx.knowledgeEntry.count({
-      where: { tenantId, state: { not: 'archived' } },
-    });
-    if (active >= KNOWLEDGE_ENTRY_LIMIT) {
+    const [active, tenant] = await Promise.all([
+      tx.knowledgeEntry.count({ where: { tenantId, state: { not: 'archived' } } }),
+      tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { status: true, planTier: true, trialEndsAt: true, statusReason: true },
+      }),
+    ]);
+    const planMax = evaluateTenantSubscription(tenant ?? { status: 'active' }).entitlements
+      .maxKnowledgeEntries;
+    if (active >= Math.min(KNOWLEDGE_ENTRY_LIMIT, planMax)) {
       throw knowledgeLimitReached();
     }
     if (type === 'branch') {

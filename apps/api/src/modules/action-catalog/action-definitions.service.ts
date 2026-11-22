@@ -22,6 +22,7 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { AuditOutcome, type ActionDefinition } from '../../generated/prisma/client.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
+import { evaluateTenantSubscription } from '../tenants/tenant-entitlements.policy.js';
 import {
   buildCreateActionData,
   buildSystemAuditSummary,
@@ -83,18 +84,28 @@ export class ActionDefinitionsService {
     await this.ensureSystemOwned(tenantId, systemId);
 
     const slug = input.slug.trim().toLowerCase();
-    const [count, existingSlug] = await Promise.all([
+    const [count, existingSlug, tenant] = await Promise.all([
       this.prisma.actionDefinition.count({ where: { tenantId, systemId } }),
       this.prisma.actionDefinition.findUnique({
         where: { tenantId_systemId_slug: { tenantId, systemId, slug } },
         select: { id: true },
       }),
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { status: true, planTier: true, trialEndsAt: true, statusReason: true },
+      }),
     ]);
 
-    if (count >= ACTION_DEFINITION_LIMIT_PER_SYSTEM) {
+    const maxActions = Math.min(
+      ACTION_DEFINITION_LIMIT_PER_SYSTEM,
+      evaluateTenantSubscription(
+        tenant ?? { status: 'active', planTier: 'trial', trialEndsAt: null, statusReason: null },
+      ).entitlements.maxActions,
+    );
+    if (count >= maxActions) {
       throw new ConflictException({
         code: AuthErrorCode.ActionDefinitionLimitReached,
-        message: `System cannot exceed ${ACTION_DEFINITION_LIMIT_PER_SYSTEM} actions`,
+        message: `Workspace plan allows up to ${String(maxActions)} actions`,
       });
     }
     if (existingSlug) {

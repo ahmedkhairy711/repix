@@ -50,6 +50,11 @@ const ChannelsPage = lazy(() =>
 const AiSettingsPage = lazy(() =>
   import('@/features/ai-settings/ai-settings-page').then((m) => ({ default: m.AiSettingsPage })),
 );
+const PlatformAdminPage = lazy(() =>
+  import('@/features/platform-admin/platform-admin-page').then((m) => ({
+    default: m.PlatformAdminPage,
+  })),
+);
 const PrivacyPolicyPage = lazy(() =>
   import('@/features/legal/privacy-policy-page').then((m) => ({ default: m.PrivacyPolicyPage })),
 );
@@ -203,6 +208,7 @@ export function AppRoutes(): ReactElement {
               }
             />
             <Route path="settings/ai" element={<AiSettingsPage />} />
+            <Route path="platform-admin" element={<PlatformAdminPage />} />
           </Route>
         </Route>
 

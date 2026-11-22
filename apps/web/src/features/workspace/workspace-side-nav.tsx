@@ -11,6 +11,7 @@ import {
   ChatRoundDotsIcon,
   ChatSquareCodeIcon,
   CpuBoltIcon,
+  CrownIcon,
   GlobalIcon,
   HomeSmileIcon,
   NotebookBookmarkIcon,
@@ -114,6 +115,7 @@ interface SideNavContentProps {
   fullName: string;
   email: string;
   avatarUrl?: string | null;
+  isPlatformAdmin?: boolean;
   onNavigate?: () => void;
   closeAction?: ReactElement;
   footerActions?: ReactElement;
@@ -123,6 +125,7 @@ export function WorkspaceSideNav({
   fullName,
   email,
   avatarUrl,
+  isPlatformAdmin = false,
   onNavigate,
   closeAction,
   footerActions,
@@ -182,6 +185,26 @@ export function WorkspaceSideNav({
               </NavLink>
             );
           })}
+          {isPlatformAdmin ? (
+            <NavLink
+              to="/app/platform-admin"
+              onClick={() => {
+                haptic('selection');
+                onNavigate?.();
+              }}
+              className={({ isActive }) =>
+                cn(
+                  'repix-press mt-2 flex min-h-11 items-center gap-3 rounded-sm border-t border-white/10 px-3 py-2.5 pt-3 text-sm font-medium transition-colors duration-(--duration-base)',
+                  isActive
+                    ? 'bg-white/12 text-white'
+                    : 'text-amber-300/90 hover:bg-white/8 hover:text-amber-200',
+                )
+              }
+            >
+              <CrownIcon aria-hidden="true" className="repix-icon-pop size-5 shrink-0" />
+              <span className="truncate">{t('navPlatformAdmin')}</span>
+            </NavLink>
+          ) : null}
         </nav>
       </div>
 

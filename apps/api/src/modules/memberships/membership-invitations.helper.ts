@@ -22,6 +22,7 @@ import type { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AuditAction, type AuditService } from '../audit/audit.service.js';
 import type { SessionsService } from '../auth/sessions.service.js';
+import { evaluateTenantSubscription } from '../tenants/tenant-entitlements.policy.js';
 import type { CreateWorkspaceInvitationDto } from './dto/memberships.dto.js';
 
 export const INVITATION_TTL_DAYS = 7;
@@ -152,6 +153,23 @@ export async function createWorkspaceInvitation(
       throw new ConflictException({
         code: AuthErrorCode.MemberAlreadyActive,
         message: 'This user is already an active member of the workspace.',
+      });
+    }
+
+    const [activeMembersCount, tenant] = await Promise.all([
+      tx.tenantMember.count({ where: { tenantId: workspace.id, status: 'active' } }),
+      tx.tenant.findUnique({
+        where: { id: workspace.id },
+        select: { status: true, planTier: true, trialEndsAt: true, statusReason: true },
+      }),
+    ]);
+    const maxMembers = evaluateTenantSubscription(
+      tenant ?? { status: 'active', planTier: 'trial', trialEndsAt: null, statusReason: null },
+    ).entitlements.maxMembers;
+    if (activeMembersCount >= maxMembers) {
+      throw new ConflictException({
+        code: AuthErrorCode.MemberLimitReached,
+        message: `Workspace plan allows up to ${String(maxMembers)} active team members.`,
       });
     }
 

@@ -45,6 +45,8 @@ export const AuditAction = {
   ApprovalRequested: 'approval.requested',
   ApprovalApproved: 'approval.approved',
   ApprovalRejected: 'approval.rejected',
+  PlatformTenantUpdated: 'platform.tenant_updated',
+  PlatformAdminDenied: 'platform.admin_denied',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

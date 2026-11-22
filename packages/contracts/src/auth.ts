@@ -1,3 +1,9 @@
+import type {
+  PlanTier,
+  WorkspaceAccessState,
+  WorkspaceEntitlementsDto,
+  WorkspaceStatus,
+} from './entitlements.js';
 import type { TenantRole } from './enums.js';
 
 /** Supported interface and workspace default languages (`F01`). */
@@ -13,6 +19,10 @@ export const AuthErrorCode = {
   Unauthenticated: 'UNAUTHENTICATED',
   CsrfHeaderMissing: 'CSRF_HEADER_MISSING',
   TenantAccessDenied: 'TENANT_ACCESS_DENIED',
+  WorkspaceSuspended: 'WORKSPACE_SUSPENDED',
+  TrialExpired: 'TRIAL_EXPIRED',
+  MemberLimitReached: 'MEMBER_LIMIT_REACHED',
+  PlatformAdminRequired: 'PLATFORM_ADMIN_REQUIRED',
   InsufficientRole: 'INSUFFICIENT_ROLE',
   WorkspaceSlugTaken: 'WORKSPACE_SLUG_TAKEN',
   MemberAlreadyActive: 'MEMBER_ALREADY_ACTIVE',
@@ -96,12 +106,20 @@ export interface WorkspaceSummaryDto {
   defaultLanguage: LanguageCode;
   timezone: string;
   role: TenantRole;
+  status?: WorkspaceStatus;
+  planTier?: PlanTier;
+  trialEndsAt?: string | null;
+  statusReason?: string | null;
+  accessState?: WorkspaceAccessState;
+  daysRemaining?: number | null;
+  entitlements?: WorkspaceEntitlementsDto;
 }
 
 export interface SessionStateDto {
   user: AuthUserDto;
   activeWorkspace: WorkspaceSummaryDto | null;
   workspaces: WorkspaceSummaryDto[];
+  isPlatformAdmin?: boolean;
 }
 
 export interface CreateWorkspaceInput {

@@ -28,6 +28,15 @@ enum WorkspaceStatus {
   @@map("workspace_status")
 }
 
+enum PlanTier {
+  trial
+  starter
+  growth
+  enterprise
+
+  @@map("plan_tier")
+}
+
 enum TenantRole {
   owner
   admin
@@ -353,6 +362,9 @@ model Tenant {
   defaultLanguage    LanguageCode            @default(ar) @map("default_language")
   timezone           String                  @default("Africa/Cairo") @db.VarChar(64)
   status             WorkspaceStatus         @default(active)
+  planTier           PlanTier                @default(trial) @map("plan_tier")
+  trialEndsAt        DateTime?               @map("trial_ends_at") @db.Timestamptz(6)
+  statusReason       String?                 @map("status_reason") @db.VarChar(255)
   createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
   members            TenantMember[]

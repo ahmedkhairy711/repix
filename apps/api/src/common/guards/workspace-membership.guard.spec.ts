@@ -19,6 +19,9 @@ interface MockTenantLookupResult {
   defaultLanguage: 'ar' | 'en';
   timezone: string;
   status: 'active' | 'suspended';
+  planTier?: 'trial' | 'starter' | 'growth' | 'enterprise';
+  trialEndsAt?: Date | null;
+  statusReason?: string | null;
   members: Array<{ role: 'owner' | 'admin' | 'agent'; status: 'active' | 'revoked' }>;
 }
 
@@ -169,13 +172,61 @@ describe('WorkspaceMembershipGuard', () => {
     const allowed = await guard.verifyRequest(req);
     expect(allowed).toBe(true);
     expect(record).not.toHaveBeenCalled();
-    expect(getRequestWorkspace(req)).toEqual({
+    expect(getRequestWorkspace(req)).toMatchObject({
       id: WORKSPACE_A_ID,
       name: 'Noor Clinic',
       slug: 'noor-clinic',
       defaultLanguage: 'ar',
       timezone: 'Africa/Cairo',
       role: 'owner',
+      accessState: 'active',
     });
+  });
+
+  it('allows read-only GET on expired trials but blocks POST mutations with 403 TRIAL_EXPIRED', async () => {
+    const findUnique = vi
+      .fn<(args: unknown) => Promise<MockTenantLookupResult | null>>()
+      .mockResolvedValue({
+        id: WORKSPACE_A_ID,
+        name: 'Expired Clinic',
+        slug: 'expired-clinic',
+        defaultLanguage: 'ar',
+        timezone: 'Africa/Cairo',
+        status: 'active',
+        planTier: 'trial',
+        trialEndsAt: new Date('2020-01-01T00:00:00.000Z'),
+        members: [{ role: 'owner', status: 'active' }],
+      });
+    const record = vi
+      .fn<(params: RecordAuditParams) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    const guard = await createGuardHarness(findUnique, record);
+
+    const session = {
+      sessionId: 'sess-1',
+      activeTenantId: WORKSPACE_A_ID,
+      user: {
+        id: USER_A_ID,
+        email: 'owner@clinic-a.com',
+        fullName: 'Owner A',
+        preferredLanguage: 'ar' as const,
+      },
+    };
+
+    const getReq: WorkspaceGuardRequest = {
+      method: 'GET',
+      params: { workspaceId: WORKSPACE_A_ID },
+      headers: {},
+    };
+    setRequestSession(getReq, session);
+    await expect(guard.verifyRequest(getReq)).resolves.toBe(true);
+
+    const postReq: WorkspaceGuardRequest = {
+      method: 'POST',
+      params: { workspaceId: WORKSPACE_A_ID },
+      headers: {},
+    };
+    setRequestSession(postReq, session);
+    await expect(guard.verifyRequest(postReq)).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

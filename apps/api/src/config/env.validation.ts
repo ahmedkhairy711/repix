@@ -1,10 +1,20 @@
-import {
-  AI_DEFAULT_MODEL,
-  AI_DEFAULT_PROVIDER,
-  AiProviderId,
-  isValidAiModelForProvider,
-} from '@repix/contracts';
+import { AI_DEFAULT_MODEL, AiProviderId, isValidAiModelForProvider } from '@repix/contracts';
 import { decodeDatabaseCaCert } from '../common/prisma/prisma-ssl.util.js';
+import {
+  isBase64Key,
+  isHttpUrl,
+  isPostgresUrl,
+  isValidSentryDsn,
+  NodeEnv,
+  parseAiProvider,
+  parseBooleanFlag,
+  parseEmailAllowlist,
+  parseNodeEnv,
+  parseSessionCookieSameSite,
+  SessionCookieSameSite,
+} from './env-parsers.util.js';
+
+export { NodeEnv, SessionCookieSameSite };
 
 /**
  * Environment validation. The app refuses to boot with an invalid config
@@ -14,20 +24,6 @@ import { decodeDatabaseCaCert } from '../common/prisma/prisma-ssl.util.js';
  * See apps/api/.env.example for the full list.
  */
 
-export const NodeEnv = {
-  Development: 'development',
-  Test: 'test',
-  Production: 'production',
-} as const;
-export type NodeEnv = (typeof NodeEnv)[keyof typeof NodeEnv];
-
-export const SessionCookieSameSite = {
-  Lax: 'lax',
-  None: 'none',
-} as const;
-export type SessionCookieSameSite =
-  (typeof SessionCookieSameSite)[keyof typeof SessionCookieSameSite];
-
 const DEFAULT_DEV_DATABASE_URL = 'postgresql://repix:repix@localhost:5433/repix?schema=public';
 const DEFAULT_DEV_OAUTH_STATE_SECRET = 'repix-local-dev-oauth-state-secret-key-2026';
 const DEFAULT_DEV_GOOGLE_CALLBACK_URL = 'http://localhost:3000/api/v1/auth/google/callback';
@@ -35,11 +31,11 @@ const DEFAULT_DEV_CREDENTIALS_ENCRYPTION_KEY = Buffer.from(
   'repix-local-dev-credentials-key!',
   'utf8',
 ).toString('base64');
-const CREDENTIALS_KEY_BYTES = 32;
 const DEFAULT_DEV_REDIS_URL = 'redis://localhost:6379';
 const DEFAULT_META_GRAPH_API_VERSION = 'v25.0';
 const DEFAULT_MAIL_FROM = 'Repix <no-reply@repix.ai>';
 const DEFAULT_RESEND_API_URL = 'https://api.resend.com/emails';
+const DEFAULT_TRIAL_DAYS_FALLBACK = 30;
 
 export interface Env {
   NODE_ENV: NodeEnv;
@@ -84,75 +80,10 @@ export interface Env {
   RESEND_API_URL: string;
   /** Optional Sentry DSN for unhandled 5xx error reporting. */
   SENTRY_DSN: string;
-}
-
-function parseAiProvider(value: unknown): AiProviderId | null {
-  const candidate =
-    typeof value === 'string' && value.trim().length > 0 ? value.trim() : AI_DEFAULT_PROVIDER;
-  switch (candidate) {
-    case AiProviderId.Gemini:
-    case AiProviderId.OpenAi:
-    case AiProviderId.Anthropic:
-    case AiProviderId.OpenAiCompatible:
-      return candidate;
-    default:
-      return null;
-  }
-}
-
-function parseNodeEnv(value: unknown): NodeEnv | null {
-  const candidate = typeof value === 'string' ? value : NodeEnv.Development;
-  switch (candidate) {
-    case NodeEnv.Development:
-    case NodeEnv.Test:
-    case NodeEnv.Production:
-      return candidate;
-    default:
-      return null;
-  }
-}
-
-function parseBooleanFlag(value: unknown): boolean {
-  return value === true || (typeof value === 'string' && value.trim().toLowerCase() === 'true');
-}
-
-function parseSessionCookieSameSite(value: unknown): SessionCookieSameSite | null {
-  const candidate =
-    typeof value === 'string' && value.trim().length > 0
-      ? value.trim().toLowerCase()
-      : SessionCookieSameSite.Lax;
-  switch (candidate) {
-    case SessionCookieSameSite.Lax:
-    case SessionCookieSameSite.None:
-      return candidate;
-    default:
-      return null;
-  }
-}
-
-function isValidSentryDsn(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    const projectId = parsed.pathname.replace(/^\/+/, '');
-    return parsed.protocol === 'https:' && parsed.username.length > 0 && /^\d+$/.test(projectId);
-  } catch {
-    return false;
-  }
-}
-
-function isPostgresUrl(value: string): boolean {
-  return value.startsWith('postgresql://') || value.startsWith('postgres://');
-}
-
-function isHttpUrl(value: string): boolean {
-  return value.startsWith('http://') || value.startsWith('https://');
-}
-
-function isBase64Key(value: string): boolean {
-  return (
-    /^[A-Za-z0-9+/]+={0,2}$/.test(value) &&
-    Buffer.from(value, 'base64').length === CREDENTIALS_KEY_BYTES
-  );
+  /** Comma-separated allowlist of founder/super-admin emails allowed to access /api/v1/platform-admin/*. Empty = fail-closed. */
+  PLATFORM_ADMIN_EMAILS: string[];
+  /** Default trial length in days granted to newly created workspaces (1..365, default 30). */
+  DEFAULT_TRIAL_DAYS: number;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -379,6 +310,12 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push('SENTRY_DSN must be a valid https://<key>@<host>/<projectId> Sentry DSN');
   }
 
+  const platformAdminEmails = parseEmailAllowlist(raw.PLATFORM_ADMIN_EMAILS);
+  const defaultTrialDays = Number(raw.DEFAULT_TRIAL_DAYS ?? DEFAULT_TRIAL_DAYS_FALLBACK);
+  if (!Number.isInteger(defaultTrialDays) || defaultTrialDays < 1 || defaultTrialDays > 365) {
+    errors.push('DEFAULT_TRIAL_DAYS must be an integer between 1 and 365');
+  }
+
   if (
     errors.length > 0 ||
     nodeEnv === null ||
@@ -424,5 +361,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     MAIL_FROM: mailFrom,
     RESEND_API_URL: resendApiUrl,
     SENTRY_DSN: sentryDsn,
+    PLATFORM_ADMIN_EMAILS: platformAdminEmails,
+    DEFAULT_TRIAL_DAYS: defaultTrialDays,
   };
 }
