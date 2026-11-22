@@ -1,6 +1,8 @@
 import type {
+  CopilotFormFillItemDto,
   CopilotLocalFetchEventPayload,
   CopilotPageContextDto,
+  CopilotPageSnapshotDto,
   HostToWidgetMessage,
   WidgetToHostMessage,
 } from '@repix/contracts';
@@ -9,6 +11,7 @@ import {
   readQueryConfig,
   resolveEmbedApiBaseUrl,
   type EmbedConfig,
+  type HostFormFillResult,
   type HostIdentityResult,
   type HostLocalFetchResult,
 } from './copilot-embed-types';
@@ -32,7 +35,9 @@ function isHostMessage(data: unknown): data is HostToWidgetMessage {
     type === 'REPIX_TOKEN_RESPONSE' ||
     type === 'REPIX_LOCAL_FETCH_RESULT' ||
     type === 'REPIX_THEME_UPDATE' ||
-    type === 'REPIX_TOGGLE_OPEN'
+    type === 'REPIX_TOGGLE_OPEN' ||
+    type === 'REPIX_PAGE_SNAPSHOT_RESPONSE' ||
+    type === 'REPIX_FORM_FILL_RESULT'
   );
 }
 
@@ -49,6 +54,8 @@ export interface HostBridgeState {
   requestHostLocalFetch: (
     instruction: CopilotLocalFetchEventPayload,
   ) => Promise<HostLocalFetchResult>;
+  requestPageSnapshot: () => Promise<CopilotPageSnapshotDto | null>;
+  requestFormFill: (fields: CopilotFormFillItemDto[]) => Promise<HostFormFillResult>;
   notifyActionCompleted: (payload: {
     actionSlug: string;
     executionId: string;
@@ -71,6 +78,10 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
   const hostOriginRef = useRef<string | null>(null);
   const tokenWaitersRef = useRef<Map<string, PendingTokenReply>>(new Map());
   const localFetchWaitersRef = useRef<Map<string, PendingLocalFetchReply>>(new Map());
+  const snapshotWaitersRef = useRef<Map<string, (snap: CopilotPageSnapshotDto | null) => void>>(
+    new Map(),
+  );
+  const formFillWaitersRef = useRef<Map<string, (res: HostFormFillResult) => void>>(new Map());
   const onHostInitRef = useRef(onHostInit);
   useEffect(() => {
     onHostInitRef.current = onHostInit;
@@ -135,6 +146,26 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
         }
         case 'REPIX_TOGGLE_OPEN':
           break;
+        case 'REPIX_PAGE_SNAPSHOT_RESPONSE': {
+          const resolveSnap = snapshotWaitersRef.current.get(msg.requestId);
+          if (resolveSnap) {
+            snapshotWaitersRef.current.delete(msg.requestId);
+            resolveSnap(msg.snapshot);
+          }
+          break;
+        }
+        case 'REPIX_FORM_FILL_RESULT': {
+          const resolveFill = formFillWaitersRef.current.get(msg.requestId);
+          if (resolveFill) {
+            formFillWaitersRef.current.delete(msg.requestId);
+            resolveFill({
+              filledCount: msg.filledCount,
+              skippedFields: msg.skippedFields,
+              errorMessage: msg.errorMessage,
+            });
+          }
+          break;
+        }
       }
     }
 
@@ -192,6 +223,56 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
     [],
   );
 
+  const requestPageSnapshot = useCallback((): Promise<CopilotPageSnapshotDto | null> => {
+    if (typeof window === 'undefined' || !window.parent || window.parent === window) {
+      return Promise.resolve(null);
+    }
+    const requestId = `snap-${String(Date.now())}-${String(Math.random()).slice(2, 8)}`;
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        snapshotWaitersRef.current.delete(requestId);
+        resolve(null);
+      }, 2000);
+      snapshotWaitersRef.current.set(requestId, (snapshot) => {
+        window.clearTimeout(timer);
+        resolve(snapshot);
+      });
+      postToHost({ type: 'REPIX_PAGE_SNAPSHOT_REQUEST', requestId }, hostOriginRef.current ?? '*');
+    });
+  }, []);
+
+  const requestFormFill = useCallback(
+    (fields: CopilotFormFillItemDto[]): Promise<HostFormFillResult> => {
+      if (typeof window === 'undefined' || !window.parent || window.parent === window) {
+        return Promise.resolve({
+          filledCount: 0,
+          skippedFields: fields.map((f) => f.label || f.fieldKey),
+          errorMessage: 'Not connected to a host page.',
+        });
+      }
+      const requestId = `fill-${String(Date.now())}-${String(Math.random()).slice(2, 8)}`;
+      return new Promise((resolve) => {
+        const timer = window.setTimeout(() => {
+          formFillWaitersRef.current.delete(requestId);
+          resolve({
+            filledCount: 0,
+            skippedFields: fields.map((f) => f.label || f.fieldKey),
+            errorMessage: 'Form fill request timed out.',
+          });
+        }, 3000);
+        formFillWaitersRef.current.set(requestId, (res) => {
+          window.clearTimeout(timer);
+          resolve(res);
+        });
+        postToHost(
+          { type: 'REPIX_FORM_FILL_REQUEST', requestId, fields },
+          hostOriginRef.current ?? '*',
+        );
+      });
+    },
+    [],
+  );
+
   const notifyActionCompleted = useCallback(
     (payload: {
       actionSlug: string;
@@ -223,6 +304,8 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
     pageContext,
     requestHostIdentity,
     requestHostLocalFetch,
+    requestPageSnapshot,
+    requestFormFill,
     notifyActionCompleted,
     notifyThemeChanged,
     navigateHost,

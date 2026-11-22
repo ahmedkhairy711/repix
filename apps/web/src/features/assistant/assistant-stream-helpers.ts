@@ -177,6 +177,7 @@ export function createPortalStreamHandler(
         break;
       case 'step.lookup':
       case 'step.local_fetch':
+      case 'run.form_fill_proposed':
         break;
     }
   };

@@ -234,4 +234,74 @@ describe('RepixCopilot loader (018-embedded-copilot-widget)', () => {
     expect(root?.getAttribute('data-repix-theme')).toBe('light');
     document.documentElement.classList.remove('dark');
   });
+
+  it('handles REPIX_PAGE_SNAPSHOT_REQUEST and REPIX_FORM_FILL_REQUEST only from trusted origin', () => {
+    document.body.innerHTML = `
+      <h1>New Shipment</h1>
+      <form><input name="receiver_name" type="text" /></form>
+    `;
+    instance = init({
+      publicKey: 'pk_live_dom',
+      widgetBaseUrl: 'https://app.repix.ai',
+      apiBaseUrl: 'https://api.repix.ai',
+    });
+
+    const iframe = document.querySelector('iframe');
+    const postMessageSpy = vi.fn<(msg: unknown, targetOrigin: string) => void>();
+    Object.defineProperty(iframe, 'contentWindow', {
+      value: { postMessage: postMessageSpy },
+      configurable: true,
+    });
+
+    // Untrusted origin snapshot request ignored
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://evil.example',
+        data: { type: 'REPIX_PAGE_SNAPSHOT_REQUEST', requestId: 'snap-evil' },
+      }),
+    );
+    expect(postMessageSpy).not.toHaveBeenCalled();
+
+    // Trusted origin snapshot request succeeds
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://app.repix.ai',
+        data: { type: 'REPIX_PAGE_SNAPSHOT_REQUEST', requestId: 'snap-1' },
+      }),
+    );
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'REPIX_PAGE_SNAPSHOT_RESPONSE',
+        requestId: 'snap-1',
+        snapshot: expect.objectContaining({
+          headings: ['New Shipment'],
+        }),
+      }),
+      'https://app.repix.ai',
+    );
+
+    // Trusted origin form fill populates input safely
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://app.repix.ai',
+        data: {
+          type: 'REPIX_FORM_FILL_REQUEST',
+          requestId: 'fill-1',
+          fields: [{ fieldKey: 'receiver_name', label: 'Receiver', value: 'Karim Ali' }],
+        },
+      }),
+    );
+    expect(document.querySelector<HTMLInputElement>('input[name="receiver_name"]')?.value).toBe(
+      'Karim Ali',
+    );
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      {
+        type: 'REPIX_FORM_FILL_RESULT',
+        requestId: 'fill-1',
+        filledCount: 1,
+        skippedFields: [],
+      },
+      'https://app.repix.ai',
+    );
+  });
 });

@@ -631,4 +631,56 @@ describe('CopilotEmbedPage (018-embedded-copilot-widget)', () => {
     expect(await screen.findByText(/خدمة المساعد غير متاحة مؤقتاً/i)).toBeInTheDocument();
     expect(screen.queryByText(/HTTP 405/i)).not.toBeInTheDocument();
   });
+
+  it('renders editable FormFillCard from run.form_fill_proposed SSE event and toggles page reading cleanly', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/embed/copilot?publicKey=pk_live_fill&apiBaseUrl=https://api.repix.ai&locale=en',
+    );
+    vi.mocked(copilotEmbedApi.listPendingApprovals).mockResolvedValue([]);
+    vi.mocked(streamCopilotRun).mockImplementation((_base, _input, onEvent) => {
+      onEvent({ event: 'run.started', data: { runId: 'run-fill', sessionId: 'sess-fill' } });
+      onEvent({
+        event: 'run.form_fill_proposed',
+        data: {
+          proposalId: 'ff-1',
+          summary: 'Ready to fill customer details.',
+          fields: [
+            { fieldKey: 'customer_name', label: 'Customer Name', value: 'Ahmed Hassan' },
+            { fieldKey: 'city', label: 'City', value: 'Cairo' },
+          ],
+        },
+      });
+      return Promise.resolve();
+    });
+
+    const user = userEvent.setup();
+    render(<CopilotEmbedPage />);
+
+    const readToggle = screen.getByRole('button', { name: /Read current page: ON/i });
+    expect(readToggle).toHaveAttribute('aria-pressed', 'true');
+    await user.click(readToggle);
+    expect(screen.getByRole('button', { name: /Read current page: OFF/i })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await user.click(screen.getByRole('button', { name: /Read current page: OFF/i }));
+
+    const input = screen.getByPlaceholderText(/Ask to perform a task/i);
+    await user.type(input, 'Fill the open customer form');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByText('Preview Form Auto-Fill')).toBeInTheDocument();
+    expect(
+      screen.getByText('Fields will only be filled — you review and click Save yourself.'),
+    ).toBeInTheDocument();
+
+    const nameField = screen.getByLabelText('Customer Name');
+    expect(nameField).toHaveValue('Ahmed Hassan');
+    await user.clear(nameField);
+    await user.type(nameField, 'Karim Mansour');
+    expect(nameField).toHaveValue('Karim Mansour');
+    expect(screen.getByRole('button', { name: 'Fill Form Now' })).toBeInTheDocument();
+  });
 });

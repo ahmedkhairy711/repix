@@ -3,6 +3,7 @@ import type {
   CopilotActionProposalDto,
   CopilotBrowserActorContextDto,
   CopilotClarificationOptionDto,
+  CopilotFormFillProposalDto,
   CopilotPageContextDto,
 } from '@repix/contracts';
 import { resolveApiUrl } from '@/lib/api-client';
@@ -30,11 +31,19 @@ export interface EmbedConfig {
   theme?: 'light' | 'dark';
 }
 
+export interface HostFormFillResult {
+  filledCount: number;
+  skippedFields: string[];
+  errorMessage?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
   text: string;
   proposal?: CopilotActionProposalDto;
+  formFill?: CopilotFormFillProposalDto;
+  formFillResult?: HostFormFillResult;
   approval?: ApprovalRequestDto;
   clarificationOptions?: CopilotClarificationOptionDto[];
   statusLabel?: string;
@@ -100,6 +109,14 @@ export const COPILOT_EMBED_COPY = {
     themeAutoLabel: 'المظهر: تلقائي (حسب النظام) — اضغط للتبديل',
     themeLightLabel: 'المظهر: فاتح — اضغط للتبديل',
     themeDarkLabel: 'المظهر: داكن — اضغط للتبديل',
+    readPageOn: 'قراءة الصفحة الحالية: مفعّلة',
+    readPageOff: 'قراءة الصفحة الحالية: متوقفة',
+    readPagePrivacyHint: 'لا نقرأ كلمات المرور ولا نضغط حفظ تلقائياً',
+    formFillTitle: 'معاينة تعبئة النموذج في الصفحة',
+    formFillSafeNote: 'سيتم ملء الحقول فقط — أنت من يراجع ويضغط «حفظ» بنفسك.',
+    formFillApply: 'تعبئة النموذج الآن',
+    formFillApplied: 'تمت تعبئة الحقول — راجع الصفحة واضغط حفظ',
+    formFillSkipped: 'حقول لم تُعبّأ',
   },
   en: {
     title: 'Repix AI Copilot',
@@ -146,6 +163,14 @@ export const COPILOT_EMBED_COPY = {
     themeAutoLabel: 'Theme: Auto (System) — click to switch',
     themeLightLabel: 'Theme: Light — click to switch',
     themeDarkLabel: 'Theme: Dark — click to switch',
+    readPageOn: 'Read current page: ON',
+    readPageOff: 'Read current page: OFF',
+    readPagePrivacyHint: 'Passwords are never read & forms are never auto-submitted',
+    formFillTitle: 'Preview Form Auto-Fill',
+    formFillSafeNote: 'Fields will only be filled — you review and click Save yourself.',
+    formFillApply: 'Fill Form Now',
+    formFillApplied: 'Fields filled — review the form and click Save',
+    formFillSkipped: 'Skipped fields',
   },
 } as const;
 

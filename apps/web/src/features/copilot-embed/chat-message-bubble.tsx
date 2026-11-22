@@ -1,4 +1,4 @@
-import type { CopilotActionProposalDto } from '@repix/contracts';
+import type { CopilotActionProposalDto, CopilotFormFillItemDto } from '@repix/contracts';
 import type { ReactElement } from 'react';
 import { RepixMark } from '@/components/brand/repix-logo';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +16,7 @@ import {
   type CopilotEmbedCopy,
 } from './copilot-embed-types';
 import { CopilotMarkdown } from './copilot-markdown';
+import { FormFillCard } from './form-fill-card';
 import { ProposalConfirmCard } from './proposal-confirm-card';
 
 interface ChatMessageBubbleProps {
@@ -41,6 +42,7 @@ interface ChatMessageBubbleProps {
   onToggleEdit: (executionId: string) => void;
   onCancelProposal: (messageId: string) => void;
   onConfirmProposal: (messageId: string, proposal: CopilotActionProposalDto) => void;
+  onApplyFormFill: (messageId: string, fields: CopilotFormFillItemDto[]) => Promise<void>;
 }
 
 export function ChatMessageBubble({
@@ -61,6 +63,7 @@ export function ChatMessageBubble({
   onToggleEdit,
   onCancelProposal,
   onConfirmProposal,
+  onApplyFormFill,
 }: ChatMessageBubbleProps): ReactElement {
   if (message.role === 'user') {
     return (
@@ -144,6 +147,16 @@ export function ChatMessageBubble({
                 onConfirmProposal(message.id, message.proposal);
               }
             }}
+          />
+        ) : null}
+
+        {message.formFill ? (
+          <FormFillCard
+            proposal={message.formFill}
+            result={message.formFillResult}
+            locale={locale}
+            copy={copy}
+            onApply={(fields) => onApplyFormFill(message.id, fields)}
           />
         ) : null}
 

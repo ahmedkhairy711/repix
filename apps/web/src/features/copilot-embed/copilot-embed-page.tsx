@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { CountBadge } from '@/components/ui/count-badge';
 import {
   CloseCircleIcon,
+  DocumentTextIcon,
   GlobalIcon,
   MicrophoneIcon,
   MoonIcon,
@@ -35,6 +36,7 @@ import { useSpeechInput } from './use-speech-input';
 export function CopilotEmbedPage(): ReactElement {
   const [localeOverride, setLocaleOverride] = useState<'ar' | 'en' | null>(null);
   const [activeTab, setActiveTab] = useState<'chat' | 'approvals'>('chat');
+  const [readPageEnabled, setReadPageEnabled] = useState(true);
   const [promptInput, setPromptInput] = useState('');
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
@@ -64,8 +66,11 @@ export function CopilotEmbedPage(): ReactElement {
     locale,
     copy,
     pageContext: bridge.pageContext,
+    readPageEnabled,
     requestHostIdentity: bridge.requestHostIdentity,
     requestHostLocalFetch: bridge.requestHostLocalFetch,
+    requestPageSnapshot: bridge.requestPageSnapshot,
+    requestFormFill: bridge.requestFormFill,
     notifyActionCompleted: bridge.notifyActionCompleted,
     refreshApprovals: approvalsState.refreshApprovals,
     onError: setErrorBanner,
@@ -296,6 +301,7 @@ export function CopilotEmbedPage(): ReactElement {
                 onToggleEdit={chat.toggleProposalEdit}
                 onCancelProposal={chat.cancelProposal}
                 onConfirmProposal={(id, proposal) => void chat.confirmProposal(id, proposal)}
+                onApplyFormFill={chat.applyFormFill}
               />
             ))}
 
@@ -326,7 +332,28 @@ export function CopilotEmbedPage(): ReactElement {
             <div ref={messagesEndRef} />
           </div>
 
-          <form onSubmit={(e) => void handleSend(e)} className="border-t border-border bg-card p-3">
+          <form
+            onSubmit={(e) => void handleSend(e)}
+            className="space-y-2 border-t border-border bg-card p-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <button
+                type="button"
+                aria-pressed={readPageEnabled}
+                onClick={() => setReadPageEnabled((prev) => !prev)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium transition-colors ${
+                  readPageEnabled
+                    ? 'border-primary/35 bg-primary/10 text-primary'
+                    : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <DocumentTextIcon aria-hidden="true" className="size-3.5" />
+                <span>{readPageEnabled ? copy.readPageOn : copy.readPageOff}</span>
+              </button>
+              <span className="truncate text-[10px] text-muted-foreground">
+                {copy.readPagePrivacyHint}
+              </span>
+            </div>
             <div className="flex items-center gap-1.5 rounded-md border border-input bg-background px-2.5 py-1.5 shadow-2xs transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
               <input
                 type="text"
