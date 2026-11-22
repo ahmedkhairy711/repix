@@ -12,15 +12,19 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiParam, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { TenantRole } from '@repix/contracts';
 import type {
   ActionDefinitionDto,
   AuthUserDto,
   BulkToggleActionsResultDto,
+  CommitDiscoveredActionsResultDto,
   DryRunActionResultDto,
+  EnrichDiscoveredActionsResultDto,
   ExternalSystemDto,
   ExternalSystemWithSecretsDto,
   ImportOpenApiResultDto,
+  PreviewActionDiscoveryResultDto,
   SystemAuditSummaryDto,
   TestSystemHandshakeResultDto,
   WorkspaceSummaryDto,
@@ -36,6 +40,7 @@ import { SessionAuthGuard } from '../../common/guards/session-auth.guard.js';
 import { WorkspaceMembershipGuard } from '../../common/guards/workspace-membership.guard.js';
 import { WorkspaceRoleGuard } from '../../common/guards/workspace-role.guard.js';
 import { ActionDefinitionsService } from './action-definitions.service.js';
+import { ActionDiscoveryService } from './action-discovery.service.js';
 import {
   BulkToggleActionsDto,
   CreateActionDefinitionDto,
@@ -46,6 +51,11 @@ import {
   UpdateActionDefinitionDto,
   UpdateExternalSystemDto,
 } from './dto/action-catalog.dto.js';
+import {
+  CommitDiscoveredActionsDto,
+  EnrichDiscoveredActionsDto,
+  PreviewActionDiscoveryDto,
+} from './dto/action-discovery.dto.js';
 import { ExternalSystemsService } from './external-systems.service.js';
 
 const ALL_ROLES = [TenantRole.Owner, TenantRole.Admin, TenantRole.Agent] as const;
@@ -60,6 +70,7 @@ export class ActionCatalogController {
   constructor(
     private readonly systemsService: ExternalSystemsService,
     private readonly actionsService: ActionDefinitionsService,
+    private readonly discoveryService: ActionDiscoveryService,
   ) {}
 
   @Get()
@@ -242,6 +253,70 @@ export class ActionCatalogController {
     @Req() req: Request,
   ): Promise<ImportOpenApiResultDto> {
     return this.actionsService.importOpenApi(
+      workspace.id,
+      systemId,
+      user.id,
+      dto,
+      extractRequestCorrelationId(req),
+    );
+  }
+
+  @Post(':systemId/actions/discovery/preview')
+  @HttpCode(200)
+  @Roles(...MANAGERS)
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiSecurity('csrf-header')
+  @ApiOperation({
+    summary: 'Parse and preview actions from cURL, Swagger URL, OpenAPI, Postman, or Chrome HAR',
+  })
+  previewActionDiscovery(
+    @CurrentWorkspace() workspace: WorkspaceSummaryDto,
+    @Param('systemId', ParseUUIDPipe) systemId: string,
+    @Body() dto: PreviewActionDiscoveryDto,
+  ): Promise<PreviewActionDiscoveryResultDto> {
+    return this.discoveryService.preview(workspace.id, systemId, dto);
+  }
+
+  @Post(':systemId/actions/discovery/enrich')
+  @HttpCode(200)
+  @Roles(...MANAGERS)
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiSecurity('csrf-header')
+  @ApiOperation({
+    summary: 'Generate clear Arabic/English labels and descriptions for discovered action drafts',
+  })
+  enrichDiscoveredActions(
+    @CurrentWorkspace() workspace: WorkspaceSummaryDto,
+    @CurrentUser() user: AuthUserDto,
+    @Param('systemId', ParseUUIDPipe) systemId: string,
+    @Body() dto: EnrichDiscoveredActionsDto,
+    @Req() req: Request,
+  ): Promise<EnrichDiscoveredActionsResultDto> {
+    return this.discoveryService.enrichDrafts(
+      workspace.id,
+      systemId,
+      user.id,
+      dto,
+      extractRequestCorrelationId(req),
+    );
+  }
+
+  @Post(':systemId/actions/discovery/commit')
+  @HttpCode(200)
+  @Roles(...MANAGERS)
+  @ApiSecurity('csrf-header')
+  @ApiOperation({
+    summary:
+      'Commit selected discovered actions with Safe Merge semantics (new actions start disabled)',
+  })
+  commitDiscoveredActions(
+    @CurrentWorkspace() workspace: WorkspaceSummaryDto,
+    @CurrentUser() user: AuthUserDto,
+    @Param('systemId', ParseUUIDPipe) systemId: string,
+    @Body() dto: CommitDiscoveredActionsDto,
+    @Req() req: Request,
+  ): Promise<CommitDiscoveredActionsResultDto> {
+    return this.discoveryService.commit(
       workspace.id,
       systemId,
       user.id,

@@ -232,6 +232,25 @@ export function ActionsCatalogTab({
           workspaceId={workspaceId}
           systemId={systemId}
           actionId={selectedAction.id}
+          onApplyAllowlist={async (fields, rootPath) => {
+            onError(null);
+            onSuccess(null);
+            try {
+              await actionStudioApi.updateAction(workspaceId, systemId, selectedAction.id, {
+                outputAllowlist: fields,
+                ...(rootPath !== null ? { responseRootPath: rootPath } : {}),
+                expectedVersion: selectedAction.version,
+              });
+              await onReloadActions(systemId);
+              onSuccess(
+                locale === 'ar'
+                  ? `تم تحديث الحقول المسموحة (${String(fields.length)} حقل) بنجاح.`
+                  : `Saved ${String(fields.length)} allowed output fields.`,
+              );
+            } catch (err: unknown) {
+              onError(err instanceof Error ? err.message : t('copilotStudioSaveError'));
+            }
+          }}
           onError={onError}
         />
       ) : null}

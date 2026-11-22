@@ -3,13 +3,18 @@ import { useId, useState, type FormEvent, type ReactElement } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
-import { StarsMinimalisticIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Listbox } from '@/components/ui/listbox';
 import { Spinner } from '@/components/ui/spinner';
 import { useLocale } from '@/lib/i18n/locale-provider';
+import {
+  buildSchemaAndMappingFromVisualParams,
+  type VisualParamRow,
+} from './action-schema-helpers';
 import { actionStudioApi } from './action-studio-api';
 import { RISK_LABELS } from './action-studio-constants';
+import { SmartActionImporter } from './smart-action-importer';
+import { VisualParamsEditor } from './visual-params-editor';
 
 interface CreateActionCardsProps {
   workspaceId: string;
@@ -27,6 +32,7 @@ export function CreateActionCards({
   onSuccess,
 }: CreateActionCardsProps): ReactElement {
   const { t, locale } = useLocale();
+  const isAr = locale === 'ar';
   const actSlugId = useId();
   const actNameArId = useId();
   const actNameEnId = useId();
@@ -42,15 +48,16 @@ export function CreateActionCards({
   const [actMethod, setActMethod] = useState<ActionHttpMethod>(ActionHttpMethod.Get);
   const [actPath, setActPath] = useState('/api/');
   const [actRisk, setActRisk] = useState<ActionRiskTier>(ActionRiskTier.Tier0Read);
+  const [paramRows, setParamRows] = useState<VisualParamRow[]>([]);
   const [creatingAction, setCreatingAction] = useState(false);
-  const [openApiText, setOpenApiText] = useState('');
-  const [importingOpenApi, setImportingOpenApi] = useState(false);
 
   const handleCreateAction = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     setCreatingAction(true);
     onError(null);
     try {
+      const { inputSchemaJson, requestMappingJson } =
+        buildSchemaAndMappingFromVisualParams(paramRows);
       await actionStudioApi.createAction(workspaceId, systemId, {
         slug: actSlug.trim(),
         displayNameAr: actNameAr.trim(),
@@ -58,7 +65,8 @@ export function CreateActionCards({
         description: actDesc.trim(),
         httpMethod: actMethod,
         pathTemplate: actPath.trim(),
-        inputSchemaJson: { type: 'object', properties: {} },
+        inputSchemaJson,
+        requestMappingJson: requestMappingJson.length > 0 ? requestMappingJson : null,
         riskTier: actRisk,
         isEnabled: false,
       });
@@ -67,6 +75,7 @@ export function CreateActionCards({
       setActNameAr('');
       setActNameEn('');
       setActDesc('');
+      setParamRows([]);
       onSuccess(t('copilotActionCreated'));
     } catch (err: unknown) {
       onError(err instanceof Error ? err.message : t('copilotStudioSaveError'));
@@ -75,45 +84,37 @@ export function CreateActionCards({
     }
   };
 
-  const handleImportOpenApi = async (event: FormEvent): Promise<void> => {
-    event.preventDefault();
-    if (!openApiText.trim()) {
-      return;
-    }
-    setImportingOpenApi(true);
-    onError(null);
-    try {
-      const res = await actionStudioApi.importOpenApi(workspaceId, systemId, {
-        specContent: openApiText,
-      });
-      await onReloadActions();
-      setOpenApiText('');
-      onSuccess(t('copilotOpenApiImported').replace('{count}', String(res.importedCount)));
-    } catch (err: unknown) {
-      onError(err instanceof Error ? err.message : t('copilotStudioSaveError'));
-    } finally {
-      setImportingOpenApi(false);
-    }
-  };
-
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div className="space-y-6">
+      <SmartActionImporter
+        workspaceId={workspaceId}
+        systemId={systemId}
+        onReloadActions={onReloadActions}
+        onError={onError}
+        onSuccess={onSuccess}
+      />
+
       <Card className="p-6">
         <CardHeader className="p-0">
           <CardTitle className="text-base">{t('copilotCreateActionTitle')}</CardTitle>
+          <CardDescription className="mt-1">
+            {isAr
+              ? 'أو أنشئ أداة مخصصة يدوياً مع محرر المعاملات المرئي بدون كتابة JSON.'
+              : 'Or define a single custom action manually using the visual parameters builder.'}
+          </CardDescription>
         </CardHeader>
-        <form onSubmit={(e) => void handleCreateAction(e)} className="mt-4 space-y-3">
-          <FormField id={actSlugId} label="Slug" errorKey={null} required>
-            <Input
-              id={actSlugId}
-              required
-              dir="ltr"
-              value={actSlug}
-              onChange={(e) => setActSlug(e.target.value)}
-              placeholder="create_invoice"
-            />
-          </FormField>
-          <div className="grid grid-cols-2 gap-3">
+        <form onSubmit={(e) => void handleCreateAction(e)} className="mt-4 space-y-3.5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <FormField id={actSlugId} label="Slug" errorKey={null} required>
+              <Input
+                id={actSlugId}
+                required
+                dir="ltr"
+                value={actSlug}
+                onChange={(e) => setActSlug(e.target.value)}
+                placeholder="create_invoice"
+              />
+            </FormField>
             <FormField id={actNameArId} label={t('copilotNameArLabel')} errorKey={null} required>
               <Input
                 id={actNameArId}
@@ -132,6 +133,7 @@ export function CreateActionCards({
               />
             </FormField>
           </div>
+
           <FormField id={actDescId} label={t('copilotDescLabel')} errorKey={null} required>
             <Input
               id={actDescId}
@@ -140,7 +142,8 @@ export function CreateActionCards({
               onChange={(e) => setActDesc(e.target.value)}
             />
           </FormField>
-          <div className="grid grid-cols-2 gap-3">
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <FormField id={actMethodId} label="HTTP Method" errorKey={null} required>
               <Listbox
                 id={actMethodId}
@@ -165,57 +168,33 @@ export function CreateActionCards({
                 onChange={(e) => setActPath(e.target.value)}
               />
             </FormField>
+            <FormField id={actRiskId} label={t('copilotRiskTierLabel')} errorKey={null} required>
+              <Listbox
+                id={actRiskId}
+                aria-label={t('copilotRiskTierLabel')}
+                value={actRisk}
+                onChange={setActRisk}
+                options={[
+                  { value: ActionRiskTier.Tier0Read, label: RISK_LABELS.tier_0_read[locale] },
+                  {
+                    value: ActionRiskTier.Tier1WriteLow,
+                    label: RISK_LABELS.tier_1_write_low[locale],
+                  },
+                  {
+                    value: ActionRiskTier.Tier2WriteHigh,
+                    label: RISK_LABELS.tier_2_write_high[locale],
+                  },
+                  { value: ActionRiskTier.Tier3Blocked, label: RISK_LABELS.tier_3_blocked[locale] },
+                ]}
+              />
+            </FormField>
           </div>
-          <FormField id={actRiskId} label={t('copilotRiskTierLabel')} errorKey={null} required>
-            <Listbox
-              id={actRiskId}
-              aria-label={t('copilotRiskTierLabel')}
-              value={actRisk}
-              onChange={setActRisk}
-              options={[
-                { value: ActionRiskTier.Tier0Read, label: RISK_LABELS.tier_0_read[locale] },
-                {
-                  value: ActionRiskTier.Tier1WriteLow,
-                  label: RISK_LABELS.tier_1_write_low[locale],
-                },
-                {
-                  value: ActionRiskTier.Tier2WriteHigh,
-                  label: RISK_LABELS.tier_2_write_high[locale],
-                },
-                { value: ActionRiskTier.Tier3Blocked, label: RISK_LABELS.tier_3_blocked[locale] },
-              ]}
-            />
-          </FormField>
+
+          <VisualParamsEditor rows={paramRows} onChange={setParamRows} />
+
           <Button type="submit" disabled={creatingAction}>
             {creatingAction ? <Spinner /> : null}
             <span>{t('copilotCreateActionButton')}</span>
-          </Button>
-        </form>
-      </Card>
-
-      <Card className="p-6">
-        <CardHeader className="p-0">
-          <CardTitle className="text-base">{t('copilotOpenApiTitle')}</CardTitle>
-          <CardDescription className="mt-1">{t('copilotOpenApiDesc')}</CardDescription>
-        </CardHeader>
-        <form onSubmit={(e) => void handleImportOpenApi(e)} className="mt-4 space-y-3">
-          <textarea
-            dir="ltr"
-            rows={10}
-            value={openApiText}
-            onChange={(e) => setOpenApiText(e.target.value)}
-            placeholder={
-              'openapi: "3.0.3"\npaths:\n  /api/customers:\n    get:\n      operationId: search_customers'
-            }
-            className="w-full rounded-md border border-border bg-background p-3 font-mono text-xs text-foreground"
-          />
-          <Button type="submit" disabled={importingOpenApi || !openApiText.trim()}>
-            {importingOpenApi ? (
-              <Spinner />
-            ) : (
-              <StarsMinimalisticIcon aria-hidden="true" className="size-4" />
-            )}
-            <span>{t('copilotOpenApiButton')}</span>
           </Button>
         </form>
       </Card>
