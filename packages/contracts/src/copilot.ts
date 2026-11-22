@@ -202,6 +202,7 @@ export interface WorkspaceKnowledgeChatTurnDto {
 
 export interface WorkspaceKnowledgeChatInput {
   message: string;
+  threadId?: string;
   locale?: 'ar' | 'en';
   history?: WorkspaceKnowledgeChatTurnDto[];
 }
@@ -219,6 +220,7 @@ export interface WorkspaceKnowledgeActionLinkDto {
 }
 
 export interface WorkspaceKnowledgeChatResponseDto {
+  threadId?: string;
   reply: string;
   citations: WorkspaceKnowledgeCitationDto[];
   actions?: WorkspaceKnowledgeActionLinkDto[];
@@ -226,3 +228,31 @@ export interface WorkspaceKnowledgeChatResponseDto {
   provider: string | null;
   model: string | null;
 }
+
+export interface AssistantThreadSummaryDto {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssistantThreadMessageDto {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations: WorkspaceKnowledgeCitationDto[];
+  actions: WorkspaceKnowledgeActionLinkDto[];
+  grounded: boolean | null;
+  createdAt: string;
+}
+
+export interface AssistantThreadDetailDto {
+  thread: AssistantThreadSummaryDto;
+  messages: AssistantThreadMessageDto[];
+}
+
+export type KnowledgeChatStreamEvent =
+  | { event: 'thread.ready'; data: { threadId: string; title: string } }
+  | { event: 'message.delta'; data: { delta: string } }
+  | { event: 'message.completed'; data: WorkspaceKnowledgeChatResponseDto }
+  | { event: 'message.error'; data: { code: string; message: string } };

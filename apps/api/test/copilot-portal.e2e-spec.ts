@@ -154,6 +154,8 @@ describe('Standalone Copilot Portal Session (024-copilot-enterprise-deployment) 
     throttlerStorage.reset();
     mockAiAdapter.reset();
     await prisma.actionExecution.deleteMany();
+    await prisma.assistantMessage.deleteMany();
+    await prisma.assistantThread.deleteMany();
     await prisma.copilotRun.deleteMany();
     await prisma.copilotSession.deleteMany();
     await prisma.approvalRequest.deleteMany();
@@ -362,5 +364,56 @@ describe('Standalone Copilot Portal Session (024-copilot-enterprise-deployment) 
       .set(CSRF_HEADER)
       .send({})
       .expect(403);
+
+    // Live SSE streaming + thread persistence + reload + delete + cross-tenant protection
+    mockAiAdapter.enqueueResult({
+      text: 'Initial consultation costs 350 EGP.',
+      toolCalls: [],
+      finishReason: 'stop',
+      promptTokens: 50,
+      completionTokens: 10,
+      totalTokens: 60,
+    });
+
+    const sseRes = await request(app.getHttpServer())
+      .post(`/api/v1/workspaces/${tenantB.workspace.id}/copilot/knowledge-chat/stream`)
+      .set('Cookie', tenantB.cookie)
+      .set(CSRF_HEADER)
+      .send({ message: 'How much is the initial consultation?', locale: 'en' })
+      .expect(200);
+    expect(sseRes.text).toContain('event: thread.ready');
+    expect(sseRes.text).toContain('event: message.completed');
+    expect(sseRes.text).toContain('350 EGP');
+
+    const threadsRes = await request(app.getHttpServer())
+      .get(`/api/v1/workspaces/${tenantB.workspace.id}/copilot/threads`)
+      .set('Cookie', tenantB.cookie)
+      .expect(200);
+    expect(threadsRes.body.length).toBeGreaterThanOrEqual(1);
+    const createdThreadId = String(threadsRes.body[0].id);
+
+    const detailRes = await request(app.getHttpServer())
+      .get(`/api/v1/workspaces/${tenantB.workspace.id}/copilot/threads/${createdThreadId}`)
+      .set('Cookie', tenantB.cookie)
+      .expect(200);
+    expect(detailRes.body.messages.length).toBe(2);
+
+    // Tenant A cannot read Tenant B's persisted thread
+    await request(app.getHttpServer())
+      .get(`/api/v1/workspaces/${tenantB.workspace.id}/copilot/threads/${createdThreadId}`)
+      .set('Cookie', tenantA.cookie)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/workspaces/${tenantA.workspace.id}/copilot/threads/${createdThreadId}`)
+      .set('Cookie', tenantA.cookie)
+      .expect(404);
+
+    // Delete thread cleanly
+    await request(app.getHttpServer())
+      .delete(`/api/v1/workspaces/${tenantB.workspace.id}/copilot/threads/${createdThreadId}`)
+      .set('Cookie', tenantB.cookie)
+      .set(CSRF_HEADER)
+      .expect(204);
   });
 });

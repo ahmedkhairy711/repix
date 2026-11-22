@@ -90,6 +90,7 @@ describe('AssistantPage (024-copilot-enterprise-deployment)', () => {
   it('bootstraps a Level 3 portal session and streams assistant answers without any browser script', async () => {
     const user = userEvent.setup();
     vi.spyOn(assistantApi, 'listSystems').mockResolvedValue([makeSystem()]);
+    vi.spyOn(assistantApi, 'listThreads').mockResolvedValue([]);
     vi.spyOn(assistantApi, 'createPortalSession').mockResolvedValue({
       systemId: 'sys-1',
       systemName: 'Alpha ERP',
@@ -142,6 +143,7 @@ describe('AssistantPage (024-copilot-enterprise-deployment)', () => {
     vi.spyOn(assistantApi, 'listSystems').mockResolvedValue([
       makeSystem({ executionMode: ExecutionMode.BrowserProxy }),
     ]);
+    vi.spyOn(assistantApi, 'listThreads').mockResolvedValue([]);
     vi.spyOn(assistantApi, 'createPortalSession').mockResolvedValue({
       systemId: 'sys-1',
       systemName: 'Alpha ERP',
@@ -158,16 +160,29 @@ describe('AssistantPage (024-copilot-enterprise-deployment)', () => {
     expect(await screen.findByText(/runs inside your CRM browser/i)).toBeInTheDocument();
   });
 
-  it('defaults to the built-in Workspace Knowledge Assistant when no CRM is connected and shows grounded citations', async () => {
+  it('defaults to the built-in Workspace Knowledge Assistant when no CRM is connected and streams grounded citations', async () => {
     const user = userEvent.setup();
     vi.spyOn(assistantApi, 'listSystems').mockResolvedValue([]);
-    const knowledgeSpy = vi.spyOn(assistantApi, 'sendKnowledgeChat').mockResolvedValue({
-      reply: 'Our consultation fee is 300 EGP.',
-      citations: [{ id: 'kb-1', title: 'Consultation Fee FAQ', type: 'faq' }],
-      grounded: true,
-      provider: 'gemini',
-      model: 'gemini-2.5-flash',
-    });
+    vi.spyOn(assistantApi, 'listThreads').mockResolvedValue([]);
+    const knowledgeSpy = vi
+      .spyOn(assistantApi, 'streamKnowledgeChat')
+      .mockImplementation((_wsId, _input, onEvent) => {
+        onEvent({ event: 'thread.ready', data: { threadId: 't-1', title: 'Services' } });
+        onEvent({ event: 'message.delta', data: { delta: 'Our consultation fee ' } });
+        onEvent({ event: 'message.delta', data: { delta: 'is 300 EGP.' } });
+        onEvent({
+          event: 'message.completed',
+          data: {
+            threadId: 't-1',
+            reply: 'Our consultation fee is 300 EGP.',
+            citations: [{ id: 'kb-1', title: 'Consultation Fee FAQ', type: 'faq' }],
+            grounded: true,
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+          },
+        });
+        return Promise.resolve();
+      });
 
     renderAssistant();
 
@@ -189,22 +204,31 @@ describe('AssistantPage (024-copilot-enterprise-deployment)', () => {
         message: 'Summarize our approved services and prices',
         locale: 'en',
       }),
+      expect.any(Function),
     );
   });
 
   it('renders clickable screen redirect links when workspace knowledge is empty', async () => {
     const user = userEvent.setup();
     vi.spyOn(assistantApi, 'listSystems').mockResolvedValue([]);
-    vi.spyOn(assistantApi, 'sendKnowledgeChat').mockResolvedValue({
-      reply: 'Hello! Add knowledge to get started.',
-      citations: [],
-      actions: [
-        { label: 'Open Knowledge Base', to: '/app/knowledge', variant: 'primary' },
-        { label: 'Connect CRM', to: '/app/copilot', variant: 'outline' },
-      ],
-      grounded: false,
-      provider: null,
-      model: null,
+    vi.spyOn(assistantApi, 'listThreads').mockResolvedValue([]);
+    vi.spyOn(assistantApi, 'streamKnowledgeChat').mockImplementation((_wsId, _input, onEvent) => {
+      onEvent({
+        event: 'message.completed',
+        data: {
+          threadId: 't-2',
+          reply: 'Hello! Add knowledge to get started.',
+          citations: [],
+          actions: [
+            { label: 'Open Knowledge Base', to: '/app/knowledge', variant: 'primary' },
+            { label: 'Connect CRM', to: '/app/copilot', variant: 'outline' },
+          ],
+          grounded: false,
+          provider: null,
+          model: null,
+        },
+      });
+      return Promise.resolve();
     });
 
     renderAssistant();
@@ -221,5 +245,55 @@ describe('AssistantPage (024-copilot-enterprise-deployment)', () => {
       'href',
       '/app/copilot',
     );
+  });
+
+  it('loads and switches saved conversation threads from the sidebar', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(assistantApi, 'listSystems').mockResolvedValue([]);
+    vi.spyOn(assistantApi, 'listThreads').mockResolvedValue([
+      {
+        id: 't-saved',
+        title: 'Clinic working hours',
+        createdAt: '2026-11-22T05:00:00.000Z',
+        updatedAt: '2026-11-22T05:05:00.000Z',
+      },
+    ]);
+    vi.spyOn(assistantApi, 'getThread').mockResolvedValue({
+      thread: {
+        id: 't-saved',
+        title: 'Clinic working hours',
+        createdAt: '2026-11-22T05:00:00.000Z',
+        updatedAt: '2026-11-22T05:05:00.000Z',
+      },
+      messages: [
+        {
+          id: 'm-1',
+          role: 'user',
+          content: 'What are our clinic hours?',
+          citations: [],
+          actions: [],
+          grounded: false,
+          createdAt: '2026-11-22T05:00:00.000Z',
+        },
+        {
+          id: 'm-2',
+          role: 'assistant',
+          content: 'We are open Saturday through Thursday, 10:00 AM to 8:00 PM.',
+          citations: [{ id: 'kb-hours', title: 'Working Hours', type: 'branch' }],
+          actions: [],
+          grounded: true,
+          createdAt: '2026-11-22T05:00:01.000Z',
+        },
+      ],
+    });
+
+    renderAssistant();
+
+    const threadBtn = await screen.findByRole('button', { name: /Clinic working hours/i });
+    await user.click(threadBtn);
+
+    expect(
+      await screen.findByText('We are open Saturday through Thursday, 10:00 AM to 8:00 PM.'),
+    ).toBeInTheDocument();
   });
 });

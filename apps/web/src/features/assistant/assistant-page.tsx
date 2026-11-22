@@ -27,32 +27,8 @@ import { CopilotMarkdown } from '@/features/copilot-embed/copilot-markdown';
 import { SeedSampleButton } from '@/features/knowledge/seed-sample-button';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { cn } from '@/lib/utils';
+import { AssistantSkeleton, AssistantThreadsSidebar } from './assistant-threads-sidebar';
 import { WORKSPACE_KNOWLEDGE_SYSTEM_ID, useAssistantPortal } from './use-assistant-portal';
-
-function AssistantSkeleton(): ReactElement {
-  return (
-    <div aria-hidden="true" className="mx-auto flex h-full max-w-4xl flex-col gap-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-2">
-          <div className="repix-skeleton h-7 w-52" />
-          <div className="repix-skeleton h-4 w-80 max-w-full" />
-        </div>
-        <div className="repix-skeleton h-9 w-56" />
-      </div>
-      <Card className="flex min-h-[28rem] flex-1 flex-col justify-between p-4">
-        <div className="space-y-4">
-          <div className="ms-auto repix-skeleton h-10 w-48 rounded-md" />
-          <div className="repix-skeleton h-24 w-3/4 rounded-md" />
-          <div className="repix-skeleton h-16 w-2/3 rounded-md" />
-        </div>
-        <div className="flex items-center gap-2 border-t border-border/60 pt-3">
-          <div className="repix-skeleton h-11 flex-1" />
-          <div className="repix-skeleton h-10 w-24" />
-        </div>
-      </Card>
-    </div>
-  );
-}
 
 export function AssistantPage(): ReactElement {
   const { session } = useAuth();
@@ -87,7 +63,7 @@ export function AssistantPage(): ReactElement {
   ];
 
   return (
-    <div className="mx-auto flex h-full max-w-4xl flex-col gap-4 p-4 text-start sm:p-6">
+    <div className="mx-auto flex h-full max-w-5xl flex-col gap-4 p-4 text-start sm:p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
@@ -162,245 +138,258 @@ export function AssistantPage(): ReactElement {
           </div>
         </Card>
       ) : (
-        <Card className="flex min-h-[28rem] flex-1 flex-col overflow-hidden">
-          {!portal.isKnowledgeMode && portal.portalSession?.requiresUserToken ? (
-            <div className="border-b border-border/70 bg-muted/30 p-3">
-              <label
-                htmlFor="portal-user-token"
-                className="mb-1 block text-xs font-medium text-foreground"
-              >
-                {t('assistantUserTokenLabel')}
-              </label>
-              <Input
-                id="portal-user-token"
-                type="password"
-                dir="ltr"
-                value={portal.userTokenInput}
-                onChange={(e) => portal.setUserTokenInput(e.target.value)}
-                placeholder={t('assistantUserTokenPlaceholder')}
-              />
-            </div>
+        <div className="flex flex-1 flex-col gap-4 lg:flex-row">
+          {portal.isKnowledgeMode ? (
+            <AssistantThreadsSidebar
+              threads={portal.threads}
+              loading={portal.threadsLoading}
+              activeThreadId={portal.activeThreadId}
+              onSelectThread={(threadId) => void portal.selectThread(threadId)}
+              onNewChat={portal.resetChat}
+              onDeleteThread={(threadId) => void portal.deleteThread(threadId)}
+            />
           ) : null}
 
-          <div className="flex-1 space-y-3 overflow-y-auto p-4">
-            {portal.messages.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center gap-4 py-8 text-center">
-                <RepixMark className="h-10" animate="idle" decorative />
-                <p className="max-w-md text-sm text-muted-foreground">
-                  {portal.isKnowledgeMode
-                    ? t('assistantKnowledgeEmptyHint')
-                    : t('assistantEmptyHint')}
-                </p>
-                {portal.isKnowledgeMode ? (
-                  <>
-                    <div className="flex max-w-lg flex-wrap justify-center gap-2">
-                      {knowledgeSuggestions.map((suggestion) => (
-                        <button
-                          key={suggestion}
-                          type="button"
-                          disabled={!portal.canSend}
-                          onClick={() => void portal.sendPromptText(suggestion)}
-                          className="inline-flex items-center rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-accent disabled:opacity-50"
-                        >
-                          {suggestion}
-                        </button>
-                      ))}
-                    </div>
-                    {portal.systems.length === 0 ? (
-                      <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
-                        <span>{t('assistantConnectCrmHint')}</span>
-                        <Link
-                          to="/app/copilot"
-                          className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-                        >
-                          <BoltIcon aria-hidden="true" className="size-3.5" />
-                          <span>{t('navCopilotStudio')}</span>
-                        </Link>
-                      </div>
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
-            ) : (
-              portal.messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={cn(
-                    'flex flex-col gap-1.5',
-                    msg.role === 'user' ? 'items-end' : 'items-start',
-                  )}
+          <Card className="flex min-h-[28rem] flex-1 flex-col overflow-hidden">
+            {!portal.isKnowledgeMode && portal.portalSession?.requiresUserToken ? (
+              <div className="border-b border-border/70 bg-muted/30 p-3">
+                <label
+                  htmlFor="portal-user-token"
+                  className="mb-1 block text-xs font-medium text-foreground"
                 >
-                  <div
-                    className={cn(
-                      'max-w-[85%] rounded-md px-3.5 py-2.5 text-sm',
-                      msg.role === 'user'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'border border-border/70 bg-muted/40 text-foreground',
-                    )}
-                  >
-                    {msg.role === 'user' ? (
-                      <p className="whitespace-pre-wrap">{msg.text}</p>
-                    ) : (
-                      <CopilotMarkdown content={msg.text} locale={locale} />
-                    )}
+                  {t('assistantUserTokenLabel')}
+                </label>
+                <Input
+                  id="portal-user-token"
+                  type="password"
+                  dir="ltr"
+                  value={portal.userTokenInput}
+                  onChange={(e) => portal.setUserTokenInput(e.target.value)}
+                  placeholder={t('assistantUserTokenPlaceholder')}
+                />
+              </div>
+            ) : null}
 
-                    {msg.citations && msg.citations.length > 0 ? (
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                          <NotebookBookmarkIcon aria-hidden="true" className="size-3" />
-                          <span>{t('assistantKnowledgeCitationsLabel')}</span>
-                        </span>
-                        {msg.citations.map((citation) => (
-                          <Link
-                            key={citation.id}
-                            to={
-                              citation.type === 'profile'
-                                ? '/app/settings/business'
-                                : '/app/knowledge'
-                            }
-                            className="inline-flex items-center rounded-pill border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
-                          >
-                            {citation.title}
-                          </Link>
-                        ))}
-                      </div>
-                    ) : null}
-
-                    {msg.actions && msg.actions.length > 0 ? (
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
-                        {msg.actions.map((action) => (
-                          <Link
-                            key={`${action.to}:${action.label}`}
-                            to={action.to}
-                            className={buttonVariants({
-                              variant: action.variant === 'primary' ? 'primary' : 'outline',
-                              size: 'sm',
-                            })}
-                          >
-                            <span>{action.label}</span>
-                            <ArrowRightIcon
-                              aria-hidden="true"
-                              className="size-3.5 shrink-0 rtl:-scale-x-100"
-                            />
-                          </Link>
-                        ))}
-                        {msg.grounded === false && canManage && workspace ? (
-                          <SeedSampleButton
-                            workspaceId={workspace.id}
-                            label={t('seedSampleAssistantButton')}
-                            variant="outline"
-                            onSeeded={(count, skipped) => {
-                              setSeedNotice(
-                                skipped
-                                  ? t('seedSampleAlreadyReady')
-                                  : t('seedSampleSuccess').replace('{count}', String(count)),
-                              );
-                            }}
-                            onError={(err) => setSeedNotice(err)}
-                          />
-                        ) : null}
-                      </div>
-                    ) : null}
-
-                    {msg.clarificationOptions && msg.clarificationOptions.length > 0 ? (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {msg.clarificationOptions.map((opt) => (
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              {portal.messages.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center gap-4 py-8 text-center">
+                  <RepixMark className="h-10" animate="idle" decorative />
+                  <p className="max-w-md text-sm text-muted-foreground">
+                    {portal.isKnowledgeMode
+                      ? t('assistantKnowledgeEmptyHint')
+                      : t('assistantEmptyHint')}
+                  </p>
+                  {portal.isKnowledgeMode ? (
+                    <>
+                      <div className="flex max-w-lg flex-wrap justify-center gap-2">
+                        {knowledgeSuggestions.map((suggestion) => (
                           <button
-                            key={`${opt.label}:${opt.prompt}`}
+                            key={suggestion}
                             type="button"
                             disabled={!portal.canSend}
-                            onClick={() => void portal.sendPromptText(opt.prompt)}
-                            className="inline-flex items-center rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-primary/20 disabled:opacity-50"
+                            onClick={() => void portal.sendPromptText(suggestion)}
+                            className="inline-flex items-center rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-accent disabled:opacity-50"
                           >
-                            {opt.label}
+                            {suggestion}
                           </button>
                         ))}
                       </div>
-                    ) : null}
+                      {portal.systems.length === 0 ? (
+                        <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+                          <span>{t('assistantConnectCrmHint')}</span>
+                          <Link
+                            to="/app/copilot"
+                            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                          >
+                            <BoltIcon aria-hidden="true" className="size-3.5" />
+                            <span>{t('navCopilotStudio')}</span>
+                          </Link>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+              ) : (
+                portal.messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={cn(
+                      'flex flex-col gap-1.5',
+                      msg.role === 'user' ? 'items-end' : 'items-start',
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        'max-w-[85%] rounded-md px-3.5 py-2.5 text-sm',
+                        msg.role === 'user'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'border border-border/70 bg-muted/40 text-foreground',
+                      )}
+                    >
+                      {msg.role === 'user' ? (
+                        <p className="whitespace-pre-wrap">{msg.text}</p>
+                      ) : (
+                        <CopilotMarkdown content={msg.text} locale={locale} />
+                      )}
 
-                    {msg.proposal ? (
-                      <div className="mt-3 space-y-2 rounded-sm border border-border bg-background p-3">
-                        <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                          {Object.entries(msg.proposal.previewParams).map(([key, val]) => (
-                            <div key={key} className="min-w-0">
-                              <dt className="text-[11px] text-muted-foreground">
-                                {localizeFieldLabel(key, null, locale)}
-                              </dt>
-                              <dd className="truncate font-medium text-foreground">
-                                {formatHumanDisplayValue(val, locale)}
-                              </dd>
-                            </div>
+                      {msg.citations && msg.citations.length > 0 ? (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                            <NotebookBookmarkIcon aria-hidden="true" className="size-3" />
+                            <span>{t('assistantKnowledgeCitationsLabel')}</span>
+                          </span>
+                          {msg.citations.map((citation) => (
+                            <Link
+                              key={citation.id}
+                              to={
+                                citation.type === 'profile'
+                                  ? '/app/settings/business'
+                                  : '/app/knowledge'
+                              }
+                              className="inline-flex items-center rounded-pill border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                            >
+                              {citation.title}
+                            </Link>
                           ))}
-                        </dl>
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={portal.confirmingId === msg.proposal.executionId}
-                          onClick={() => {
-                            if (msg.proposal) {
-                              void portal.confirmProposal(msg.proposal);
-                            }
-                          }}
-                        >
-                          {portal.confirmingId === msg.proposal.executionId ? <Spinner /> : null}
-                          <span>{t('assistantConfirmAction')}</span>
-                        </Button>
-                      </div>
-                    ) : null}
+                        </div>
+                      ) : null}
 
-                    {msg.statusBadge === 'completed' ? (
-                      <div className="mt-2 inline-flex items-center gap-1 text-xs text-primary">
-                        <CheckCircleIcon aria-hidden="true" className="size-3.5" />
-                        <span>{t('assistantActionCompleted')}</span>
-                      </div>
-                    ) : null}
+                      {msg.actions && msg.actions.length > 0 ? (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
+                          {msg.actions.map((action) => (
+                            <Link
+                              key={`${action.to}:${action.label}`}
+                              to={action.to}
+                              className={buttonVariants({
+                                variant: action.variant === 'primary' ? 'primary' : 'outline',
+                                size: 'sm',
+                              })}
+                            >
+                              <span>{action.label}</span>
+                              <ArrowRightIcon
+                                aria-hidden="true"
+                                className="size-3.5 shrink-0 rtl:-scale-x-100"
+                              />
+                            </Link>
+                          ))}
+                          {msg.grounded === false && canManage && workspace ? (
+                            <SeedSampleButton
+                              workspaceId={workspace.id}
+                              label={t('seedSampleAssistantButton')}
+                              variant="outline"
+                              onSeeded={(count, skipped) => {
+                                setSeedNotice(
+                                  skipped
+                                    ? t('seedSampleAlreadyReady')
+                                    : t('seedSampleSuccess').replace('{count}', String(count)),
+                                );
+                              }}
+                              onError={(err) => setSeedNotice(err)}
+                            />
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      {msg.clarificationOptions && msg.clarificationOptions.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {msg.clarificationOptions.map((opt) => (
+                            <button
+                              key={`${opt.label}:${opt.prompt}`}
+                              type="button"
+                              disabled={!portal.canSend}
+                              onClick={() => void portal.sendPromptText(opt.prompt)}
+                              className="inline-flex items-center rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-primary/20 disabled:opacity-50"
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {msg.proposal ? (
+                        <div className="mt-3 space-y-2 rounded-sm border border-border bg-background p-3">
+                          <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                            {Object.entries(msg.proposal.previewParams).map(([key, val]) => (
+                              <div key={key} className="min-w-0">
+                                <dt className="text-[11px] text-muted-foreground">
+                                  {localizeFieldLabel(key, null, locale)}
+                                </dt>
+                                <dd className="truncate font-medium text-foreground">
+                                  {formatHumanDisplayValue(val, locale)}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={portal.confirmingId === msg.proposal.executionId}
+                            onClick={() => {
+                              if (msg.proposal) {
+                                void portal.confirmProposal(msg.proposal);
+                              }
+                            }}
+                          >
+                            {portal.confirmingId === msg.proposal.executionId ? <Spinner /> : null}
+                            <span>{t('assistantConfirmAction')}</span>
+                          </Button>
+                        </div>
+                      ) : null}
+
+                      {msg.statusBadge === 'completed' ? (
+                        <div className="mt-2 inline-flex items-center gap-1 text-xs text-primary">
+                          <CheckCircleIcon aria-hidden="true" className="size-3.5" />
+                          <span>{t('assistantActionCompleted')}</span>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                ))
+              )}
+
+              {portal.running ? (
+                <div className="flex items-start">
+                  <div className="inline-flex items-center gap-2.5 rounded-md border border-primary/25 bg-accent/60 px-3.5 py-2.5 text-xs">
+                    <span className="relative flex size-2 shrink-0 items-center justify-center">
+                      <span className="repix-pulse-ring absolute inset-0 rounded-full bg-primary/60" />
+                      <span className="size-1.5 rounded-full bg-primary" />
+                    </span>
+                    <FlipFadeText
+                      words={[
+                        t('motionThinkingWord1'),
+                        t('motionThinkingWord2'),
+                        t('motionThinkingWord3'),
+                      ]}
+                      intervalMs={1900}
+                      textClassName="text-xs font-semibold tracking-wide text-primary"
+                    />
                   </div>
                 </div>
-              ))
-            )}
+              ) : null}
+            </div>
 
-            {portal.running ? (
-              <div className="flex items-start">
-                <div className="inline-flex items-center gap-2.5 rounded-md border border-primary/25 bg-accent/60 px-3.5 py-2.5 text-xs">
-                  <span className="relative flex size-2 shrink-0 items-center justify-center">
-                    <span className="repix-pulse-ring absolute inset-0 rounded-full bg-primary/60" />
-                    <span className="size-1.5 rounded-full bg-primary" />
-                  </span>
-                  <FlipFadeText
-                    words={[
-                      t('motionThinkingWord1'),
-                      t('motionThinkingWord2'),
-                      t('motionThinkingWord3'),
-                    ]}
-                    intervalMs={1900}
-                    textClassName="text-xs font-semibold tracking-wide text-primary"
-                  />
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          <form
-            onSubmit={(e) => void handleSend(e)}
-            className="flex items-center gap-2 border-t border-border/70 p-3"
-          >
-            <Input
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder={t('assistantInputPlaceholder')}
-              disabled={!portal.canSend}
-              className="flex-1"
-            />
-            <Button type="submit" disabled={!portal.canSend || prompt.trim().length === 0}>
-              {portal.running ? (
-                <Spinner />
-              ) : (
-                <PlaneIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />
-              )}
-              <span>{t('inboxSendButton')}</span>
-            </Button>
-          </form>
-        </Card>
+            <form
+              onSubmit={(e) => void handleSend(e)}
+              className="flex items-center gap-2 border-t border-border/70 p-3"
+            >
+              <Input
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder={t('assistantInputPlaceholder')}
+                disabled={!portal.canSend}
+                className="flex-1"
+              />
+              <Button type="submit" disabled={!portal.canSend || prompt.trim().length === 0}>
+                {portal.running ? (
+                  <Spinner />
+                ) : (
+                  <PlaneIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+                )}
+                <span>{t('inboxSendButton')}</span>
+              </Button>
+            </form>
+          </Card>
+        </div>
       )}
     </div>
   );

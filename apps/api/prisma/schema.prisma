@@ -324,6 +324,7 @@ model User {
   aiUsageEvents        AiUsageEvent[]
   externalSystemEdits  ExternalSystem[]
   actionDefEdits       ActionDefinition[]
+  assistantThreads     AssistantThread[]
 
   @@map("users")
 }
@@ -377,6 +378,8 @@ model Tenant {
   copilotSessions    CopilotSession[]
   copilotRuns        CopilotRun[]
   actionExecutions   ActionExecution[]
+  assistantThreads   AssistantThread[]
+  assistantMessages  AssistantMessage[]
 
   @@map("tenants")
 }
@@ -964,4 +967,38 @@ model ActionExecution {
   @@index([tenantId, runId])
   @@index([tenantId, systemId, createdAt])
   @@map("action_executions")
+}
+
+model AssistantThread {
+  id        String             @id @default(uuid()) @db.Uuid
+  tenantId  String             @map("tenant_id") @db.Uuid
+  userId    String             @map("user_id") @db.Uuid
+  title     String             @db.VarChar(140)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  AssistantMessage[]
+
+  @@index([tenantId, userId, updatedAt])
+  @@map("assistant_threads")
+}
+
+model AssistantMessage {
+  id            String          @id @default(uuid()) @db.Uuid
+  tenantId      String          @map("tenant_id") @db.Uuid
+  threadId      String          @map("thread_id") @db.Uuid
+  role          String          @db.VarChar(16)
+  content       String          @db.Text
+  citationsJson Json?           @map("citations_json") @db.JsonB
+  actionsJson   Json?           @map("actions_json") @db.JsonB
+  grounded      Boolean?
+  provider      String?         @db.VarChar(32)
+  model         String?         @db.VarChar(120)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant        Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  thread        AssistantThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, threadId, createdAt])
+  @@map("assistant_messages")
 }
