@@ -13,6 +13,7 @@ import { ActionStudioSkeleton } from './action-studio-skeleton';
 import { ActionsCatalogTab } from './actions-catalog-tab';
 import { ApprovalsTab } from './approvals-tab';
 import { AuditTab } from './audit-tab';
+import { CopilotVisualGuide } from './copilot-visual-guide';
 import { SystemsTab } from './systems-tab';
 import { useActionStudioData } from './use-action-studio-data';
 
@@ -26,6 +27,7 @@ export function ActionStudioPage(): ReactElement {
   const canEdit = workspace?.role === TenantRole.Owner || workspace?.role === TenantRole.Admin;
 
   const [tab, setTab] = useState<StudioTab>('systems');
+  const [guideOverride, setGuideOverride] = useState<boolean | null>(null);
   const data = useActionStudioData(workspace?.id ?? null);
 
   if (data.loading) {
@@ -49,6 +51,7 @@ export function ActionStudioPage(): ReactElement {
   const step1Done = data.systems.length > 0;
   const step2Done = enabledCount > 0;
   const step3Done = step1Done && step2Done;
+  const isGuideExpanded = guideOverride ?? !step3Done;
 
   const scrollToIntegrationGuide = (): void => {
     setTab('systems');
@@ -153,6 +156,12 @@ export function ActionStudioPage(): ReactElement {
           </div>
         </button>
       </div>
+
+      {/* Visual Safety & Workflow Diagram for Non-Technical Users */}
+      <CopilotVisualGuide
+        expanded={isGuideExpanded}
+        onToggle={() => setGuideOverride(!isGuideExpanded)}
+      />
 
       <SegmentedTabs
         label={t('copilotStudioTitle')}

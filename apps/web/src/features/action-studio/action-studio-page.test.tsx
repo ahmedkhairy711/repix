@@ -6,6 +6,7 @@ import {
   ExecutionMode,
   ExternalSystemEnvironment,
   ExternalSystemStatus,
+  PolicyRuleEffect,
   TenantRole,
   type ExternalSystemDto,
 } from '@repix/contracts';
@@ -340,5 +341,127 @@ describe('ActionStudioPage (018-embedded-copilot-widget)', () => {
 
     expect(actionStudioApi.createSystem).not.toHaveBeenCalled();
     expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('shows visual safety guide, supports 1-click policy rule templates, and renders audit charts', async () => {
+    vi.mocked(actionStudioApi.listSystems).mockResolvedValue([
+      {
+        id: 'sys-1',
+        name: 'Sales CRM',
+        environment: ExternalSystemEnvironment.Production,
+        executionMode: ExecutionMode.BrowserProxy,
+        baseUrl: 'https://crm.example.com',
+        allowedDomains: ['crm.example.com'],
+        identityEndpoint: null,
+        handshakeEndpoint: null,
+        publicKey: 'pk_live_sales_1',
+        hasServiceApiKey: false,
+        hasJwtSigningSecret: false,
+        hasSigningSecret: false,
+        status: ExternalSystemStatus.Active,
+        version: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ]);
+    vi.mocked(actionStudioApi.listApprovals).mockResolvedValue([]);
+    vi.mocked(actionStudioApi.listActions).mockResolvedValue([
+      {
+        id: 'act-1',
+        systemId: 'sys-1',
+        slug: 'apply_discount',
+        displayNameAr: 'تطبيق خصم',
+        displayNameEn: 'Apply Discount',
+        description: 'Applies a discount to a quote',
+        httpMethod: ActionHttpMethod.Post,
+        pathTemplate: '/api/quotes/discount',
+        inputSchemaJson: {
+          type: 'object',
+          properties: { discount_pct: { type: 'number' } },
+        },
+        requestMappingJson: null,
+        responseRootPath: null,
+        errorMessagePath: null,
+        serverBoundParamsJson: null,
+        lookupBindingsJson: null,
+        outputAllowlist: ['id', 'status'],
+        riskTier: ActionRiskTier.Tier1WriteLow,
+        requiredRoles: [],
+        requiredPermissions: [],
+        isEnabled: false,
+        version: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ]);
+    vi.mocked(actionStudioApi.listPolicyRules).mockResolvedValue([]);
+    vi.mocked(actionStudioApi.createPolicyRule).mockResolvedValue({
+      id: 'rule-1',
+      actionId: 'act-1',
+      name: 'Sales Manager Approval for Discount > 10%',
+      conditions: [],
+      effect: PolicyRuleEffect.RequireApproval,
+      approverRoles: ['sales_manager'],
+      priority: 1,
+      isEnabled: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    vi.mocked(actionStudioApi.getSystemAudit).mockResolvedValue({
+      totalExecutions: 10,
+      completedCount: 8,
+      failedCount: 2,
+      awaitingApprovalCount: 0,
+      avgDurationMs: 240,
+      topActions: [
+        {
+          actionSlug: 'apply_discount',
+          displayNameAr: 'تطبيق خصم',
+          displayNameEn: 'Apply Discount',
+          count: 10,
+        },
+      ],
+      recentExecutions: [],
+    });
+
+    const user = userEvent.setup();
+    render(
+      <LocaleProvider>
+        <ActionStudioPage />
+      </LocaleProvider>,
+    );
+
+    // Visual safety guide auto-expands when no action is enabled yet
+    expect(
+      await screen.findByText(
+        /How Repix Copilot Works Safely|كيف يعمل المساعد الذكي داخل نظامك بأمان/i,
+      ),
+    ).toBeInTheDocument();
+
+    // Open Actions tab -> Policies inspector -> apply 1-click discount template
+    await user.click(screen.getByRole('tab', { name: /Actions & Policies|الأكشنز والسياسات/i }));
+    await user.click(
+      await screen.findByRole('tab', { name: /Approval Policies|سياسات الموافقة/i }),
+    );
+    await user.click(
+      await screen.findByRole('button', {
+        name: /Manager approval on large discounts|موافقة المدير على الخصم الكبير/i,
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: /Add Rule|إضافة قاعدة/i }));
+
+    await waitFor(() => {
+      expect(actionStudioApi.createPolicyRule).toHaveBeenCalledWith(
+        'ws-1',
+        'act-1',
+        expect.objectContaining({
+          approverRoles: ['sales_manager'],
+        }),
+      );
+    });
+
+    // Open Audit tab and verify visual charts render 80% success ratio
+    await user.click(screen.getByRole('tab', { name: /Activity & Audit|سجل النشاط/i }));
+    expect(await screen.findByText('80%')).toBeInTheDocument();
   });
 });
