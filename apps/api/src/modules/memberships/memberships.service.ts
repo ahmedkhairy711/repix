@@ -27,6 +27,7 @@ import type { Env } from '../../config/env.validation.js';
 import type { Prisma, TenantMember } from '../../generated/prisma/client.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
 import { SessionsService } from '../auth/sessions.service.js';
+import { evaluateTenantSubscription } from '../tenants/tenant-entitlements.policy.js';
 import type { CreateWorkspaceInvitationDto } from './dto/memberships.dto.js';
 import {
   canRoleManageTargetRole,
@@ -88,19 +89,34 @@ export class MembershipsService {
   ): Promise<WorkspaceSummaryDto[]> {
     const client = tx ?? this.prisma;
     const rows = await client.tenantMember.findMany({
-      where: { userId, status: 'active', tenant: { status: 'active' } },
+      where: { userId, status: 'active' },
       include: { tenant: true },
       orderBy: { createdAt: 'asc' },
     });
 
-    return rows.map((row) => ({
-      id: row.tenant.id,
-      name: row.tenant.name,
-      slug: row.tenant.slug,
-      defaultLanguage: row.tenant.defaultLanguage,
-      timezone: row.tenant.timezone,
-      role: row.role,
-    }));
+    return rows.map((row) => {
+      const sub = evaluateTenantSubscription({
+        status: row.tenant.status,
+        planTier: row.tenant.planTier,
+        trialEndsAt: row.tenant.trialEndsAt,
+        statusReason: row.tenant.statusReason,
+      });
+      return {
+        id: row.tenant.id,
+        name: row.tenant.name,
+        slug: row.tenant.slug,
+        defaultLanguage: row.tenant.defaultLanguage,
+        timezone: row.tenant.timezone,
+        role: row.role,
+        status: sub.status,
+        planTier: sub.planTier,
+        trialEndsAt: sub.trialEndsAt,
+        statusReason: sub.statusReason,
+        accessState: sub.accessState,
+        daysRemaining: sub.daysRemaining,
+        entitlements: sub.entitlements,
+      };
+    });
   }
 
   async listWorkspaceMembers(workspaceId: string): Promise<WorkspaceMemberListResponseDto> {

@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   AuthErrorCode,
@@ -12,6 +17,7 @@ import {
   RotateExternalSystemSecretsInput,
   TestSystemHandshakeResultDto,
   UpdateExternalSystemInput,
+  WorkspaceAccessState,
 } from '@repix/contracts';
 import { decodeSecretBoxKey } from '../../common/crypto/secret-box.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
@@ -21,6 +27,7 @@ import { AuditOutcome, type ExternalSystem } from '../../generated/prisma/client
 import { ExecutionTargetSystem } from '../action-executor/execution-transport.port.js';
 import { SafeHttpTransport } from '../action-executor/safe-http.transport.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
+import { evaluateTenantSubscription } from '../tenants/tenant-entitlements.policy.js';
 import {
   buildCreatedSystemSecrets,
   buildRotatedSystemSecrets,
@@ -82,11 +89,24 @@ export class ExternalSystemsService {
     input: CreateExternalSystemInput,
     requestId?: string | null,
   ): Promise<ExternalSystemWithSecretsDto> {
-    const count = await this.prisma.externalSystem.count({ where: { tenantId } });
-    if (count >= EXTERNAL_SYSTEM_LIMIT) {
+    const [count, tenant] = await Promise.all([
+      this.prisma.externalSystem.count({ where: { tenantId } }),
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { status: true, planTier: true, trialEndsAt: true, statusReason: true },
+      }),
+    ]);
+    const subscription = evaluateTenantSubscription(
+      tenant ?? { status: 'active', planTier: 'trial', trialEndsAt: null, statusReason: null },
+    );
+    const maxAllowed = Math.min(
+      EXTERNAL_SYSTEM_LIMIT,
+      subscription.entitlements.maxExternalSystems,
+    );
+    if (count >= maxAllowed) {
       throw new ConflictException({
         code: AuthErrorCode.ExternalSystemLimitReached,
-        message: `Workspace cannot exceed ${EXTERNAL_SYSTEM_LIMIT} external systems`,
+        message: `Workspace plan allows up to ${String(maxAllowed)} external systems`,
       });
     }
 
@@ -313,9 +333,27 @@ export class ExternalSystemsService {
     signingSecret: string | null;
     serviceApiKey: string | null;
   } | null> {
-    const row = await this.prisma.externalSystem.findUnique({ where: { publicKey } });
+    const row = await this.prisma.externalSystem.findUnique({
+      where: { publicKey },
+      include: {
+        tenant: { select: { status: true, planTier: true, trialEndsAt: true, statusReason: true } },
+      },
+    });
     if (!row || row.status !== ExternalSystemStatus.Active) {
       return null;
+    }
+    const subscription = evaluateTenantSubscription(row.tenant);
+    if (subscription.accessState === WorkspaceAccessState.Suspended) {
+      throw new ForbiddenException({
+        code: AuthErrorCode.WorkspaceSuspended,
+        message: subscription.statusReason ?? 'This workspace is currently suspended.',
+      });
+    }
+    if (subscription.accessState === WorkspaceAccessState.TrialExpired) {
+      throw new ForbiddenException({
+        code: AuthErrorCode.TrialExpired,
+        message: 'The workspace trial period has expired. Please upgrade to continue.',
+      });
     }
     const secrets = decryptSystemSecrets(row, this.encryptionKey);
     return { tenantId: row.tenantId, system: row, ...secrets };

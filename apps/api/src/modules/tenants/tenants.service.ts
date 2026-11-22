@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuthErrorCode } from '@repix/contracts';
 import type {
   LanguageCode,
@@ -9,13 +10,17 @@ import type {
 } from '@repix/contracts';
 import type { AuthenticatedSessionContext } from '../../common/decorators/auth.decorators.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
+import type { Env } from '../../config/env.validation.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
 import type { CreateWorkspaceDto } from './dto/create-workspace.dto.js';
+import { evaluateTenantSubscription, isPlatformAdminEmail } from './tenant-entitlements.policy.js';
 
 const DEFAULT_TIMEZONE = 'Africa/Cairo';
+const DEFAULT_TRIAL_DAYS = 30;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export function buildBaseWorkspaceSlug(name: string): string {
   const ascii = name
@@ -34,12 +39,20 @@ export function buildBaseWorkspaceSlug(name: string): string {
 
 @Injectable()
 export class TenantsService {
+  private readonly defaultTrialDays: number;
+  private readonly platformAdminEmails: string[];
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly membershipsService: MembershipsService,
     private readonly sessionsService: SessionsService,
     private readonly auditService: AuditService,
-  ) {}
+    @Optional() configService?: ConfigService<Env, true>,
+  ) {
+    this.defaultTrialDays =
+      configService?.get('DEFAULT_TRIAL_DAYS', { infer: true }) ?? DEFAULT_TRIAL_DAYS;
+    this.platformAdminEmails = configService?.get('PLATFORM_ADMIN_EMAILS', { infer: true }) ?? [];
+  }
 
   private async resolveUniqueAutoSlug(
     baseName: string,
@@ -80,6 +93,7 @@ export class TenantsService {
     const timezone = params.dto.timezone ?? DEFAULT_TIMEZONE;
 
     try {
+      const trialEndsAt = new Date(Date.now() + this.defaultTrialDays * MS_PER_DAY);
       const tenant = await tx.tenant.create({
         data: {
           name: params.dto.name.trim(),
@@ -87,6 +101,8 @@ export class TenantsService {
           defaultLanguage,
           timezone,
           status: 'active',
+          planTier: 'trial',
+          trialEndsAt,
           businessProfile: { create: {} },
         },
       });
@@ -113,6 +129,13 @@ export class TenantsService {
         tx,
       );
 
+      const subscription = evaluateTenantSubscription({
+        status: tenant.status,
+        planTier: tenant.planTier,
+        trialEndsAt: tenant.trialEndsAt,
+        statusReason: tenant.statusReason,
+      });
+
       return {
         id: tenant.id,
         name: tenant.name,
@@ -120,6 +143,7 @@ export class TenantsService {
         defaultLanguage: tenant.defaultLanguage,
         timezone: tenant.timezone,
         role: membership.role,
+        ...subscription,
       };
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -192,6 +216,7 @@ export class TenantsService {
       user: session.user,
       activeWorkspace: verifiedWorkspace,
       workspaces,
+      isPlatformAdmin: isPlatformAdminEmail(session.user.email, this.platformAdminEmails),
     };
   }
 }

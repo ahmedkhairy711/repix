@@ -18,6 +18,7 @@ import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { Env } from '../../config/env.validation.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
+import { isPlatformAdminEmail } from '../tenants/tenant-entitlements.policy.js';
 import { UsersService } from '../users/users.service.js';
 import { GOOGLE_OAUTH_CLIENT } from './google/google-oauth.client.js';
 import type { GoogleOAuthClient, GoogleVerifiedIdentity } from './google/google-oauth.client.js';
@@ -68,6 +69,7 @@ export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly webAppUrl: string;
   private readonly oauthStateSecret: string;
+  private readonly platformAdminEmails: string[];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -80,6 +82,7 @@ export class AuthService {
   ) {
     this.webAppUrl = configService.get('WEB_APP_URL', { infer: true });
     this.oauthStateSecret = configService.get('OAUTH_STATE_SECRET', { infer: true });
+    this.platformAdminEmails = configService.get('PLATFORM_ADMIN_EMAILS', { infer: true });
   }
 
   startGoogleOAuth(
@@ -314,6 +317,7 @@ export class AuthService {
       user: session.user,
       activeWorkspace,
       workspaces,
+      isPlatformAdmin: isPlatformAdminEmail(session.user.email, this.platformAdminEmails),
     };
   }
 }

@@ -1,6 +1,8 @@
+import { PlanTier, WorkspaceAccessState } from '@repix/contracts';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { RepixMark } from '@/components/brand/repix-logo';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Drawer } from '@/components/ui/drawer';
@@ -17,6 +19,7 @@ import { haptic } from '@/lib/haptics';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { WORKSPACE_ROLE_LABEL_KEYS, WorkspaceSideNav } from './workspace-side-nav';
 import { WorkspaceSwitcher } from './workspace-switcher';
+import { WorkspaceSuspendedScreen, WorkspaceTrialBanner } from './workspace-trial-banner';
 
 export { WorkspaceOverviewPage } from './workspace-overview-page';
 
@@ -77,6 +80,7 @@ export function WorkspaceLayout(): ReactElement | null {
           fullName={session.user.fullName}
           email={session.user.email}
           avatarUrl={session.user.avatarUrl}
+          isPlatformAdmin={Boolean(session.isPlatformAdmin)}
         />
       </aside>
 
@@ -88,6 +92,7 @@ export function WorkspaceLayout(): ReactElement | null {
           fullName={session.user.fullName}
           email={session.user.email}
           avatarUrl={session.user.avatarUrl}
+          isPlatformAdmin={Boolean(session.isPlatformAdmin)}
           onNavigate={() => setMenuOpen(false)}
           closeAction={
             <button
@@ -168,6 +173,20 @@ export function WorkspaceLayout(): ReactElement | null {
             </div>
 
             <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
+              {activeWorkspace.planTier === PlanTier.Trial &&
+              activeWorkspace.daysRemaining !== null &&
+              activeWorkspace.daysRemaining !== undefined &&
+              activeWorkspace.daysRemaining > 0 ? (
+                <Badge
+                  variant={
+                    activeWorkspace.accessState === WorkspaceAccessState.TrialExpiring
+                      ? 'warning'
+                      : 'outline'
+                  }
+                >
+                  {t('trialBadgeDaysLeft').replace('{days}', String(activeWorkspace.daysRemaining))}
+                </Badge>
+              ) : null}
               <ThemeToggleButton />
               <Button
                 type="button"
@@ -201,8 +220,17 @@ export function WorkspaceLayout(): ReactElement | null {
           </div>
         </header>
 
-        <main key={pathname} className="repix-page-transition w-full max-w-6xl flex-1 pb-4">
-          <Outlet />
+        <main
+          key={pathname}
+          className="repix-page-transition w-full max-w-6xl flex-1 space-y-4 pb-4"
+        >
+          <WorkspaceTrialBanner workspace={activeWorkspace} />
+          {activeWorkspace.accessState === WorkspaceAccessState.Suspended &&
+          pathname !== '/app/platform-admin' ? (
+            <WorkspaceSuspendedScreen workspace={activeWorkspace} />
+          ) : (
+            <Outlet />
+          )}
         </main>
       </div>
 

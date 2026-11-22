@@ -79,6 +79,8 @@ async function createAuthServiceFixture(overrides?: {
     MAIL_FROM: 'Repix <no-reply@repix.ai>',
     RESEND_API_URL: 'https://api.resend.com/emails',
     SENTRY_DSN: '',
+    PLATFORM_ADMIN_EMAILS: [],
+    DEFAULT_TRIAL_DAYS: 30,
   };
 
   const configService = new ConfigService<Env, true>(configValues);

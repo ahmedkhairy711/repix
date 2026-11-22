@@ -1,6 +1,7 @@
 export * from './actions.js';
 export * from './ai.js';
 export * from './copilot.js';
+export * from './entitlements.js';
 export * from './policy.js';
 export * from './auth.js';
 export * from './business.js';

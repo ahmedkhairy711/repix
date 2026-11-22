@@ -23,3 +23,16 @@ export const CHROME_EXTENSION_STORE_URL: string | null =
   typeof rawChromeStoreUrl === 'string' && rawChromeStoreUrl.trim().startsWith('https://')
     ? rawChromeStoreUrl.trim()
     : null;
+
+const rawUpgradeContactUrl: unknown = import.meta.env.VITE_UPGRADE_CONTACT_URL;
+
+/**
+ * Contact link opened when a workspace clicks "Contact to Upgrade" (WhatsApp `https://wa.me/...`
+ * or `mailto:...`). Falls back to a mailto link when not configured in env.
+ */
+export const UPGRADE_CONTACT_URL: string =
+  typeof rawUpgradeContactUrl === 'string' &&
+  (rawUpgradeContactUrl.trim().startsWith('https://') ||
+    rawUpgradeContactUrl.trim().startsWith('mailto:'))
+    ? rawUpgradeContactUrl.trim()
+    : 'mailto:support@repix.ai?subject=Repix%20Workspace%20Upgrade';

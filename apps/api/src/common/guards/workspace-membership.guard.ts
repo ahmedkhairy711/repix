@@ -5,16 +5,19 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { AuthErrorCode } from '@repix/contracts';
+import { AuthErrorCode, WorkspaceAccessState } from '@repix/contracts';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { Request } from 'express';
 import { AuditAction, AuditService } from '../../modules/audit/audit.service.js';
+import { evaluateTenantSubscription } from '../../modules/tenants/tenant-entitlements.policy.js';
 import { getRequestSession, setRequestWorkspace } from '../decorators/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export interface WorkspaceGuardRequest {
+  method?: string;
   params: Record<string, string | string[] | undefined>;
   headers: IncomingHttpHeaders;
   id?: unknown;
@@ -96,7 +99,7 @@ export class WorkspaceMembershipGuard implements CanActivate {
     });
 
     const activeMembership = tenant?.members[0];
-    if (!tenant || tenant.status !== 'active' || !activeMembership) {
+    if (!tenant || !activeMembership) {
       await this.auditService.record({
         action: AuditAction.WorkspaceAccessDenied,
         outcome: 'denied',
@@ -112,6 +115,49 @@ export class WorkspaceMembershipGuard implements CanActivate {
       });
     }
 
+    const subscription = evaluateTenantSubscription({
+      status: tenant.status,
+      planTier: tenant.planTier,
+      trialEndsAt: tenant.trialEndsAt,
+      statusReason: tenant.statusReason,
+    });
+
+    if (subscription.accessState === WorkspaceAccessState.Suspended) {
+      await this.auditService.record({
+        action: AuditAction.WorkspaceAccessDenied,
+        outcome: 'denied',
+        tenantId: tenant.id,
+        actorUserId: session.user.id,
+        targetType: 'workspace',
+        targetId: targetWorkspaceId,
+        requestId,
+      });
+      throw new ForbiddenException({
+        code: AuthErrorCode.WorkspaceSuspended,
+        message: subscription.statusReason ?? 'This workspace is currently suspended.',
+      });
+    }
+
+    const httpMethod = (req.method ?? 'GET').toUpperCase();
+    if (
+      subscription.accessState === WorkspaceAccessState.TrialExpired &&
+      MUTATING_METHODS.has(httpMethod)
+    ) {
+      await this.auditService.record({
+        action: AuditAction.WorkspaceAccessDenied,
+        outcome: 'denied',
+        tenantId: tenant.id,
+        actorUserId: session.user.id,
+        targetType: 'workspace',
+        targetId: targetWorkspaceId,
+        requestId,
+      });
+      throw new ForbiddenException({
+        code: AuthErrorCode.TrialExpired,
+        message: 'The workspace trial period has expired. Please upgrade to continue.',
+      });
+    }
+
     setRequestWorkspace(req, {
       id: tenant.id,
       name: tenant.name,
@@ -119,6 +165,7 @@ export class WorkspaceMembershipGuard implements CanActivate {
       defaultLanguage: tenant.defaultLanguage,
       timezone: tenant.timezone,
       role: activeMembership.role,
+      ...subscription,
     });
 
     return true;

@@ -21,6 +21,7 @@ import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MembershipsModule } from './modules/memberships/memberships.module.js';
+import { PlatformAdminModule } from './modules/platform-admin/platform-admin.module.js';
 import { PolicyEngineModule } from './modules/policy-engine/policy-engine.module.js';
 import { TenantsModule } from './modules/tenants/tenants.module.js';
 import { WebhookEventsModule } from './modules/webhook-events/webhook-events.module.js';
@@ -54,6 +55,7 @@ import { WebhookEventsModule } from './modules/webhook-events/webhook-events.mod
     HealthModule,
     MembershipsModule,
     TenantsModule,
+    PlatformAdminModule,
     BusinessesModule,
     ChannelsModule,
     WebhookEventsModule,
