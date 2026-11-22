@@ -6,7 +6,7 @@
     <title>Repix AI Copilot</title>
     <style>
       body {
-        width: 340px;
+        width: 360px;
         margin: 0;
         padding: 16px;
         font-family:
@@ -30,11 +30,22 @@
         font-size: 15px;
         margin: 0;
       }
+      h2 {
+        font-size: 13px;
+        margin: 0 0 6px;
+      }
       p.hint {
         font-size: 12px;
         color: #475569;
-        margin: 0 0 12px;
+        margin: 0 0 10px;
         line-height: 1.5;
+      }
+      .card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 14px;
+        background: #f8fafc;
       }
       .badge {
         display: inline-block;
@@ -44,7 +55,7 @@
         font-weight: 600;
         background: #ede9fe;
         color: #5b21b6;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
       }
       label {
         display: block;
@@ -69,33 +80,59 @@
         border-radius: 8px;
         background: #6d28d9;
         color: #ffffff;
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 600;
         cursor: pointer;
       }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      button.danger {
+        background: #dc2626;
+      }
       button.secondary {
-        background: #f1f5f9;
-        color: #334155;
-        margin-top: 8px;
+        background: #e2e8f0;
+        color: #1e293b;
+        margin-top: 6px;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .row button {
+        margin-top: 0;
       }
       .status {
-        margin-top: 10px;
-        font-size: 12px;
+        margin-top: 8px;
+        font-size: 11px;
         color: #047857;
+        line-height: 1.4;
       }
       .list {
         list-style: none;
         padding: 0;
-        margin: 0 0 12px;
+        margin: 8px 0;
         border-top: 1px solid #e2e8f0;
+        max-height: 120px;
+        overflow-y: auto;
       }
       .list li {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 8px 0;
+        gap: 8px;
+        padding: 6px 0;
         border-bottom: 1px solid #e2e8f0;
-        font-size: 12px;
+        font-size: 11px;
+      }
+      .list li span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-family: ui-monospace, monospace;
+        color: #334155;
       }
     </style>
   </head>
@@ -104,20 +141,41 @@
       <img src="icons/icon.svg" alt="Repix" />
       <h1>مساعد Repix الذكي</h1>
     </header>
+
+    <section class="card" aria-label="مسجّل أفعال النظام">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <h2>مسجّل أفعال النظام (Action Recorder)</h2>
+        <span id="recorder-count" class="badge" style="margin: 0">تم التقاط 0 عملية</span>
+      </div>
+      <p class="hint" style="margin-top: 6px">
+        سجّل طلبات الـ API أثناء عملك الطبيعي داخل الـ CRM بدون أي كود — يتم حذف كل التوكنز
+        والبيانات الشخصية تلقائياً.
+      </p>
+      <button type="button" id="recorder-toggle-btn">ابدأ تسجيل أفعال النظام</button>
+      <ul id="recorder-list" class="list"></ul>
+      <div class="row">
+        <button type="button" id="recorder-export-btn" disabled>تصدير HAR وفتح Studio</button>
+        <button type="button" id="recorder-copy-btn" class="secondary" disabled>نسخ HAR</button>
+      </div>
+      <button type="button" id="recorder-clear-btn" class="secondary">مسح المسجّلات</button>
+      <div id="recorder-status" class="status" role="status" aria-live="polite"></div>
+    </section>
+
     <div id="managed-banner" style="display: none">
       <span class="badge">مُدار مركزيًا بواسطة IT (Enterprise Policy)</span>
       <p class="hint">تم ضبط أنظمة الشركة تلقائيًا عبر Google Workspace أو Microsoft Intune.</p>
       <ul id="managed-list" class="list"></ul>
     </div>
+
     <form id="sync-form">
       <p class="hint">
         اربط نظام شركتك مرة واحدة وسيتم مزامنته تلقائيًا مع حساب Chrome على جميع أجهزتك.
       </p>
       <label for="widgetUrl">رابط Repix Web</label>
-      <input id="widgetUrl" dir="ltr" placeholder="https://app.repix.ai" required />
+      <input id="widgetUrl" dir="ltr" placeholder="https://repix-web.vercel.app" required />
 
       <label for="apiUrl">رابط Repix API</label>
-      <input id="apiUrl" dir="ltr" placeholder="https://api.repix.ai" required />
+      <input id="apiUrl" dir="ltr" placeholder="https://repix-api.onrender.com" required />
 
       <label for="domain">دومين الـ CRM (مثال: crm.company.com)</label>
       <input id="domain" dir="ltr" placeholder="crm.company.com" required />

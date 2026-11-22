@@ -5,7 +5,7 @@
   "description": "Repix Enterprise Chrome/Edge Extension (Manifest V3) — zero-code Copilot rollout for 50–5,000 employees via Google Workspace / Microsoft Intune managed policies.",
   "type": "module",
   "scripts": {
-    "build": "vite build --config vite.config.ts && vite build --config vite.popup.config.ts",
+    "build": "vite build --config vite.config.ts && vite build --config vite.popup.config.ts && vite build --config vite.recorder.config.ts",
     "lint": "oxlint --type-aware --deny-warnings src",
     "lint:fix": "oxlint --type-aware --fix src",
     "typecheck": "tsc -p tsconfig.json --noEmit",

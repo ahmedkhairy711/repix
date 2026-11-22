@@ -100,6 +100,8 @@ export function WorkspaceAnalyticsGrid({ workspaceId }: WorkspaceAnalyticsGridPr
               workspaceId={workspaceId}
               approvedKnowledgeCount={data.knowledge.approvedCount}
               connectedSystemsCount={data.copilot.connectedSystemsCount}
+              enabledActionsCount={data.copilot.enabledActionsCount}
+              executionsWindow={data.copilot.executionsWindow}
             />
           ) : null}
 
