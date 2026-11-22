@@ -232,25 +232,35 @@ export function AssistantPage(): ReactElement {
                         <CopilotMarkdown content={msg.text} locale={locale} />
                       )}
 
-                      {msg.citations && msg.citations.length > 0 ? (
+                      {msg.instantSolver || (msg.citations && msg.citations.length > 0) ? (
                         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                            <NotebookBookmarkIcon aria-hidden="true" className="size-3" />
-                            <span>{t('assistantKnowledgeCitationsLabel')}</span>
-                          </span>
-                          {msg.citations.map((citation) => (
-                            <Link
-                              key={citation.id}
-                              to={
-                                citation.type === 'profile'
-                                  ? '/app/settings/business'
-                                  : '/app/knowledge'
-                              }
-                              className="inline-flex items-center rounded-pill border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
-                            >
-                              {citation.title}
-                            </Link>
-                          ))}
+                          {msg.instantSolver ? (
+                            <span className="inline-flex items-center gap-1 rounded-pill border border-success/30 bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success">
+                              <BoltIcon aria-hidden="true" className="size-3" />
+                              <span>{t('assistantInstantSolverBadge')}</span>
+                            </span>
+                          ) : null}
+                          {msg.citations && msg.citations.length > 0 ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                                <NotebookBookmarkIcon aria-hidden="true" className="size-3" />
+                                <span>{t('assistantKnowledgeCitationsLabel')}</span>
+                              </span>
+                              {msg.citations.map((citation) => (
+                                <Link
+                                  key={citation.id}
+                                  to={
+                                    citation.type === 'profile'
+                                      ? '/app/settings/business'
+                                      : '/app/knowledge'
+                                  }
+                                  className="inline-flex items-center rounded-pill border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                                >
+                                  {citation.title}
+                                </Link>
+                              ))}
+                            </>
+                          ) : null}
                         </div>
                       ) : null}
 

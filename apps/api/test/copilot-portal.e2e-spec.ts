@@ -296,15 +296,7 @@ describe('Standalone Copilot Portal Session (024-copilot-enterprise-deployment) 
       })
       .expect(201);
 
-    mockAiAdapter.enqueueResult({
-      text: 'The consultation fee is 300 EGP.',
-      toolCalls: [],
-      finishReason: 'stop',
-      promptTokens: 60,
-      completionTokens: 12,
-      totalTokens: 72,
-    });
-
+    // Exact FAQ match is answered directly by Tier 0 Deterministic Solver at $0 token cost
     const chatRes = await request(app.getHttpServer())
       .post(`/api/v1/workspaces/${tenantA.workspace.id}/copilot/knowledge-chat`)
       .set('Cookie', tenantA.cookie)
@@ -313,6 +305,7 @@ describe('Standalone Copilot Portal Session (024-copilot-enterprise-deployment) 
       .expect(200);
     const chatBody: WorkspaceKnowledgeChatResponseDto = chatRes.body;
     expect(chatBody.grounded).toBe(true);
+    expect(chatBody.provider).toBe('deterministic-solver');
     expect(chatBody.reply).toContain('300 EGP');
     expect(chatBody.citations).toHaveLength(1);
     expect(chatBody.citations[0]?.title).toBe('What is the consultation fee?');

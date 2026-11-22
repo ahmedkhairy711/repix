@@ -1,4 +1,9 @@
-import { AI_DEFAULT_MODEL, AI_DEFAULT_PROVIDER, AiProviderId, findAiModel } from '@repix/contracts';
+import {
+  AI_DEFAULT_MODEL,
+  AI_DEFAULT_PROVIDER,
+  AiProviderId,
+  isValidAiModelForProvider,
+} from '@repix/contracts';
 import { decodeDatabaseCaCert } from '../common/prisma/prisma-ssl.util.js';
 
 /**
@@ -67,6 +72,8 @@ export interface Env {
   AI_GEMINI_API_KEY: string;
   AI_OPENAI_API_KEY: string;
   AI_ANTHROPIC_API_KEY: string;
+  AI_OPENAI_COMPATIBLE_BASE_URL: string;
+  AI_OPENAI_COMPATIBLE_API_KEY: string;
   /** Dev/test-only opt-in to allow loopback (`localhost` / `127.0.0.1`) external systems. Hard-forbidden in production. */
   ALLOW_LOCAL_DEV_EGRESS: boolean;
   /** Empty falls back to LogOutboxMailSender; non-empty enables Resend outside NODE_ENV=test. */
@@ -84,6 +91,7 @@ function parseAiProvider(value: unknown): AiProviderId | null {
     case AiProviderId.Gemini:
     case AiProviderId.OpenAi:
     case AiProviderId.Anthropic:
+    case AiProviderId.OpenAiCompatible:
       return candidate;
     default:
       return null;
@@ -289,7 +297,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     typeof raw.AI_DEFAULT_MODEL === 'string' && raw.AI_DEFAULT_MODEL.trim().length > 0
       ? raw.AI_DEFAULT_MODEL.trim()
       : AI_DEFAULT_MODEL;
-  if (aiDefaultProvider !== null && !findAiModel(aiDefaultProvider, aiDefaultModel)) {
+  if (aiDefaultProvider !== null && !isValidAiModelForProvider(aiDefaultProvider, aiDefaultModel)) {
     errors.push(
       `AI_DEFAULT_MODEL (${aiDefaultModel}) is not a supported model for provider ${aiDefaultProvider}`,
     );
@@ -310,6 +318,17 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     typeof raw.AI_OPENAI_API_KEY === 'string' ? raw.AI_OPENAI_API_KEY.trim() : '';
   const aiAnthropicApiKey =
     typeof raw.AI_ANTHROPIC_API_KEY === 'string' ? raw.AI_ANTHROPIC_API_KEY.trim() : '';
+  const aiOpenAiCompatibleBaseUrl =
+    typeof raw.AI_OPENAI_COMPATIBLE_BASE_URL === 'string'
+      ? raw.AI_OPENAI_COMPATIBLE_BASE_URL.trim().replace(/\/+$/, '')
+      : '';
+  if (aiOpenAiCompatibleBaseUrl.length > 0 && !isHttpUrl(aiOpenAiCompatibleBaseUrl)) {
+    errors.push('AI_OPENAI_COMPATIBLE_BASE_URL must start with http:// or https://');
+  }
+  const aiOpenAiCompatibleApiKey =
+    typeof raw.AI_OPENAI_COMPATIBLE_API_KEY === 'string'
+      ? raw.AI_OPENAI_COMPATIBLE_API_KEY.trim()
+      : '';
 
   const allowLocalDevEgress = parseBooleanFlag(raw.ALLOW_LOCAL_DEV_EGRESS);
   if (isProd && allowLocalDevEgress) {
@@ -375,6 +394,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     AI_GEMINI_API_KEY: aiGeminiApiKey,
     AI_OPENAI_API_KEY: aiOpenAiApiKey,
     AI_ANTHROPIC_API_KEY: aiAnthropicApiKey,
+    AI_OPENAI_COMPATIBLE_BASE_URL: aiOpenAiCompatibleBaseUrl,
+    AI_OPENAI_COMPATIBLE_API_KEY: aiOpenAiCompatibleApiKey,
     ALLOW_LOCAL_DEV_EGRESS: allowLocalDevEgress,
     RESEND_API_KEY: resendApiKey,
     MAIL_FROM: mailFrom,

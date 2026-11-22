@@ -21,7 +21,42 @@ export const AI_PROVIDER_LABELS: Record<AiProviderId, string> = {
   gemini: 'Google Gemini',
   openai: 'OpenAI',
   anthropic: 'Anthropic Claude',
+  openai_compatible: 'Open-Source / Custom (Groq, Ollama, vLLM)',
 };
+
+export interface OpenSourceAiPreset {
+  id: string;
+  label: string;
+  baseUrl: string;
+  model: string;
+}
+
+export const OPEN_SOURCE_AI_PRESETS: readonly OpenSourceAiPreset[] = [
+  {
+    id: 'groq',
+    label: 'Groq (Llama 3.3 70B)',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.3-70b-versatile',
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter (Qwen 2.5 72B)',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'qwen/qwen-2.5-72b-instruct',
+  },
+  {
+    id: 'deepseek',
+    label: 'DeepSeek V3',
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+  },
+  {
+    id: 'ollama',
+    label: 'Ollama / vLLM (Self-Hosted)',
+    baseUrl: 'http://localhost:11434/v1',
+    model: 'qwen2.5:14b',
+  },
+];
 
 function mapSaveErrorKey(error: unknown): MessageKey {
   if (error instanceof ApiClientError) {
@@ -54,6 +89,7 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
   const [mode, setMode] = useState<AiConfigMode>(AiConfigMode.Managed);
   const [provider, setProvider] = useState<AiProviderId>(AiProviderId.Gemini);
   const [model, setModel] = useState<string>(AI_DEFAULT_MODEL);
+  const [baseUrl, setBaseUrl] = useState('');
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [monthlyLimitInput, setMonthlyLimitInput] = useState('500000');
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
@@ -74,6 +110,7 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
       setMode(cfg.mode);
       setProvider(cfg.provider);
       setModel(cfg.model);
+      setBaseUrl(cfg.baseUrl ?? '');
       setMonthlyLimitInput(String(cfg.monthlyTokenLimit));
       setAutoReplyEnabled(cfg.autoReplyEnabled);
       setApiKeyInput('');
@@ -154,9 +191,25 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
       if (firstModel) {
         setModel(firstModel.model);
       }
+      if (nextProvider === AiProviderId.OpenAiCompatible) {
+        setMode(AiConfigMode.ByoKey);
+        if (!baseUrl) {
+          setBaseUrl(OPEN_SOURCE_AI_PRESETS[0]?.baseUrl ?? '');
+        }
+      }
     },
-    [catalog],
+    [baseUrl, catalog],
   );
+
+  const applyOpenSourcePreset = useCallback((preset: OpenSourceAiPreset): void => {
+    setMode(AiConfigMode.ByoKey);
+    setProvider(AiProviderId.OpenAiCompatible);
+    setBaseUrl(preset.baseUrl);
+    setModel(preset.model);
+    setSaveSuccess(false);
+    setTestResult(null);
+    setFormErrorKey(null);
+  }, []);
 
   const performSave = useCallback(async (): Promise<void> => {
     if (!workspaceId || !savedConfig) {
@@ -169,8 +222,16 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
     }
 
     const trimmedKey = apiKeyInput.trim();
+    const trimmedBaseUrl = baseUrl.trim();
+    const isCustomProvider = provider === AiProviderId.OpenAiCompatible;
+    if (isCustomProvider && mode === AiConfigMode.ByoKey && trimmedBaseUrl.length === 0) {
+      setFormErrorKey('aiErrorInvalidBaseUrl');
+      return;
+    }
     const needsKey =
-      mode === AiConfigMode.ByoKey && (!savedConfig.hasApiKey || savedConfig.provider !== provider);
+      mode === AiConfigMode.ByoKey &&
+      !isCustomProvider &&
+      (!savedConfig.hasApiKey || savedConfig.provider !== provider);
     if (needsKey && trimmedKey.length < AI_API_KEY_MIN_LENGTH) {
       setFormErrorKey('aiErrorApiKeyRequired');
       return;
@@ -184,7 +245,8 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
       const updated = await aiSettingsApi.updateConfig(workspaceId, {
         mode,
         provider,
-        model,
+        model: model.trim(),
+        ...(isCustomProvider && mode === AiConfigMode.ByoKey ? { baseUrl: trimmedBaseUrl } : {}),
         ...(mode === AiConfigMode.ByoKey && trimmedKey.length > 0 ? { apiKey: trimmedKey } : {}),
         monthlyTokenLimit: parsedLimit,
         autoReplyEnabled,
@@ -207,6 +269,7 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
   }, [
     apiKeyInput,
     autoReplyEnabled,
+    baseUrl,
     maxLimit,
     mode,
     model,
@@ -240,11 +303,15 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
     setTestResult(null);
     try {
       const trimmedKey = apiKeyInput.trim();
+      const trimmedBaseUrl = baseUrl.trim();
       setTestResult(
         await aiSettingsApi.testConnection(workspaceId, {
           mode,
           provider,
-          model,
+          model: model.trim(),
+          ...(provider === AiProviderId.OpenAiCompatible && trimmedBaseUrl.length > 0
+            ? { baseUrl: trimmedBaseUrl }
+            : {}),
           ...(mode === AiConfigMode.ByoKey && trimmedKey.length > 0 ? { apiKey: trimmedKey } : {}),
         }),
       );
@@ -253,7 +320,7 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
     } finally {
       setTesting(false);
     }
-  }, [apiKeyInput, canEdit, mode, model, provider, workspaceId]);
+  }, [apiKeyInput, baseUrl, canEdit, mode, model, provider, workspaceId]);
 
   return {
     loading,
@@ -266,6 +333,8 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
     provider,
     model,
     setModel,
+    baseUrl,
+    setBaseUrl,
     apiKeyInput,
     setApiKeyInput,
     monthlyLimitInput,
@@ -287,6 +356,7 @@ export function useAiSettings(workspaceId: string | null, canEdit: boolean) {
     maxLimit,
     triggerReload,
     handleProviderChange,
+    applyOpenSourcePreset,
     performSave,
     handleSubmit,
     handleTestConnection,

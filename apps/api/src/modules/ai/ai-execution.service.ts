@@ -63,7 +63,7 @@ export class AiExecutionService {
       throw normalized;
     }
 
-    const adapter = this.providerFactory.create(creds.provider, creds.apiKey);
+    const adapter = this.providerFactory.create(creds.provider, creds.apiKey, creds.baseUrl);
     try {
       const raw = await adapter.generate({
         model: creds.model,
@@ -166,7 +166,7 @@ export class AiExecutionService {
       throw normalized;
     }
 
-    const adapter = this.providerFactory.create(creds.provider, creds.apiKey);
+    const adapter = this.providerFactory.create(creds.provider, creds.apiKey, creds.baseUrl);
     try {
       for await (const chunk of adapter.stream({
         model: creds.model,
@@ -252,7 +252,11 @@ export class AiExecutionService {
       input,
     );
 
-    const adapter = this.providerFactory.create(resolved.provider, resolved.apiKey ?? '');
+    const adapter = this.providerFactory.create(
+      resolved.provider,
+      resolved.apiKey ?? '',
+      resolved.baseUrl,
+    );
     try {
       await adapter.ping(resolved.model, Math.min(this.timeoutMs, 15_000));
       const latencyMs = Date.now() - startedAt;

@@ -47,7 +47,8 @@ export function createKnowledgeStreamHandler(
           ctx.setMessages((prev) => appendPortalDelta(prev, targetId, evt.data.delta));
         }
         break;
-      case 'message.completed':
+      case 'message.completed': {
+        const isSolver = evt.data.provider === 'deterministic-solver';
         if (evt.data.threadId) {
           ctx.upsertThreadSummary(evt.data.threadId, ctx.promptText);
         }
@@ -62,6 +63,7 @@ export function createKnowledgeStreamHandler(
                     citations: evt.data.citations,
                     ...(evt.data.actions ? { actions: evt.data.actions } : {}),
                     grounded: evt.data.grounded,
+                    ...(isSolver ? { instantSolver: true } : {}),
                   }
                 : m,
             ),
@@ -76,10 +78,12 @@ export function createKnowledgeStreamHandler(
               citations: evt.data.citations,
               ...(evt.data.actions ? { actions: evt.data.actions } : {}),
               grounded: evt.data.grounded,
+              ...(isSolver ? { instantSolver: true } : {}),
             },
           ]);
         }
         break;
+      }
       case 'message.error':
         if (evt.data.code === 'AI_PROVIDER_NOT_CONFIGURED' || evt.data.code === 'AI_AUTH_ERROR') {
           ctx.setNeedsAiConfig(true);

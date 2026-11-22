@@ -16,6 +16,7 @@ import { todayIn } from '../knowledge/closure-status.js';
 import { KnowledgeSearchService } from '../knowledge/knowledge-search.service.js';
 import { knowledgeInclude, KnowledgeService } from '../knowledge/knowledge.service.js';
 import { AssistantThreadsService } from './assistant-threads.service.js';
+import { trySolveKnowledgeDeterministically } from './deterministic-knowledge-solver.js';
 import {
   buildEmptyKnowledgeReply,
   buildProfileBlock,
@@ -71,6 +72,27 @@ export class WorkspaceKnowledgeChatService {
         grounded: false,
         provider: null,
         model: null,
+      };
+    }
+
+    if (prepared.kind === 'solved') {
+      await this.threads.persistTurn({
+        tenantId: workspace.id,
+        threadId: thread.id,
+        userMessage: message,
+        assistantReply: prepared.reply,
+        citations: prepared.citations,
+        grounded: true,
+        provider: prepared.provider,
+        model: prepared.model,
+      });
+      return {
+        threadId: thread.id,
+        reply: prepared.reply,
+        citations: prepared.citations,
+        grounded: true,
+        provider: prepared.provider,
+        model: prepared.model,
       };
     }
 
@@ -159,6 +181,32 @@ export class WorkspaceKnowledgeChatService {
       return;
     }
 
+    if (prepared.kind === 'solved') {
+      await this.threads.persistTurn({
+        tenantId: workspace.id,
+        threadId: thread.id,
+        userMessage: message,
+        assistantReply: prepared.reply,
+        citations: prepared.citations,
+        grounded: true,
+        provider: prepared.provider,
+        model: prepared.model,
+      });
+      yield { event: 'message.delta', data: { delta: prepared.reply } };
+      yield {
+        event: 'message.completed',
+        data: {
+          threadId: thread.id,
+          reply: prepared.reply,
+          citations: prepared.citations,
+          grounded: true,
+          provider: prepared.provider,
+          model: prepared.model,
+        },
+      };
+      return;
+    }
+
     let fullText = '';
     let provider: string | null = null;
     let model: string | null = null;
@@ -226,6 +274,13 @@ export class WorkspaceKnowledgeChatService {
     history: WorkspaceKnowledgeChatInput['history'],
   ): Promise<
     | { kind: 'empty'; reply: string; actions: WorkspaceKnowledgeActionLinkDto[] }
+    | {
+        kind: 'solved';
+        reply: string;
+        citations: WorkspaceKnowledgeCitationDto[];
+        provider: string;
+        model: string;
+      }
     | { kind: 'grounded'; messages: AiChatMessage[]; citations: WorkspaceKnowledgeCitationDto[] }
   > {
     const viewer = { role: workspace.role, timezone: workspace.timezone };
@@ -250,6 +305,23 @@ export class WorkspaceKnowledgeChatService {
     if (entries.length === 0 && !profileBlock) {
       const empty = buildEmptyKnowledgeReply(workspace.name, locale, message);
       return { kind: 'empty', reply: empty.reply, actions: empty.actions };
+    }
+
+    const solved = trySolveKnowledgeDeterministically({
+      workspaceName: workspace.name,
+      locale,
+      message,
+      entries,
+      profileBlock,
+    });
+    if (solved) {
+      return {
+        kind: 'solved',
+        reply: solved.reply,
+        citations: solved.citations,
+        provider: solved.provider,
+        model: solved.model,
+      };
     }
 
     const citations: WorkspaceKnowledgeCitationDto[] = entries.map((entry) => ({

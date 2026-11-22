@@ -198,4 +198,76 @@ describe('AiSettingsPage', () => {
     expect(screen.queryByRole('button', { name: /Save settings/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Test connection/i })).not.toBeInTheDocument();
   });
+
+  it('lets an Owner configure an Open-Source OpenAI-Compatible provider via 1-click presets', async () => {
+    const config: WorkspaceAiConfigDto = {
+      mode: AiConfigMode.Managed,
+      provider: AiProviderId.Gemini,
+      model: 'gemini-2.5-flash',
+      baseUrl: null,
+      hasApiKey: false,
+      apiKeyHint: null,
+      monthlyTokenLimit: 500_000,
+      autoReplyEnabled: false,
+      version: 1,
+      updatedByName: null,
+      updatedAt: null,
+    };
+    const usage: MonthlyAiUsageSummaryDto = {
+      month: '2026-11',
+      totalRequests: 0,
+      successfulRequests: 0,
+      failedRequests: 0,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      monthlyTokenLimit: 500_000,
+      percentUsed: 0,
+      quotaStatus: AiQuotaStatus.Ok,
+      estimatedCostUsd: 0,
+      breakdown: [],
+    };
+
+    vi.spyOn(aiSettingsApi, 'getCatalog').mockResolvedValue(CATALOG);
+    vi.spyOn(aiSettingsApi, 'getConfig').mockResolvedValue(config);
+    vi.spyOn(aiSettingsApi, 'getUsage').mockResolvedValue(usage);
+    const updateSpy = vi.spyOn(aiSettingsApi, 'updateConfig').mockResolvedValue({
+      ...config,
+      mode: AiConfigMode.ByoKey,
+      provider: AiProviderId.OpenAiCompatible,
+      model: 'llama-3.3-70b-versatile',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      version: 2,
+    });
+
+    const user = userEvent.setup();
+    renderPage(TenantRole.Owner);
+
+    const providerSelect = await screen.findByLabelText(/AI Provider/i);
+    await user.click(providerSelect);
+    await user.click(screen.getByRole('option', { name: /Open-Source \/ Custom/i }));
+
+    await user.click(screen.getByRole('button', { name: /Groq \(Llama 3.3 70B\)/i }));
+
+    expect(screen.getByPlaceholderText('https://api.groq.com/openai/v1')).toHaveValue(
+      'https://api.groq.com/openai/v1',
+    );
+    expect(screen.getByPlaceholderText('llama-3.3-70b-versatile')).toHaveValue(
+      'llama-3.3-70b-versatile',
+    );
+
+    await user.click(screen.getByRole('button', { name: /Save settings/i }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        'ws-1',
+        expect.objectContaining({
+          mode: AiConfigMode.ByoKey,
+          provider: AiProviderId.OpenAiCompatible,
+          model: 'llama-3.3-70b-versatile',
+          baseUrl: 'https://api.groq.com/openai/v1',
+        }),
+      );
+    });
+  });
 });

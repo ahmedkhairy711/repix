@@ -23,7 +23,12 @@ import {
   AiToolDefinition,
 } from '../ai-provider.port.js';
 
-function createLanguageModel(provider: AiProviderId, apiKey: string, model: string): LanguageModel {
+function createLanguageModel(
+  provider: AiProviderId,
+  apiKey: string,
+  model: string,
+  baseUrl?: string | null,
+): LanguageModel {
   switch (provider) {
     case AiProviderId.Gemini: {
       const google = createGoogleGenerativeAI({ apiKey });
@@ -36,6 +41,13 @@ function createLanguageModel(provider: AiProviderId, apiKey: string, model: stri
     case AiProviderId.Anthropic: {
       const anthropic = createAnthropic({ apiKey });
       return anthropic(model);
+    }
+    case AiProviderId.OpenAiCompatible: {
+      const openaiCompatible = createOpenAI({
+        apiKey: apiKey || 'self-hosted',
+        ...(baseUrl ? { baseURL: baseUrl } : {}),
+      });
+      return openaiCompatible.chat(model);
     }
     default: {
       const exhaustive: never = provider;
@@ -208,7 +220,12 @@ export interface SdkStreamResponse {
 export interface VercelAiSdkDeps {
   generateText: (options: SdkGenerateOptions) => Promise<SdkGenerateResponse>;
   streamText: (options: SdkGenerateOptions) => SdkStreamResponse;
-  createModel: (provider: AiProviderId, apiKey: string, model: string) => LanguageModel;
+  createModel: (
+    provider: AiProviderId,
+    apiKey: string,
+    model: string,
+    baseUrl?: string | null,
+  ) => LanguageModel;
 }
 
 const DEFAULT_SDK_DEPS: VercelAiSdkDeps = {
@@ -228,6 +245,7 @@ export class VercelAiAdapter implements AiProviderPort {
     private readonly provider: AiProviderId,
     private readonly apiKey: string,
     private readonly deps: VercelAiSdkDeps = DEFAULT_SDK_DEPS,
+    private readonly baseUrl?: string | null,
   ) {}
 
   private logSafeError(model: string, error: unknown): void {
@@ -259,7 +277,7 @@ export class VercelAiAdapter implements AiProviderPort {
 
   async generate(request: AiRawProviderRequest): Promise<AiRawProviderResult> {
     try {
-      const model = this.deps.createModel(this.provider, this.apiKey, request.model);
+      const model = this.deps.createModel(this.provider, this.apiKey, request.model, this.baseUrl);
       const tools = mapToolsToSdk(request.tools);
       const prompt = extractPromptForSdk(request.messages);
       const providerOptions = buildProviderOptions(this.provider, request.model);
@@ -304,7 +322,7 @@ export class VercelAiAdapter implements AiProviderPort {
 
   async *stream(request: AiRawProviderRequest): AsyncIterable<AiRawStreamChunk> {
     try {
-      const model = this.deps.createModel(this.provider, this.apiKey, request.model);
+      const model = this.deps.createModel(this.provider, this.apiKey, request.model, this.baseUrl);
       const tools = mapToolsToSdk(request.tools);
       const prompt = extractPromptForSdk(request.messages);
       const providerOptions = buildProviderOptions(this.provider, request.model);

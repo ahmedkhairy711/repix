@@ -187,6 +187,7 @@ enum AiProviderId {
   gemini
   openai
   anthropic
+  openai_compatible
 
   @@map("ai_provider_id")
 }
@@ -745,7 +746,8 @@ model TenantAiConfig {
   tenantId          String       @unique @map("tenant_id") @db.Uuid
   mode              AiConfigMode @default(managed)
   provider          AiProviderId @default(gemini)
-  model             String       @db.VarChar(80)
+  model             String       @db.VarChar(120)
+  baseUrl           String?      @map("base_url") @db.VarChar(512)
   encryptedApiKey   String?      @map("encrypted_api_key") @db.Text
   apiKeyHint        String?      @map("api_key_hint") @db.VarChar(8)
   monthlyTokenLimit Int          @default(500000) @map("monthly_token_limit")
@@ -766,7 +768,7 @@ model AiUsageEvent {
   featureSource         AiFeatureSource @map("feature_source")
   mode                  AiConfigMode
   provider              AiProviderId
-  model                 String          @db.VarChar(80)
+  model                 String          @db.VarChar(120)
   promptTokens          Int             @default(0) @map("prompt_tokens")
   completionTokens      Int             @default(0) @map("completion_tokens")
   totalTokens           Int             @default(0) @map("total_tokens")

@@ -5,7 +5,7 @@ import { VercelAiAdapter } from './vercel-ai.adapter.js';
 
 @Injectable()
 export class AiProviderFactory implements AiProviderFactoryPort {
-  create(provider: AiProviderId, apiKey: string): AiProviderPort {
-    return new VercelAiAdapter(provider, apiKey);
+  create(provider: AiProviderId, apiKey: string, baseUrl?: string | null): AiProviderPort {
+    return new VercelAiAdapter(provider, apiKey, undefined, baseUrl);
   }
 }

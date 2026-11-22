@@ -14,7 +14,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { AiUsageCard } from './ai-usage-card';
-import { AI_PROVIDER_LABELS, useAiSettings } from './use-ai-settings';
+import { AI_PROVIDER_LABELS, OPEN_SOURCE_AI_PRESETS, useAiSettings } from './use-ai-settings';
 
 export function AiSettingsPage(): ReactElement {
   const { session } = useAuth();
@@ -24,6 +24,7 @@ export function AiSettingsPage(): ReactElement {
 
   const providerId = useId();
   const modelId = useId();
+  const baseUrlId = useId();
   const apiKeyId = useId();
   const limitId = useId();
   const autoReplyId = useId();
@@ -72,6 +73,20 @@ export function AiSettingsPage(): ReactElement {
       </header>
 
       <AiUsageCard usage={usage} />
+
+      <Card className="border-primary/25 bg-primary/5 p-4">
+        <div className="flex items-start gap-3">
+          <BoltIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-foreground">
+              {t('aiHybridSolverBannerTitle')}
+            </h2>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('aiHybridSolverBannerDesc')}
+            </p>
+          </div>
+        </div>
+      </Card>
 
       <Card className="p-6">
         <CardHeader className="p-0">
@@ -166,36 +181,116 @@ export function AiSettingsPage(): ReactElement {
                     { value: AiProviderId.Gemini, label: AI_PROVIDER_LABELS.gemini },
                     { value: AiProviderId.OpenAi, label: AI_PROVIDER_LABELS.openai },
                     { value: AiProviderId.Anthropic, label: AI_PROVIDER_LABELS.anthropic },
+                    {
+                      value: AiProviderId.OpenAiCompatible,
+                      label: AI_PROVIDER_LABELS.openai_compatible,
+                    },
                   ]}
                 />
               </FormField>
 
-              <FormField id={modelId} label={t('aiModelLabel')} errorKey={null} required>
-                <Listbox
-                  id={modelId}
-                  aria-label={t('aiModelLabel')}
-                  value={state.model}
-                  onChange={(nextModel) => {
-                    state.setModel(nextModel);
-                    state.setSaveSuccess(false);
-                    state.setTestResult(null);
-                  }}
-                  options={state.modelsForProvider.map((entry) => ({
-                    value: entry.model,
-                    label: entry.displayName,
-                    description: `$${entry.inputUsdPerMillion} / $${entry.outputUsdPerMillion} per 1M`,
-                  }))}
-                />
+              <FormField
+                id={modelId}
+                label={t('aiModelLabel')}
+                errorKey={null}
+                hint={
+                  state.provider === AiProviderId.OpenAiCompatible
+                    ? t('aiModelCustomHint')
+                    : undefined
+                }
+                required
+              >
+                {state.provider === AiProviderId.OpenAiCompatible ? (
+                  <Input
+                    id={modelId}
+                    dir="ltr"
+                    value={state.model}
+                    onChange={(event) => {
+                      state.setModel(event.target.value);
+                      state.setSaveSuccess(false);
+                      state.setTestResult(null);
+                    }}
+                    placeholder="llama-3.3-70b-versatile"
+                  />
+                ) : (
+                  <Listbox
+                    id={modelId}
+                    aria-label={t('aiModelLabel')}
+                    value={state.model}
+                    onChange={(nextModel) => {
+                      state.setModel(nextModel);
+                      state.setSaveSuccess(false);
+                      state.setTestResult(null);
+                    }}
+                    options={state.modelsForProvider.map((entry) => ({
+                      value: entry.model,
+                      label: entry.displayName,
+                      description: `$${entry.inputUsdPerMillion} / $${entry.outputUsdPerMillion} per 1M`,
+                    }))}
+                  />
+                )}
               </FormField>
             </div>
+
+            {state.provider === AiProviderId.OpenAiCompatible ? (
+              <div className="space-y-3 rounded-md border border-border/80 bg-muted/25 p-4">
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-muted-foreground">
+                    {t('aiPresetsLabel')}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {OPEN_SOURCE_AI_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => state.applyOpenSourcePreset(preset)}
+                        className="inline-flex cursor-pointer items-center rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-accent"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {state.mode === AiConfigMode.ByoKey ? (
+                  <FormField
+                    id={baseUrlId}
+                    label={t('aiBaseUrlLabel')}
+                    errorKey={null}
+                    hint={t('aiBaseUrlHint')}
+                    required
+                  >
+                    <Input
+                      id={baseUrlId}
+                      dir="ltr"
+                      value={state.baseUrl}
+                      onChange={(event) => {
+                        state.setBaseUrl(event.target.value);
+                        state.setSaveSuccess(false);
+                        state.setTestResult(null);
+                        state.setFormErrorKey(null);
+                      }}
+                      placeholder={t('aiBaseUrlPlaceholder')}
+                    />
+                  </FormField>
+                ) : null}
+              </div>
+            ) : null}
 
             {state.mode === AiConfigMode.ByoKey ? (
               <FormField
                 id={apiKeyId}
                 label={t('aiApiKeyLabel')}
                 errorKey={null}
-                hint={t('aiApiKeyHint')}
-                required={!savedConfig.hasApiKey || savedConfig.provider !== state.provider}
+                hint={
+                  state.provider === AiProviderId.OpenAiCompatible
+                    ? t('aiApiKeyOptionalHint')
+                    : t('aiApiKeyHint')
+                }
+                required={
+                  state.provider !== AiProviderId.OpenAiCompatible &&
+                  (!savedConfig.hasApiKey || savedConfig.provider !== state.provider)
+                }
               >
                 <div className="space-y-2">
                   {savedConfig.hasApiKey && savedConfig.provider === state.provider ? (

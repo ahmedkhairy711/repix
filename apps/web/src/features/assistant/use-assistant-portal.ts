@@ -29,6 +29,7 @@ export interface PortalChatMessage {
   citations?: WorkspaceKnowledgeCitationDto[];
   actions?: WorkspaceKnowledgeActionLinkDto[];
   grounded?: boolean;
+  instantSolver?: boolean;
   statusBadge?: 'completed' | 'approval_pending' | 'error';
 }
 

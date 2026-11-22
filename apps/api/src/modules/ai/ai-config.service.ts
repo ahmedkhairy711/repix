@@ -6,8 +6,6 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  AI_API_KEY_MAX_LENGTH,
-  AI_API_KEY_MIN_LENGTH,
   AI_BYO_MAX_MONTHLY_TOKEN_LIMIT,
   AI_DEFAULT_MONTHLY_TOKEN_LIMIT,
   AI_MANAGED_MAX_MONTHLY_TOKEN_LIMIT,
@@ -20,7 +18,6 @@ import {
   TenantRole,
   UpdateWorkspaceAiConfigInput,
   WorkspaceAiConfigDto,
-  findAiModel,
 } from '@repix/contracts';
 import {
   decodeSecretBoxKey,
@@ -28,25 +25,27 @@ import {
   encryptSecret,
 } from '../../common/crypto/secret-box.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
-import type { Env } from '../../config/env.validation.js';
+import { NodeEnv, type Env } from '../../config/env.validation.js';
 import { AuditOutcome } from '../../generated/prisma/client.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
+import {
+  assertValidModelForProvider,
+  assertValidMonthlyTokenLimit,
+  buildAiSecretContext,
+  extractAiKeyHint,
+  mapTenantAiConfigToDto,
+  normalizeAndValidateBaseUrl,
+  validateOptionalApiKey,
+} from './ai-config-validation.js';
 import { AiExecutionError } from './ai-provider.port.js';
 
 export interface ResolvedAiCredentials {
   mode: AiConfigMode;
   provider: AiProviderId;
   model: string;
+  baseUrl: string | null;
   apiKey: string;
   monthlyTokenLimit: number;
-}
-
-function buildSecretContext(tenantId: string): string {
-  return `tenant:${tenantId}:ai-config`;
-}
-
-function extractKeyHint(rawKey: string): string {
-  return rawKey.slice(-4);
 }
 
 @Injectable()
@@ -54,6 +53,8 @@ export class AiConfigService {
   private readonly encryptionKey: Buffer;
   private readonly defaultProvider: AiProviderId;
   private readonly defaultModel: string;
+  private readonly isProduction: boolean;
+  private readonly allowLocalDevEgress: boolean;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -65,6 +66,8 @@ export class AiConfigService {
     );
     this.defaultProvider = this.configService.get('AI_DEFAULT_PROVIDER', { infer: true });
     this.defaultModel = this.configService.get('AI_DEFAULT_MODEL', { infer: true });
+    this.isProduction = this.configService.get('NODE_ENV', { infer: true }) === NodeEnv.Production;
+    this.allowLocalDevEgress = this.configService.get('ALLOW_LOCAL_DEV_EGRESS', { infer: true });
   }
 
   getCatalog(): AiCatalogDto {
@@ -89,6 +92,7 @@ export class AiConfigService {
         mode: AiConfigMode.Managed,
         provider: this.defaultProvider,
         model: this.defaultModel,
+        baseUrl: null,
         hasApiKey: false,
         apiKeyHint: null,
         monthlyTokenLimit: AI_DEFAULT_MONTHLY_TOKEN_LIMIT,
@@ -99,19 +103,7 @@ export class AiConfigService {
       };
     }
 
-    const canSeeKeyMetadata = role === TenantRole.Owner || role === TenantRole.Admin;
-    return {
-      mode: row.mode,
-      provider: row.provider,
-      model: row.model,
-      hasApiKey: canSeeKeyMetadata ? row.encryptedApiKey !== null : false,
-      apiKeyHint: canSeeKeyMetadata ? row.apiKeyHint : null,
-      monthlyTokenLimit: row.monthlyTokenLimit,
-      autoReplyEnabled: row.autoReplyEnabled,
-      version: row.version,
-      updatedByName: row.updatedByUser?.fullName ?? null,
-      updatedAt: row.updatedAt.toISOString(),
-    };
+    return mapTenantAiConfigToDto(row, role);
   }
 
   async getMonthlyTokenLimit(tenantId: string): Promise<number> {
@@ -128,37 +120,26 @@ export class AiConfigService {
     input: UpdateWorkspaceAiConfigInput,
     requestId?: string | null,
   ): Promise<WorkspaceAiConfigDto> {
-    const modelEntry = findAiModel(input.provider, input.model);
-    if (!modelEntry) {
-      throw new BadRequestException({
-        code: AuthErrorCode.AiModelProviderMismatch,
-        message: 'Selected model does not belong to the chosen AI provider',
-      });
-    }
+    const validatedModel = assertValidModelForProvider(input.provider, input.model);
+    assertValidMonthlyTokenLimit(input.mode, input.monthlyTokenLimit);
+    const trimmedKey = validateOptionalApiKey(input.apiKey);
+    const validatedBaseUrl =
+      input.provider === AiProviderId.OpenAiCompatible && input.mode === AiConfigMode.ByoKey
+        ? normalizeAndValidateBaseUrl(input.baseUrl, {
+            isProduction: this.isProduction,
+            allowLocalDevEgress: this.allowLocalDevEgress,
+          })
+        : null;
 
-    const maxLimit =
-      input.mode === AiConfigMode.ByoKey
-        ? AI_BYO_MAX_MONTHLY_TOKEN_LIMIT
-        : AI_MANAGED_MAX_MONTHLY_TOKEN_LIMIT;
     if (
-      !Number.isInteger(input.monthlyTokenLimit) ||
-      input.monthlyTokenLimit < 1 ||
-      input.monthlyTokenLimit > maxLimit
+      input.provider === AiProviderId.OpenAiCompatible &&
+      input.mode === AiConfigMode.ByoKey &&
+      !validatedBaseUrl
     ) {
       throw new BadRequestException({
         code: AuthErrorCode.ValidationError,
-        message: `monthlyTokenLimit must be an integer between 1 and ${maxLimit}`,
+        message: 'A valid endpoint baseUrl is required for OpenAI-compatible providers',
       });
-    }
-
-    const trimmedKey = input.apiKey !== undefined ? input.apiKey.trim() : undefined;
-    if (trimmedKey !== undefined) {
-      if (trimmedKey.length < AI_API_KEY_MIN_LENGTH || trimmedKey.length > AI_API_KEY_MAX_LENGTH) {
-        throw new BadRequestException({
-          code: AuthErrorCode.ValidationError,
-          message: `apiKey length must be between ${AI_API_KEY_MIN_LENGTH} and ${AI_API_KEY_MAX_LENGTH} characters`,
-        });
-      }
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -183,14 +164,14 @@ export class AiConfigService {
           encryptedApiKey = encryptSecret(
             trimmedKey,
             this.encryptionKey,
-            buildSecretContext(tenantId),
+            buildAiSecretContext(tenantId),
           );
-          apiKeyHint = extractKeyHint(trimmedKey);
+          apiKeyHint = extractAiKeyHint(trimmedKey);
           keyRotated = true;
         } else if (existing?.encryptedApiKey && !providerChanged) {
           encryptedApiKey = existing.encryptedApiKey;
           apiKeyHint = existing.apiKeyHint;
-        } else {
+        } else if (input.provider !== AiProviderId.OpenAiCompatible) {
           throw new BadRequestException({
             code: AuthErrorCode.AiApiKeyRequired,
             message: 'An API key is required when enabling BYO-Key mode or switching BYO providers',
@@ -208,7 +189,8 @@ export class AiConfigService {
             data: {
               mode: input.mode,
               provider: input.provider,
-              model: input.model,
+              model: validatedModel,
+              baseUrl: validatedBaseUrl,
               encryptedApiKey,
               apiKeyHint,
               monthlyTokenLimit: input.monthlyTokenLimit,
@@ -223,7 +205,8 @@ export class AiConfigService {
               tenantId,
               mode: input.mode,
               provider: input.provider,
-              model: input.model,
+              model: validatedModel,
+              baseUrl: validatedBaseUrl,
               encryptedApiKey,
               apiKeyHint,
               monthlyTokenLimit: input.monthlyTokenLimit,
@@ -247,6 +230,7 @@ export class AiConfigService {
             mode: saved.mode,
             provider: saved.provider,
             model: saved.model,
+            hasBaseUrl: saved.baseUrl !== null,
             monthlyTokenLimit: saved.monthlyTokenLimit,
             autoReplyEnabled: saved.autoReplyEnabled,
           },
@@ -286,18 +270,7 @@ export class AiConfigService {
         );
       }
 
-      return {
-        mode: saved.mode,
-        provider: saved.provider,
-        model: saved.model,
-        hasApiKey: saved.encryptedApiKey !== null,
-        apiKeyHint: saved.apiKeyHint,
-        monthlyTokenLimit: saved.monthlyTokenLimit,
-        autoReplyEnabled: saved.autoReplyEnabled,
-        version: saved.version,
-        updatedByName: saved.updatedByUser?.fullName ?? null,
-        updatedAt: saved.updatedAt.toISOString(),
-      };
+      return mapTenantAiConfigToDto(saved);
     });
   }
 
@@ -309,11 +282,21 @@ export class AiConfigService {
         return this.configService.get('AI_OPENAI_API_KEY', { infer: true });
       case AiProviderId.Anthropic:
         return this.configService.get('AI_ANTHROPIC_API_KEY', { infer: true });
+      case AiProviderId.OpenAiCompatible:
+        return this.configService.get('AI_OPENAI_COMPATIBLE_API_KEY', { infer: true });
       default: {
         const exhaustive: never = provider;
         throw new Error(`Unsupported AI provider: ${String(exhaustive)}`);
       }
     }
+  }
+
+  getManagedBaseUrl(provider: AiProviderId): string | null {
+    if (provider !== AiProviderId.OpenAiCompatible) {
+      return null;
+    }
+    const raw = this.configService.get('AI_OPENAI_COMPATIBLE_BASE_URL', { infer: true });
+    return raw.length > 0 ? raw : null;
   }
 
   async resolveCredentialsForExecution(tenantId: string): Promise<ResolvedAiCredentials> {
@@ -324,7 +307,18 @@ export class AiConfigService {
     const monthlyTokenLimit = row?.monthlyTokenLimit ?? AI_DEFAULT_MONTHLY_TOKEN_LIMIT;
 
     if (mode === AiConfigMode.ByoKey) {
+      const baseUrl = provider === AiProviderId.OpenAiCompatible ? (row?.baseUrl ?? null) : null;
+      if (provider === AiProviderId.OpenAiCompatible && !baseUrl) {
+        throw new AiExecutionError(
+          AiUsageOutcome.ProviderNotConfigured,
+          AuthErrorCode.AiProviderNotConfigured,
+          'OpenAI-compatible endpoint base URL is missing',
+        );
+      }
       if (!row?.encryptedApiKey) {
+        if (provider === AiProviderId.OpenAiCompatible) {
+          return { mode, provider, model, baseUrl, apiKey: '', monthlyTokenLimit };
+        }
         throw new AiExecutionError(
           AiUsageOutcome.ProviderNotConfigured,
           AuthErrorCode.AiProviderNotConfigured,
@@ -334,13 +328,21 @@ export class AiConfigService {
       const apiKey = decryptSecret(
         row.encryptedApiKey,
         this.encryptionKey,
-        buildSecretContext(tenantId),
+        buildAiSecretContext(tenantId),
       );
-      return { mode, provider, model, apiKey, monthlyTokenLimit };
+      return { mode, provider, model, baseUrl, apiKey, monthlyTokenLimit };
     }
 
+    const managedBaseUrl = this.getManagedBaseUrl(provider);
     const managedKey = this.getManagedApiKey(provider);
-    if (managedKey.length === 0) {
+    if (provider === AiProviderId.OpenAiCompatible && !managedBaseUrl) {
+      throw new AiExecutionError(
+        AiUsageOutcome.ProviderNotConfigured,
+        AuthErrorCode.AiProviderNotConfigured,
+        'Platform managed OpenAI-compatible base URL is not configured',
+      );
+    }
+    if (provider !== AiProviderId.OpenAiCompatible && managedKey.length === 0) {
       throw new AiExecutionError(
         AiUsageOutcome.ProviderNotConfigured,
         AuthErrorCode.AiProviderNotConfigured,
@@ -348,7 +350,14 @@ export class AiConfigService {
       );
     }
 
-    return { mode, provider, model, apiKey: managedKey, monthlyTokenLimit };
+    return {
+      mode,
+      provider,
+      model,
+      baseUrl: managedBaseUrl,
+      apiKey: managedKey,
+      monthlyTokenLimit,
+    };
   }
 
   async resolveDraftOrSavedCredentialsForTest(
@@ -357,40 +366,59 @@ export class AiConfigService {
       mode?: AiConfigMode;
       provider?: AiProviderId;
       model?: string;
+      baseUrl?: string | null;
       apiKey?: string;
     },
-  ): Promise<{ mode: AiConfigMode; provider: AiProviderId; model: string; apiKey: string | null }> {
+  ): Promise<{
+    mode: AiConfigMode;
+    provider: AiProviderId;
+    model: string;
+    baseUrl: string | null;
+    apiKey: string | null;
+  }> {
     const row = await this.prisma.tenantAiConfig.findUnique({ where: { tenantId } });
     const mode: AiConfigMode = draft?.mode ?? row?.mode ?? AiConfigMode.Managed;
     const provider: AiProviderId = draft?.provider ?? row?.provider ?? this.defaultProvider;
-    const model = draft?.model ?? row?.model ?? this.defaultModel;
-
-    if (!findAiModel(provider, model)) {
-      throw new BadRequestException({
-        code: AuthErrorCode.AiModelProviderMismatch,
-        message: 'Selected model does not belong to the chosen AI provider',
-      });
-    }
+    const model = assertValidModelForProvider(
+      provider,
+      draft?.model ?? row?.model ?? this.defaultModel,
+    );
 
     if (mode === AiConfigMode.ByoKey) {
-      const trimmed = draft?.apiKey?.trim();
-      if (trimmed !== undefined && trimmed.length > 0) {
-        if (trimmed.length < AI_API_KEY_MIN_LENGTH || trimmed.length > AI_API_KEY_MAX_LENGTH) {
-          throw new BadRequestException({
-            code: AuthErrorCode.ValidationError,
-            message: `apiKey length must be between ${AI_API_KEY_MIN_LENGTH} and ${AI_API_KEY_MAX_LENGTH} characters`,
-          });
-        }
-        return { mode, provider, model, apiKey: trimmed };
+      const candidateBaseUrl =
+        provider === AiProviderId.OpenAiCompatible
+          ? normalizeAndValidateBaseUrl(
+              draft?.baseUrl !== undefined ? draft.baseUrl : row?.baseUrl,
+              {
+                isProduction: this.isProduction,
+                allowLocalDevEgress: this.allowLocalDevEgress,
+              },
+            )
+          : null;
+
+      if (provider === AiProviderId.OpenAiCompatible && !candidateBaseUrl) {
+        throw new BadRequestException({
+          code: AuthErrorCode.ValidationError,
+          message: 'Provide a valid endpoint baseUrl to test OpenAI-compatible mode',
+        });
+      }
+
+      const trimmed = validateOptionalApiKey(draft?.apiKey);
+      if (trimmed !== undefined) {
+        return { mode, provider, model, baseUrl: candidateBaseUrl, apiKey: trimmed };
       }
 
       if (row?.encryptedApiKey && row.provider === provider) {
         const decrypted = decryptSecret(
           row.encryptedApiKey,
           this.encryptionKey,
-          buildSecretContext(tenantId),
+          buildAiSecretContext(tenantId),
         );
-        return { mode, provider, model, apiKey: decrypted };
+        return { mode, provider, model, baseUrl: candidateBaseUrl, apiKey: decrypted };
+      }
+
+      if (provider === AiProviderId.OpenAiCompatible) {
+        return { mode, provider, model, baseUrl: candidateBaseUrl, apiKey: '' };
       }
 
       throw new BadRequestException({
@@ -399,14 +427,21 @@ export class AiConfigService {
       });
     }
 
+    const managedBaseUrl = this.getManagedBaseUrl(provider);
     const managedKey = this.getManagedApiKey(provider);
-    if (managedKey.length === 0) {
+    if (provider === AiProviderId.OpenAiCompatible && !managedBaseUrl) {
+      throw new ServiceUnavailableException({
+        code: AuthErrorCode.AiProviderNotConfigured,
+        message: 'Platform managed OpenAI-compatible base URL is not configured',
+      });
+    }
+    if (provider !== AiProviderId.OpenAiCompatible && managedKey.length === 0) {
       throw new ServiceUnavailableException({
         code: AuthErrorCode.AiProviderNotConfigured,
         message: `Platform managed credentials for ${provider} are not configured`,
       });
     }
 
-    return { mode, provider, model, apiKey: managedKey };
+    return { mode, provider, model, baseUrl: managedBaseUrl, apiKey: managedKey };
   }
 }
