@@ -54,6 +54,7 @@ export function CopilotEmbedPage(): ReactElement {
 
   const approvalsState = useCopilotApprovals({
     config: bridge.config,
+    locale,
     requestHostIdentity: bridge.requestHostIdentity,
     onError: setErrorBanner,
   });
@@ -307,7 +308,21 @@ export function CopilotEmbedPage(): ReactElement {
               </div>
             ) : null}
 
-            {errorBanner ? <Alert variant="error">{errorBanner}</Alert> : null}
+            {errorBanner ? (
+              <Alert variant="error">
+                <div className="flex items-start justify-between gap-2">
+                  <span>{errorBanner}</span>
+                  <button
+                    type="button"
+                    aria-label={copy.close}
+                    onClick={() => setErrorBanner(null)}
+                    className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-xs opacity-70 transition-opacity hover:opacity-100"
+                  >
+                    <CloseCircleIcon aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
+              </Alert>
+            ) : null}
             <div ref={messagesEndRef} />
           </div>
 

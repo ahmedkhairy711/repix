@@ -5,7 +5,22 @@ import type {
   CopilotClarificationOptionDto,
   CopilotPageContextDto,
 } from '@repix/contracts';
+import { resolveApiUrl } from '@/lib/api-client';
 import { formatHumanDisplayValue, localizeFieldLabel } from './copilot-field-format';
+
+export function resolveEmbedApiBaseUrl(rawApiBaseUrl?: string | null): string {
+  const configuredApiOrigin = resolveApiUrl('').trim().replace(/\/+$/, '');
+  const currentOrigin =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin.replace(/\/+$/, '')
+      : '';
+  const incoming = (rawApiBaseUrl ?? '').trim().replace(/\/+$/, '');
+
+  if (configuredApiOrigin && (!incoming || incoming === currentOrigin)) {
+    return configuredApiOrigin;
+  }
+  return incoming || configuredApiOrigin || currentOrigin;
+}
 
 export interface EmbedConfig {
   publicKey: string;
@@ -160,7 +175,7 @@ export function readQueryConfig(): EmbedConfig | null {
   const themeParam = params.get('theme');
   return {
     publicKey,
-    apiBaseUrl: params.get('apiBaseUrl') ?? window.location.origin,
+    apiBaseUrl: resolveEmbedApiBaseUrl(params.get('apiBaseUrl')),
     locale: localeParam === 'en' ? 'en' : 'ar',
     ...(themeParam === 'dark' || themeParam === 'light' ? { theme: themeParam } : {}),
   };

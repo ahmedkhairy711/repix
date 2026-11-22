@@ -6,6 +6,7 @@ import type {
   EmbedConfig,
   HostIdentityResult,
 } from './copilot-embed-types';
+import { formatCopilotUserError } from './copilot-error-format';
 import { dateTimeLocalToIso, resolveSmartFieldMeta } from './copilot-field-format';
 import { copilotEmbedApi } from './copilot-sse-client';
 
@@ -209,7 +210,7 @@ export function useCopilotProposals(opts: UseCopilotProposalsOptions) {
           return;
         }
         if (resultEvent.event === 'run.error') {
-          onError(resultEvent.data.message);
+          onError(formatCopilotUserError(resultEvent.data, locale));
           return;
         }
         if (resultEvent.event === 'run.completed') {
@@ -236,7 +237,7 @@ export function useCopilotProposals(opts: UseCopilotProposalsOptions) {
           });
         }
       } catch (err: unknown) {
-        onError(err instanceof Error ? err.message : 'Confirmation failed');
+        onError(formatCopilotUserError(err, locale));
       } finally {
         setBusyExecutionId(null);
       }

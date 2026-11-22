@@ -611,4 +611,24 @@ describe('CopilotEmbedPage (018-embedded-copilot-widget)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Theme: Dark/i }));
     expect(window.localStorage.getItem('repix_copilot_theme_mode')).toBe('auto');
   });
+
+  it('displays a user-friendly Arabic error instead of raw HTTP status codes when the stream fails', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/embed/copilot?publicKey=pk_live_err&apiBaseUrl=https://api.repix.ai&locale=ar',
+    );
+    vi.mocked(copilotEmbedApi.listPendingApprovals).mockResolvedValue([]);
+    vi.mocked(streamCopilotRun).mockRejectedValueOnce(
+      new Error('Copilot stream failed with HTTP 405'),
+    );
+
+    render(<CopilotEmbedPage />);
+    const input = screen.getByPlaceholderText(/اكتب سؤالك/i);
+    await userEvent.type(input, 'اختبار');
+    await userEvent.click(screen.getByRole('button', { name: 'إرسال' }));
+
+    expect(await screen.findByText(/خدمة المساعد غير متاحة مؤقتاً/i)).toBeInTheDocument();
+    expect(screen.queryByText(/HTTP 405/i)).not.toBeInTheDocument();
+  });
 });
