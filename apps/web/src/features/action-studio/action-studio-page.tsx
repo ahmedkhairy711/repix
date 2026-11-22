@@ -2,22 +2,26 @@ import { TenantRole } from '@repix/contracts';
 import { useState, type ReactElement } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { BoltIcon, ShieldUserIcon } from '@/components/ui/icons';
+import { Button } from '@/components/ui/button';
+import { BoltIcon, CheckCircleIcon, RestartIcon, ShieldUserIcon } from '@/components/ui/icons';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
-import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useLocale } from '@/lib/i18n/locale-provider';
+import { cn } from '@/lib/utils';
 import type { StudioTab } from './action-studio-constants';
+import { ActionStudioSkeleton } from './action-studio-skeleton';
 import { ActionsCatalogTab } from './actions-catalog-tab';
 import { ApprovalsTab } from './approvals-tab';
 import { AuditTab } from './audit-tab';
 import { SystemsTab } from './systems-tab';
 import { useActionStudioData } from './use-action-studio-data';
 
+const INTEGRATION_GUIDE_ID = 'copilot-integration-guide';
+
 export function ActionStudioPage(): ReactElement {
   const { session } = useAuth();
   const { t, locale } = useLocale();
+  const isAr = locale === 'ar';
   const workspace = session?.activeWorkspace ?? null;
   const canEdit = workspace?.role === TenantRole.Owner || workspace?.role === TenantRole.Admin;
 
@@ -25,16 +29,33 @@ export function ActionStudioPage(): ReactElement {
   const data = useActionStudioData(workspace?.id ?? null);
 
   if (data.loading) {
+    return <ActionStudioSkeleton />;
+  }
+
+  if (data.loadError) {
     return (
-      <div className="flex min-h-64 items-center justify-center gap-3">
-        <Spinner />
-        <span className="text-sm text-muted-foreground">{t('copilotStudioLoading')}</span>
+      <div className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+        <Alert variant="error">{data.loadError}</Alert>
+        <Button type="button" variant="outline" onClick={data.triggerReload}>
+          <RestartIcon aria-hidden="true" className="size-4" />
+          <span>{t('aiRetry')}</span>
+        </Button>
       </div>
     );
   }
 
   const workspaceId = workspace?.id ?? '';
   const enabledCount = data.actions.filter((a) => a.isEnabled).length;
+  const step1Done = data.systems.length > 0;
+  const step2Done = enabledCount > 0;
+  const step3Done = step1Done && step2Done;
+
+  const scrollToIntegrationGuide = (): void => {
+    setTab('systems');
+    window.setTimeout(() => {
+      document.getElementById(INTEGRATION_GUIDE_ID)?.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
+  };
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 text-start sm:p-6">
@@ -46,60 +67,91 @@ export function ActionStudioPage(): ReactElement {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('copilotStudioSubtitle')}</p>
         </div>
-        {!canEdit ? (
-          <Badge variant="outline">
-            <ShieldUserIcon aria-hidden="true" className="size-3.5" />
-            <span>{t('aiReadOnlyBadge')}</span>
-          </Badge>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {data.selectedSystem ? (
+            <Badge variant="primary">
+              <CheckCircleIcon aria-hidden="true" className="size-3.5" />
+              <span>{data.selectedSystem.name}</span>
+            </Badge>
+          ) : null}
+          {!canEdit ? (
+            <Badge variant="outline">
+              <ShieldUserIcon aria-hidden="true" className="size-3.5" />
+              <span>{t('aiReadOnlyBadge')}</span>
+            </Badge>
+          ) : null}
+        </div>
       </header>
 
+      {/* Interactive 3-Step Journey Strip */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="flex items-center gap-3 p-4">
-          <Badge variant={data.systems.length > 0 ? 'success' : 'outline'}>1</Badge>
+        <button
+          type="button"
+          onClick={() => setTab('systems')}
+          className={cn(
+            'flex cursor-pointer items-center gap-3 rounded-lg border bg-card p-4 text-start transition-colors hover:border-primary/50',
+            tab === 'systems' ? 'border-primary ring-1 ring-primary/25' : 'border-border',
+          )}
+        >
+          <Badge variant={step1Done ? 'success' : 'outline'}>
+            {step1Done ? <CheckCircleIcon aria-hidden="true" className="size-3.5" /> : '1'}
+          </Badge>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-foreground">
-              {locale === 'ar' ? 'ربط نظام العميل' : 'Connect External System'}
+              {isAr ? '١. ربط نظام الـ CRM' : '1. Connect External System'}
             </p>
             <p className="truncate text-[11px] text-muted-foreground">
-              {data.systems.length > 0
-                ? locale === 'ar'
+              {step1Done
+                ? isAr
                   ? `متصل (${String(data.systems.length)} نظام)`
                   : `Connected (${String(data.systems.length)})`
-                : locale === 'ar'
+                : isAr
                   ? 'أضف أول نظام للبدء'
                   : 'Register your first system'}
             </p>
           </div>
-        </Card>
-        <Card className="flex items-center gap-3 p-4">
-          <Badge variant={enabledCount > 0 ? 'success' : 'outline'}>2</Badge>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab('actions')}
+          className={cn(
+            'flex cursor-pointer items-center gap-3 rounded-lg border bg-card p-4 text-start transition-colors hover:border-primary/50',
+            tab === 'actions' ? 'border-primary ring-1 ring-primary/25' : 'border-border',
+          )}
+        >
+          <Badge variant={step2Done ? 'success' : 'outline'}>
+            {step2Done ? <CheckCircleIcon aria-hidden="true" className="size-3.5" /> : '2'}
+          </Badge>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-foreground">
-              {locale === 'ar' ? 'الأكشنز وحجب البيانات' : 'Actions & Allowlist'}
+              {isAr ? '٢. الأكشنز وحجب البيانات' : '2. Actions & Allowlist'}
             </p>
             <p className="truncate text-[11px] text-muted-foreground">
-              {locale === 'ar'
+              {isAr
                 ? `${String(enabledCount)} مفعّلة من ${String(data.actions.length)}`
                 : `${String(enabledCount)} enabled of ${String(data.actions.length)}`}
             </p>
           </div>
-        </Card>
-        <Card className="flex items-center gap-3 p-4">
-          <Badge variant={data.systems.length > 0 && enabledCount > 0 ? 'success' : 'outline'}>
-            3
+        </button>
+
+        <button
+          type="button"
+          onClick={scrollToIntegrationGuide}
+          className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-4 text-start transition-colors hover:border-primary/50"
+        >
+          <Badge variant={step3Done ? 'success' : 'outline'}>
+            {step3Done ? <CheckCircleIcon aria-hidden="true" className="size-3.5" /> : '3'}
           </Badge>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-foreground">
-              {locale === 'ar' ? 'التثبيت في نظامك' : 'Embed in Host App'}
+              {isAr ? '٣. التثبيت في نظامك' : '3. Embed in Host App'}
             </p>
             <p className="truncate text-[11px] text-muted-foreground">
-              {locale === 'ar'
-                ? 'انسخ كود React SPA أو <script>'
-                : 'Copy React SPA or <script> snippet'}
+              {isAr ? 'إضافة Chrome أو كود التضمين' : 'Chrome Extension or embed snippet'}
             </p>
           </div>
-        </Card>
+        </button>
       </div>
 
       <SegmentedTabs
@@ -113,7 +165,7 @@ export function ActionStudioPage(): ReactElement {
             value: 'approvals',
             label: `${t('copilotTabApprovals')} (${String(data.pendingApprovalsCount)})`,
           },
-          { value: 'audit', label: locale === 'ar' ? 'سجل النشاط' : 'Activity & Audit' },
+          { value: 'audit', label: isAr ? 'سجل النشاط' : 'Activity & Audit' },
         ]}
       />
 
@@ -125,7 +177,9 @@ export function ActionStudioPage(): ReactElement {
           workspaceId={workspaceId}
           canEdit={canEdit}
           systems={data.systems}
+          maxSystems={workspace?.entitlements?.maxExternalSystems}
           selectedSystem={data.selectedSystem}
+          guideSectionId={INTEGRATION_GUIDE_ID}
           onSelectSystem={data.setSelectedSystemId}
           onReloadWorkspace={() => data.reloadWorkspaceData(workspaceId)}
           onCopy={data.copyToClipboard}
@@ -141,6 +195,7 @@ export function ActionStudioPage(): ReactElement {
           canEdit={canEdit}
           selectedSystem={data.selectedSystem}
           actions={data.actions}
+          loadingActions={data.loadingActions}
           selectedAction={data.selectedAction}
           onSelectAction={data.setSelectedActionId}
           onReloadActions={(systemId) => data.reloadActions(workspaceId, systemId)}

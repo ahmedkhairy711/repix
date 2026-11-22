@@ -7,6 +7,7 @@ import {
   ExternalSystemEnvironment,
   ExternalSystemStatus,
   TenantRole,
+  type ExternalSystemDto,
 } from '@repix/contracts';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -119,7 +120,7 @@ describe('ActionStudioPage (018-embedded-copilot-widget)', () => {
       </LocaleProvider>,
     );
 
-    expect(await screen.findByText('Laravel CRM Staging')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Laravel CRM Staging' })).toBeInTheDocument();
     expect(screen.getByText('pk_live_laravel_123')).toBeInTheDocument();
 
     // Dual-Persona Guide: Non-Technical 3-step accordion, Chrome Extension download link, & copy actions are present
@@ -309,5 +310,35 @@ describe('ActionStudioPage (018-embedded-copilot-widget)', () => {
         }),
       );
     });
+  });
+
+  it('shows shimmer skeleton while loading and validates system registration inline', async () => {
+    const deferred: { resolve?: (value: ExternalSystemDto[]) => void } = {};
+    vi.mocked(actionStudioApi.listSystems).mockReturnValue(
+      new Promise<ExternalSystemDto[]>((resolve) => {
+        deferred.resolve = resolve;
+      }),
+    );
+    vi.mocked(actionStudioApi.listApprovals).mockResolvedValue([]);
+
+    const { container } = render(
+      <LocaleProvider>
+        <ActionStudioPage />
+      </LocaleProvider>,
+    );
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+    expect(container.querySelectorAll('.repix-skeleton').length).toBeGreaterThan(6);
+
+    deferred.resolve?.([]);
+    const user = userEvent.setup();
+
+    const submitBtn = await screen.findByRole('button', {
+      name: /Connect system|ربط النظام/i,
+    });
+    await user.click(submitBtn);
+
+    expect(actionStudioApi.createSystem).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2);
   });
 });

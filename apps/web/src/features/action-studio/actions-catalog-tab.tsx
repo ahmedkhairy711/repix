@@ -5,22 +5,27 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import { BoltIcon } from '@/components/ui/icons';
+import { AddCircleIcon, BoltIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Spinner } from '@/components/ui/spinner';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { ActionDryRunPanel } from './action-dry-run-panel';
 import { ActionSettingsEditor } from './action-settings-editor';
 import { actionStudioApi } from './action-studio-api';
 import { RISK_LABELS } from './action-studio-constants';
+import { ActionsListSkeleton } from './action-studio-skeleton';
 import { CreateActionCards } from './create-action-cards';
 import { PolicyRulesPanel } from './policy-rules-panel';
+
+type InspectorTab = 'settings' | 'dryrun' | 'policies';
 
 interface ActionsCatalogTabProps {
   workspaceId: string;
   canEdit: boolean;
   selectedSystem: ExternalSystemDto | null;
   actions: ActionDefinitionDto[];
+  loadingActions?: boolean;
   selectedAction: ActionDefinitionDto | null;
   onSelectAction: (actionId: string) => void;
   onReloadActions: (systemId: string) => Promise<void>;
@@ -33,6 +38,7 @@ export function ActionsCatalogTab({
   canEdit,
   selectedSystem,
   actions,
+  loadingActions = false,
   selectedAction,
   onSelectAction,
   onReloadActions,
@@ -40,8 +46,11 @@ export function ActionsCatalogTab({
   onSuccess,
 }: ActionsCatalogTabProps): ReactElement {
   const { t, locale } = useLocale();
+  const isAr = locale === 'ar';
   const [actionSearch, setActionSearch] = useState('');
   const [bulkToggling, setBulkToggling] = useState(false);
+  const [showImporter, setShowImporter] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('settings');
 
   const filteredActions = useMemo(() => {
     const q = actionSearch.trim().toLowerCase();
@@ -62,6 +71,7 @@ export function ActionsCatalogTab({
   }
 
   const systemId = selectedSystem.id;
+  const importerVisible = canEdit && (actions.length === 0 || showImporter);
 
   const handleBulkEnableReads = async (): Promise<void> => {
     if (!canEdit) {
@@ -77,7 +87,7 @@ export function ActionsCatalogTab({
       });
       await onReloadActions(systemId);
       onSuccess(
-        locale === 'ar'
+        isAr
           ? `تم تفعيل ${String(res.updatedCount)} أداة قراءة آمنة (Tier 0) بنجاح.`
           : `Enabled ${String(res.updatedCount)} safe read (Tier 0) actions.`,
       );
@@ -99,7 +109,7 @@ export function ActionsCatalogTab({
         expectedVersion: action.version,
       });
       await onReloadActions(systemId);
-      onSuccess(locale === 'ar' ? 'تم تحديث حالة الأداة بنجاح.' : 'Action updated.');
+      onSuccess(isAr ? 'تم تحديث حالة الأداة بنجاح.' : 'Action updated.');
     } catch (err: unknown) {
       onError(err instanceof Error ? err.message : t('copilotStudioSaveError'));
     }
@@ -107,6 +117,20 @@ export function ActionsCatalogTab({
 
   return (
     <div className="space-y-6">
+      {/* When no actions exist yet, surface Smart Action Discovery right at the top! */}
+      {importerVisible ? (
+        <CreateActionCards
+          workspaceId={workspaceId}
+          systemId={systemId}
+          onReloadActions={async () => {
+            await onReloadActions(systemId);
+            setShowImporter(false);
+          }}
+          onError={onError}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+
       <Card className="space-y-4 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardHeader className="p-0">
@@ -114,15 +138,17 @@ export function ActionsCatalogTab({
               {t('copilotActionsListTitle')} — {selectedSystem.name}
             </CardTitle>
           </CardHeader>
-          {actions.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {actions.length > 0 ? (
               <Input
                 value={actionSearch}
                 onChange={(e) => setActionSearch(e.target.value)}
-                placeholder={locale === 'ar' ? 'ابحث بالاسم أو المسار…' : 'Search by name or path…'}
+                placeholder={isAr ? 'ابحث بالاسم أو المسار…' : 'Search by name or path…'}
                 className="w-52"
               />
-              {canEdit ? (
+            ) : null}
+            {canEdit && actions.length > 0 ? (
+              <>
                 <Button
                   type="button"
                   size="sm"
@@ -131,138 +157,178 @@ export function ActionsCatalogTab({
                   onClick={() => void handleBulkEnableReads()}
                 >
                   {bulkToggling ? <Spinner /> : <BoltIcon aria-hidden="true" className="size-4" />}
+                  <span>{isAr ? 'تفعيل القراءات الآمنة' : 'Enable Read Actions'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={showImporter ? 'outline' : 'primary'}
+                  onClick={() => setShowImporter((prev) => !prev)}
+                >
+                  <AddCircleIcon aria-hidden="true" className="size-4" />
                   <span>
-                    {locale === 'ar'
-                      ? 'تفعيل كل القراءات الآمنة (Tier 0)'
-                      : 'Enable All Read Actions (Tier 0)'}
+                    {showImporter
+                      ? isAr
+                        ? 'إخفاء الاستيراد'
+                        : 'Hide importer'
+                      : isAr
+                        ? 'استيراد / إضافة أدوات'
+                        : 'Import / Add Actions'}
                   </span>
                 </Button>
-              ) : null}
-            </div>
-          ) : null}
+              </>
+            ) : null}
+          </div>
         </div>
 
-        {actions.length === 0 ? (
+        {loadingActions ? (
+          <ActionsListSkeleton />
+        ) : actions.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('copilotNoActionsYet')}</p>
+        ) : filteredActions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {isAr ? 'لا توجد أدوات مطابقة للبحث.' : 'No actions match your search.'}
+          </p>
         ) : (
-          <div className="space-y-3">
-            {filteredActions.map((action) => (
-              <div
-                key={action.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3.5"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">{action.httpMethod}</Badge>
-                    <span className="font-semibold text-foreground">
-                      {locale === 'ar' ? action.displayNameAr : action.displayNameEn}
-                    </span>
-                    <span dir="ltr" className="font-mono text-xs text-muted-foreground">
-                      {action.pathTemplate}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <Badge variant={action.isEnabled ? 'success' : 'outline'}>
-                      {action.isEnabled ? t('copilotActionEnabled') : t('copilotActionDisabled')}
-                    </Badge>
-                    <Badge variant="outline">{RISK_LABELS[action.riskTier][locale]}</Badge>
-                    {action.isEnabled &&
-                    action.riskTier === ActionRiskTier.Tier0Read &&
-                    action.outputAllowlist.length === 0 ? (
-                      <Badge variant="outline">
-                        {locale === 'ar'
-                          ? 'تنبيه: حدّد الحقول المسموحة (outputAllowlist)'
-                          : 'Tip: set outputAllowlist'}
+          <div className="space-y-2.5">
+            {filteredActions.map((action) => {
+              const isSelected = selectedAction?.id === action.id;
+              return (
+                <div
+                  key={action.id}
+                  className={
+                    isSelected
+                      ? 'flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary bg-primary/[0.03] p-3.5'
+                      : 'flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3.5'
+                  }
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">{action.httpMethod}</Badge>
+                      <span className="font-semibold text-foreground">
+                        {isAr ? action.displayNameAr : action.displayNameEn}
+                      </span>
+                      <span dir="ltr" className="font-mono text-xs text-muted-foreground">
+                        {action.pathTemplate}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <Badge variant={action.isEnabled ? 'success' : 'outline'}>
+                        {action.isEnabled ? t('copilotActionEnabled') : t('copilotActionDisabled')}
                       </Badge>
-                    ) : null}
+                      <Badge variant="outline">{RISK_LABELS[action.riskTier][locale]}</Badge>
+                      {action.isEnabled &&
+                      action.riskTier === ActionRiskTier.Tier0Read &&
+                      action.outputAllowlist.length === 0 ? (
+                        <Badge variant="warning">
+                          {isAr
+                            ? 'تنبيه: حدّد الحقول المسموحة (outputAllowlist)'
+                            : 'Tip: set outputAllowlist'}
+                        </Badge>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={selectedAction?.id === action.id ? 'primary' : 'outline'}
-                    onClick={() => onSelectAction(action.id)}
-                  >
-                    {locale === 'ar' ? 'إعدادات وسياسات' : 'Configure & Policies'}
-                  </Button>
-                  {canEdit ? (
+                  <div className="flex items-center gap-2">
                     <Button
                       type="button"
                       size="sm"
-                      variant="outline"
-                      onClick={() => void handleToggleEnabled(action)}
+                      variant={isSelected ? 'primary' : 'outline'}
+                      onClick={() => onSelectAction(action.id)}
                     >
-                      {action.isEnabled ? t('copilotDisableAction') : t('copilotEnableAction')}
+                      {isAr ? 'إعدادات وسياسات' : 'Configure & Policies'}
                     </Button>
-                  ) : null}
+                    {canEdit ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleToggleEnabled(action)}
+                      >
+                        {action.isEnabled ? t('copilotDisableAction') : t('copilotEnableAction')}
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Card>
 
-      {selectedAction && canEdit ? (
-        <ActionSettingsEditor
-          key={`${selectedAction.id}:${String(selectedAction.version)}`}
-          workspaceId={workspaceId}
-          systemId={systemId}
-          action={selectedAction}
-          onUpdated={() => onReloadActions(systemId)}
-          onError={onError}
-          onSuccess={onSuccess}
-        />
-      ) : null}
-
+      {/* Focused 3-Tab Inspector for Selected Action */}
       {selectedAction ? (
-        <PolicyRulesPanel
-          workspaceId={workspaceId}
-          actionId={selectedAction.id}
-          canEdit={canEdit}
-          onError={onError}
-          onSuccess={onSuccess}
-        />
-      ) : null}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-foreground">
+              {isAr ? 'إدارة الأداة المحددة:' : 'Selected action:'}{' '}
+              <span className="text-primary">
+                {isAr ? selectedAction.displayNameAr : selectedAction.displayNameEn}
+              </span>
+            </h3>
+            <SegmentedTabs
+              label={isAr ? 'أقسام الأداة المحددة' : 'Selected action sections'}
+              value={inspectorTab}
+              onChange={setInspectorTab}
+              options={[
+                { value: 'settings', label: isAr ? 'الإعدادات والحقول' : 'Settings & Fields' },
+                { value: 'dryrun', label: isAr ? 'تجربة حية (Dry-Run)' : 'Live Dry-Run' },
+                { value: 'policies', label: isAr ? 'سياسات الموافقة' : 'Approval Policies' },
+              ]}
+            />
+          </div>
 
-      {selectedAction && canEdit ? (
-        <ActionDryRunPanel
-          key={selectedAction.id}
-          workspaceId={workspaceId}
-          systemId={systemId}
-          actionId={selectedAction.id}
-          onApplyAllowlist={async (fields, rootPath) => {
-            onError(null);
-            onSuccess(null);
-            try {
-              await actionStudioApi.updateAction(workspaceId, systemId, selectedAction.id, {
-                outputAllowlist: fields,
-                ...(rootPath !== null ? { responseRootPath: rootPath } : {}),
-                expectedVersion: selectedAction.version,
-              });
-              await onReloadActions(systemId);
-              onSuccess(
-                locale === 'ar'
-                  ? `تم تحديث الحقول المسموحة (${String(fields.length)} حقل) بنجاح.`
-                  : `Saved ${String(fields.length)} allowed output fields.`,
-              );
-            } catch (err: unknown) {
-              onError(err instanceof Error ? err.message : t('copilotStudioSaveError'));
-            }
-          }}
-          onError={onError}
-        />
-      ) : null}
+          {inspectorTab === 'settings' && canEdit ? (
+            <ActionSettingsEditor
+              key={`${selectedAction.id}:${String(selectedAction.version)}`}
+              workspaceId={workspaceId}
+              systemId={systemId}
+              action={selectedAction}
+              onUpdated={() => onReloadActions(systemId)}
+              onError={onError}
+              onSuccess={onSuccess}
+            />
+          ) : null}
 
-      {canEdit ? (
-        <CreateActionCards
-          workspaceId={workspaceId}
-          systemId={systemId}
-          onReloadActions={() => onReloadActions(systemId)}
-          onError={onError}
-          onSuccess={onSuccess}
-        />
+          {inspectorTab === 'dryrun' && canEdit ? (
+            <ActionDryRunPanel
+              key={selectedAction.id}
+              workspaceId={workspaceId}
+              systemId={systemId}
+              actionId={selectedAction.id}
+              onApplyAllowlist={async (fields, rootPath) => {
+                onError(null);
+                onSuccess(null);
+                try {
+                  await actionStudioApi.updateAction(workspaceId, systemId, selectedAction.id, {
+                    outputAllowlist: fields,
+                    ...(rootPath !== null ? { responseRootPath: rootPath } : {}),
+                    expectedVersion: selectedAction.version,
+                  });
+                  await onReloadActions(systemId);
+                  onSuccess(
+                    isAr
+                      ? `تم تحديث الحقول المسموحة (${String(fields.length)} حقل) بنجاح.`
+                      : `Saved ${String(fields.length)} allowed output fields.`,
+                  );
+                } catch (err: unknown) {
+                  onError(err instanceof Error ? err.message : t('copilotStudioSaveError'));
+                }
+              }}
+              onError={onError}
+            />
+          ) : null}
+
+          {inspectorTab === 'policies' || !canEdit ? (
+            <PolicyRulesPanel
+              workspaceId={workspaceId}
+              actionId={selectedAction.id}
+              canEdit={canEdit}
+              onError={onError}
+              onSuccess={onSuccess}
+            />
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
