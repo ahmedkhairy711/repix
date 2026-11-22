@@ -5,16 +5,22 @@ import type {
   ApprovalRequestStatus,
   BulkToggleActionsInput,
   BulkToggleActionsResultDto,
+  CommitDiscoveredActionsInput,
+  CommitDiscoveredActionsResultDto,
   CreateActionDefinitionInput,
   CreateActionPolicyRuleInput,
   CreateExternalSystemInput,
   DecideApprovalInput,
   DryRunActionInput,
   DryRunActionResultDto,
+  EnrichDiscoveredActionsInput,
+  EnrichDiscoveredActionsResultDto,
   ExternalSystemDto,
   ExternalSystemWithSecretsDto,
   ImportOpenApiInput,
   ImportOpenApiResultDto,
+  PreviewActionDiscoveryInput,
+  PreviewActionDiscoveryResultDto,
   RotateExternalSystemSecretsInput,
   SystemAuditSummaryDto,
   TestSystemHandshakeResultDto,
@@ -125,6 +131,39 @@ export const actionStudioApi = {
   ): Promise<ImportOpenApiResultDto> {
     return apiRequest<ImportOpenApiResultDto>(
       `${wsBase(workspaceId)}/external-systems/${encodeURIComponent(systemId)}/actions/import-openapi`,
+      { method: 'POST', body: input },
+    );
+  },
+
+  previewDiscovery(
+    workspaceId: string,
+    systemId: string,
+    input: PreviewActionDiscoveryInput,
+  ): Promise<PreviewActionDiscoveryResultDto> {
+    return apiRequest<PreviewActionDiscoveryResultDto>(
+      `${wsBase(workspaceId)}/external-systems/${encodeURIComponent(systemId)}/actions/discovery/preview`,
+      { method: 'POST', body: input },
+    );
+  },
+
+  enrichDiscovery(
+    workspaceId: string,
+    systemId: string,
+    input: EnrichDiscoveredActionsInput,
+  ): Promise<EnrichDiscoveredActionsResultDto> {
+    return apiRequest<EnrichDiscoveredActionsResultDto>(
+      `${wsBase(workspaceId)}/external-systems/${encodeURIComponent(systemId)}/actions/discovery/enrich`,
+      { method: 'POST', body: input },
+    );
+  },
+
+  commitDiscovery(
+    workspaceId: string,
+    systemId: string,
+    input: CommitDiscoveredActionsInput,
+  ): Promise<CommitDiscoveredActionsResultDto> {
+    return apiRequest<CommitDiscoveredActionsResultDto>(
+      `${wsBase(workspaceId)}/external-systems/${encodeURIComponent(systemId)}/actions/discovery/commit`,
       { method: 'POST', body: input },
     );
   },

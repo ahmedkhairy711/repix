@@ -272,3 +272,101 @@ export interface DryRunActionResultDto {
   approverRoles: string[];
   redactedOutput: unknown;
 }
+
+/** Supported discovery input sources (`041-smart-action-discovery`). */
+export const ActionDiscoverySource = {
+  Curl: 'curl',
+  SpecText: 'spec_text',
+  SwaggerUrl: 'swagger_url',
+  Har: 'har',
+} as const;
+export type ActionDiscoverySource =
+  (typeof ActionDiscoverySource)[keyof typeof ActionDiscoverySource];
+
+export const ActionDiscoveryOperation = {
+  New: 'new',
+  Update: 'update',
+} as const;
+export type ActionDiscoveryOperation =
+  (typeof ActionDiscoveryOperation)[keyof typeof ActionDiscoveryOperation];
+
+export interface DiscoveredActionDraftDto {
+  slug: string;
+  displayNameAr: string;
+  displayNameEn: string;
+  description: string;
+  httpMethod: ActionHttpMethod;
+  pathTemplate: string;
+  inputSchemaJson: Record<string, unknown>;
+  requestMappingJson: RequestFieldMappingDto[];
+  riskTier: ActionRiskTier;
+  operation: ActionDiscoveryOperation;
+  isNoisy: boolean;
+  noiseReason: string | null;
+  sanitizedHeadersCount: number;
+}
+
+export interface PreviewActionDiscoveryInput {
+  source: ActionDiscoverySource;
+  /** Raw cURL command, OpenAPI JSON/YAML, Postman JSON, or Chrome HAR JSON. */
+  content?: string;
+  /** Direct or base Swagger/OpenAPI URL (used when `source === 'swagger_url'`). */
+  specUrl?: string;
+  /** Optional ephemeral Authorization header for protected Swagger URLs — NEVER stored or logged. */
+  authHeader?: string;
+}
+
+export interface PreviewActionDiscoveryResultDto {
+  detectedFormat: 'curl' | 'openapi' | 'postman' | 'har';
+  resolvedSpecUrl: string | null;
+  totalParsed: number;
+  noisyCount: number;
+  sanitizedHeadersCount: number;
+  drafts: DiscoveredActionDraftDto[];
+}
+
+export interface EnrichDiscoveredActionItemInput {
+  slug: string;
+  httpMethod: ActionHttpMethod;
+  pathTemplate: string;
+  description: string;
+  inputSchemaJson: Record<string, unknown>;
+}
+
+export interface EnrichDiscoveredActionsInput {
+  actions: EnrichDiscoveredActionItemInput[];
+}
+
+export interface EnrichedActionMetadataDto {
+  slug: string;
+  displayNameAr: string;
+  displayNameEn: string;
+  description: string;
+}
+
+export interface EnrichDiscoveredActionsResultDto {
+  enrichedCount: number;
+  items: EnrichedActionMetadataDto[];
+}
+
+export interface CommitDiscoveredActionItemInput {
+  slug: string;
+  displayNameAr: string;
+  displayNameEn: string;
+  description: string;
+  httpMethod: ActionHttpMethod;
+  pathTemplate: string;
+  inputSchemaJson: Record<string, unknown>;
+  requestMappingJson: RequestFieldMappingDto[];
+  riskTier: ActionRiskTier;
+}
+
+export interface CommitDiscoveredActionsInput {
+  actions: CommitDiscoveredActionItemInput[];
+}
+
+export interface CommitDiscoveredActionsResultDto {
+  createdCount: number;
+  updatedCount: number;
+  actions: ActionDefinitionDto[];
+}

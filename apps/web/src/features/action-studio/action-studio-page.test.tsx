@@ -1,4 +1,6 @@
 import {
+  ActionDiscoveryOperation,
+  ActionDiscoverySource,
   ActionHttpMethod,
   ActionRiskTier,
   ExecutionMode,
@@ -42,6 +44,9 @@ vi.mock('./action-studio-api', () => ({
     updateAction: vi.fn<() => Promise<unknown>>(),
     deleteAction: vi.fn<() => Promise<unknown>>(),
     importOpenApi: vi.fn<() => Promise<unknown>>(),
+    previewDiscovery: vi.fn<() => Promise<unknown>>(),
+    enrichDiscovery: vi.fn<() => Promise<unknown>>(),
+    commitDiscovery: vi.fn<() => Promise<unknown>>(),
     bulkToggleActions: vi.fn<() => Promise<unknown>>(),
     getSystemAudit: vi.fn<() => Promise<unknown>>(),
     dryRunAction: vi.fn<() => Promise<unknown>>(),
@@ -174,6 +179,129 @@ describe('ActionStudioPage (018-embedded-copilot-widget)', () => {
         'sys-1',
         'act-1',
         expect.objectContaining({ isEnabled: false, expectedVersion: 1 }),
+      );
+    });
+  });
+
+  it('runs Smart cURL Discovery preview, AI auto-enrich, and Safe Merge commit in Actions tab', async () => {
+    vi.mocked(actionStudioApi.listSystems).mockResolvedValue([
+      {
+        id: 'sys-1',
+        name: 'Amazon Marine CRM',
+        environment: ExternalSystemEnvironment.Staging,
+        executionMode: ExecutionMode.BrowserProxy,
+        baseUrl: 'https://crm.example.com',
+        allowedDomains: ['crm.example.com'],
+        identityEndpoint: null,
+        handshakeEndpoint: null,
+        publicKey: 'pk_live_marine_123',
+        hasServiceApiKey: false,
+        hasJwtSigningSecret: false,
+        hasSigningSecret: false,
+        status: ExternalSystemStatus.Active,
+        version: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ]);
+    vi.mocked(actionStudioApi.listApprovals).mockResolvedValue([]);
+    vi.mocked(actionStudioApi.listActions).mockResolvedValue([]);
+    vi.mocked(actionStudioApi.previewDiscovery).mockResolvedValue({
+      detectedFormat: 'curl',
+      resolvedSpecUrl: null,
+      totalParsed: 1,
+      noisyCount: 0,
+      sanitizedHeadersCount: 1,
+      drafts: [
+        {
+          slug: 'get_api_vessels_vessel_id',
+          displayNameAr: 'GET vessels by vessel id',
+          displayNameEn: 'GET vessels by vessel id',
+          description: 'GET /api/vessels/{vessel_id}',
+          httpMethod: ActionHttpMethod.Get,
+          pathTemplate: '/api/vessels/{vessel_id}',
+          inputSchemaJson: {
+            type: 'object',
+            properties: { vessel_id: { type: 'string' } },
+            required: ['vessel_id'],
+          },
+          requestMappingJson: [{ field: 'vessel_id', location: 'path' }],
+          riskTier: ActionRiskTier.Tier0Read,
+          operation: ActionDiscoveryOperation.New,
+          isNoisy: false,
+          noiseReason: null,
+          sanitizedHeadersCount: 1,
+        },
+      ],
+    });
+    vi.mocked(actionStudioApi.enrichDiscovery).mockResolvedValue({
+      enrichedCount: 1,
+      items: [
+        {
+          slug: 'get_api_vessels_vessel_id',
+          displayNameAr: 'عرض بيانات السفينة',
+          displayNameEn: 'Get Vessel Details',
+          description: 'Retrieves vessel specifications by vessel_id',
+        },
+      ],
+    });
+    vi.mocked(actionStudioApi.commitDiscovery).mockResolvedValue({
+      createdCount: 1,
+      updatedCount: 0,
+      actions: [],
+    });
+
+    const user = userEvent.setup();
+    render(
+      <LocaleProvider>
+        <ActionStudioPage />
+      </LocaleProvider>,
+    );
+
+    const actionsTab = await screen.findByRole('tab', {
+      name: /Actions & Policies|الأكشنز والسياسات/,
+    });
+    await user.click(actionsTab);
+
+    const curlInput = await screen.findByPlaceholderText(/curl 'https:\/\/api\.mycrm\.com/i);
+    await user.type(curlInput, "curl 'https://crm.example.com/api/vessels/12'");
+    await user.click(
+      screen.getByRole('button', { name: /Analyze & Preview Actions|تحليل ومعاينة الأدوات/i }),
+    );
+
+    await waitFor(() => {
+      expect(actionStudioApi.previewDiscovery).toHaveBeenCalledWith(
+        'ws-1',
+        'sys-1',
+        expect.objectContaining({ source: ActionDiscoverySource.Curl }),
+      );
+    });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /AI Auto-Enrich Names|تسمية ووصف ذكي بالعربي/i,
+      }),
+    );
+
+    expect(await screen.findByText(/عرض بيانات السفينة|Get Vessel Details/)).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /Import Selected \(1\)|استيراد المحدد \(1\)/i }),
+    );
+
+    await waitFor(() => {
+      expect(actionStudioApi.commitDiscovery).toHaveBeenCalledWith(
+        'ws-1',
+        'sys-1',
+        expect.objectContaining({
+          actions: [
+            expect.objectContaining({
+              slug: 'get_api_vessels_vessel_id',
+              displayNameAr: 'عرض بيانات السفينة',
+              displayNameEn: 'Get Vessel Details',
+            }),
+          ],
+        }),
       );
     });
   });
