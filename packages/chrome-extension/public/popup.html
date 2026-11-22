@@ -5,47 +5,281 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Repix AI Copilot</title>
     <style>
-      body {
-        width: 360px;
-        margin: 0;
-        padding: 16px;
-        font-family:
-          system-ui,
-          -apple-system,
-          sans-serif;
-        background: #ffffff;
-        color: #0f172a;
+      :root {
+        --bg: #f8f7fc;
+        --card: #ffffff;
+        --navy: #20203f;
+        --navy-deep: #14142b;
+        --primary: #7c3aed;
+        --primary-hover: #6d28d9;
+        --danger: #dc2626;
+        --danger-hover: #b91c1c;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #e2e8f0;
       }
-      header {
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        width: 372px;
+        margin: 0;
+        padding: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .hero {
+        background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 100%);
+        color: #ffffff;
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .brand {
         display: flex;
         align-items: center;
         gap: 10px;
-        margin-bottom: 12px;
       }
-      header img {
-        width: 28px;
-        height: 24px;
+      .brand img {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
       }
-      h1 {
+      .brand-title {
         font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
         margin: 0;
+      }
+      .brand-sub {
+        font-size: 11px;
+        color: #c4b5fd;
+        margin: 2px 0 0;
+      }
+      .pill {
+        font-size: 10px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: rgba(167, 139, 250, 0.18);
+        color: #ede9fe;
+        border: 1px solid rgba(167, 139, 250, 0.35);
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        padding: 10px 14px 0;
+      }
+      .tab-btn {
+        background: #ede9fe;
+        color: #4c1d95;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .tab-btn.active {
+        background: var(--navy);
+        color: #ffffff;
+      }
+      main {
+        padding: 12px 14px 16px;
+      }
+      .panel {
+        display: none;
+      }
+      .panel.active {
+        display: block;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      }
+      .card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
       }
       h2 {
         font-size: 13px;
-        margin: 0 0 6px;
+        font-weight: 700;
+        margin: 0;
+      }
+      .count-badge {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #f3e8ff;
+        color: #6d28d9;
       }
       p.hint {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin: 0 0 12px;
+        line-height: 1.55;
+      }
+      label {
+        display: block;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #334155;
+        margin-bottom: 4px;
+      }
+      input {
+        width: 100%;
+        padding: 8px 10px;
+        margin-bottom: 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
         font-size: 12px;
-        color: #475569;
-        margin: 0 0 10px;
+        background: #ffffff;
+        color: var(--text);
+        outline: none;
+        transition: border-color 0.15s ease;
+      }
+      input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+      }
+      button.primary {
+        width: 100%;
+        padding: 10px 12px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--primary);
+        color: #ffffff;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      button.primary:hover:not(:disabled) {
+        background: var(--primary-hover);
+      }
+      button.danger {
+        width: 100%;
+        padding: 10px 12px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--danger);
+        color: #ffffff;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.danger:hover {
+        background: var(--danger-hover);
+      }
+      button.secondary {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        margin-top: 8px;
+      }
+      button.secondary:hover:not(:disabled) {
+        background: #f1f5f9;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .row button {
+        margin-top: 0;
+      }
+      .list {
+        list-style: none;
+        padding: 0;
+        margin: 10px 0 4px;
+        max-height: 150px;
+        overflow-y: auto;
+      }
+      .list:empty::after {
+        content: 'لم يتم التقاط أي عمليات بعد — اضغط «ابدأ تسجيل الأفعال» ثم تصفّح نظام الـ CRM.';
+        display: block;
+        text-align: center;
+        padding: 14px 8px;
+        border-radius: 8px;
+        border: 1px dashed #cbd5e1;
+        color: #94a3b8;
+        font-size: 11px;
         line-height: 1.5;
       }
-      .card {
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 12px;
-        margin-bottom: 14px;
+      .list li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 8px;
+        margin-bottom: 5px;
+        border-radius: 8px;
         background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        font-size: 11px;
+      }
+      .method-tag {
+        font-size: 10px;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: #ede9fe;
+        color: #5b21b6;
+        flex-shrink: 0;
+      }
+      .method-tag.GET {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .method-tag.POST {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .method-tag.PUT,
+      .method-tag.PATCH {
+        background: #fef3c7;
+        color: #92400e;
+      }
+      .method-tag.DELETE {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      .list li span.path {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        color: #334155;
+      }
+      .status {
+        margin-top: 8px;
+        font-size: 11.5px;
+        color: #047857;
+        line-height: 1.45;
       }
       .badge {
         display: inline-block;
@@ -57,139 +291,109 @@
         color: #5b21b6;
         margin-bottom: 8px;
       }
-      label {
-        display: block;
-        font-size: 12px;
-        font-weight: 600;
-        margin-bottom: 4px;
-      }
-      input,
-      select {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 8px 10px;
-        margin-bottom: 10px;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        font-size: 12px;
-      }
-      button {
-        width: 100%;
-        padding: 9px 12px;
-        border: 0;
-        border-radius: 8px;
-        background: #6d28d9;
-        color: #ffffff;
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      button:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-      }
-      button.danger {
-        background: #dc2626;
-      }
-      button.secondary {
-        background: #e2e8f0;
-        color: #1e293b;
-        margin-top: 6px;
-      }
-      .row {
-        display: flex;
-        gap: 6px;
-        margin-top: 6px;
-      }
-      .row button {
-        margin-top: 0;
-      }
-      .status {
-        margin-top: 8px;
-        font-size: 11px;
-        color: #047857;
-        line-height: 1.4;
-      }
-      .list {
-        list-style: none;
-        padding: 0;
-        margin: 8px 0;
-        border-top: 1px solid #e2e8f0;
-        max-height: 120px;
-        overflow-y: auto;
-      }
-      .list li {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 0;
-        border-bottom: 1px solid #e2e8f0;
-        font-size: 11px;
-      }
-      .list li span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-family: ui-monospace, monospace;
-        color: #334155;
-      }
     </style>
   </head>
   <body>
-    <header>
-      <img src="icons/icon.svg" alt="Repix" />
-      <h1>مساعد Repix الذكي</h1>
+    <header class="hero">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="Repix" />
+        <div>
+          <h1 class="brand-title">Repix AI Copilot</h1>
+          <p class="brand-sub">مساعد الـ CRM ومسجّل الأفعال</p>
+        </div>
+      </div>
+      <span class="pill">v1.1</span>
     </header>
 
-    <section class="card" aria-label="مسجّل أفعال النظام">
-      <div style="display: flex; justify-content: space-between; align-items: center">
-        <h2>مسجّل أفعال النظام (Action Recorder)</h2>
-        <span id="recorder-count" class="badge" style="margin: 0">تم التقاط 0 عملية</span>
-      </div>
-      <p class="hint" style="margin-top: 6px">
-        سجّل طلبات الـ API أثناء عملك الطبيعي داخل الـ CRM بدون أي كود — يتم حذف كل التوكنز
-        والبيانات الشخصية تلقائياً.
-      </p>
-      <button type="button" id="recorder-toggle-btn">ابدأ تسجيل أفعال النظام</button>
-      <ul id="recorder-list" class="list"></ul>
-      <div class="row">
-        <button type="button" id="recorder-export-btn" disabled>تصدير HAR وفتح Studio</button>
-        <button type="button" id="recorder-copy-btn" class="secondary" disabled>نسخ HAR</button>
-      </div>
-      <button type="button" id="recorder-clear-btn" class="secondary">مسح المسجّلات</button>
-      <div id="recorder-status" class="status" role="status" aria-live="polite"></div>
-    </section>
-
-    <div id="managed-banner" style="display: none">
-      <span class="badge">مُدار مركزيًا بواسطة IT (Enterprise Policy)</span>
-      <p class="hint">تم ضبط أنظمة الشركة تلقائيًا عبر Google Workspace أو Microsoft Intune.</p>
-      <ul id="managed-list" class="list"></ul>
+    <div class="tabs" role="tablist">
+      <button
+        type="button"
+        id="tab-recorder"
+        class="tab-btn active"
+        role="tab"
+        aria-selected="true"
+      >
+        مسجّل الأفعال
+      </button>
+      <button type="button" id="tab-setup" class="tab-btn" role="tab" aria-selected="false">
+        ربط النظام
+      </button>
     </div>
 
-    <form id="sync-form">
-      <p class="hint">
-        اربط نظام شركتك مرة واحدة وسيتم مزامنته تلقائيًا مع حساب Chrome على جميع أجهزتك.
-      </p>
-      <label for="widgetUrl">رابط Repix Web</label>
-      <input id="widgetUrl" dir="ltr" placeholder="https://repix-web.vercel.app" required />
+    <main>
+      <section id="panel-recorder" class="panel active" aria-label="مسجّل أفعال النظام">
+        <div class="card">
+          <div class="card-top">
+            <h2>مسجّل أفعال النظام (بدون كود)</h2>
+            <span id="recorder-count" class="count-badge">0 عملية</span>
+          </div>
+          <p class="hint">
+            سجّل طلبات الـ API أثناء عملك العادي داخل الـ CRM. يتم حذف كل التوكنز والبيانات الشخصية
+            تلقائياً.
+          </p>
+          <button type="button" id="recorder-toggle-btn" class="primary">
+            ابدأ تسجيل أفعال النظام
+          </button>
+          <ul id="recorder-list" class="list"></ul>
+          <div class="row">
+            <button type="button" id="recorder-export-btn" class="primary" disabled>
+              تصدير HAR وفتح Studio
+            </button>
+            <button type="button" id="recorder-copy-btn" class="secondary" disabled>نسخ HAR</button>
+          </div>
+          <button type="button" id="recorder-clear-btn" class="secondary">مسح المسجّلات</button>
+          <div id="recorder-status" class="status" role="status" aria-live="polite"></div>
+        </div>
+      </section>
 
-      <label for="apiUrl">رابط Repix API</label>
-      <input id="apiUrl" dir="ltr" placeholder="https://repix-api.onrender.com" required />
+      <section id="panel-setup" class="panel" aria-label="إعدادات ربط النظام">
+        <div class="card">
+          <div id="managed-banner" style="display: none">
+            <span class="badge">مُدار مركزيًا بواسطة IT (Enterprise Policy)</span>
+            <p class="hint">
+              تم ضبط أنظمة الشركة تلقائيًا عبر Google Workspace أو Microsoft Intune.
+            </p>
+            <ul id="managed-list" class="list"></ul>
+          </div>
 
-      <label for="domain">دومين الـ CRM (مثال: crm.company.com)</label>
-      <input id="domain" dir="ltr" placeholder="crm.company.com" required />
+          <form id="sync-form">
+            <p class="hint">
+              اربط نظام شركتك مرة واحدة لإظهار أيقونة مساعد Repix داخل متصفحك على جميع أجهزتك.
+            </p>
+            <label for="widgetUrl">رابط Repix Web</label>
+            <input
+              id="widgetUrl"
+              dir="ltr"
+              value="https://repix-web.vercel.app"
+              placeholder="https://repix-web.vercel.app"
+              required
+            />
 
-      <label for="publicKey">المفتاح العام (Public Key)</label>
-      <input id="publicKey" dir="ltr" placeholder="pk_live_..." required />
+            <label for="apiUrl">رابط Repix API</label>
+            <input
+              id="apiUrl"
+              dir="ltr"
+              value="https://repix-api.onrender.com"
+              placeholder="https://repix-api.onrender.com"
+              required
+            />
 
-      <label for="tokenKey">اسم مفتاح التوكن في localStorage (اختياري لـ Level 1)</label>
-      <input id="tokenKey" dir="ltr" placeholder="auth_token" />
+            <label for="domain">دومين الـ CRM (مثال: crm.company.com)</label>
+            <input id="domain" dir="ltr" placeholder="crm.company.com" required />
 
-      <button type="submit">حفظ وتفعيل</button>
-      <button type="button" id="clear-btn" class="secondary">مسح الإعدادات المحلية</button>
-      <div id="status" class="status" role="status" aria-live="polite"></div>
-    </form>
+            <label for="publicKey">المفتاح العام (Public Key)</label>
+            <input id="publicKey" dir="ltr" placeholder="pk_live_..." required />
+
+            <label for="tokenKey">اسم مفتاح التوكن في localStorage (اختياري)</label>
+            <input id="tokenKey" dir="ltr" placeholder="auth_token" />
+
+            <button type="submit" class="primary">حفظ وتفعيل المساعد</button>
+            <button type="button" id="clear-btn" class="secondary">مسح الإعدادات المحلية</button>
+            <div id="status" class="status" role="status" aria-live="polite"></div>
+          </form>
+        </div>
+      </section>
+    </main>
     <script src="popup.js"></script>
   </body>
 </html>

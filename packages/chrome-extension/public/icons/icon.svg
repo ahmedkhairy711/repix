@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 208" fill="none">
-  <rect x="4" y="59" width="55" height="51" rx="12" fill="#EDE9FE"/>
-  <rect x="4" y="151" width="55" height="53" rx="12" fill="#C4B5FD"/>
-  <rect x="92" y="104" width="32" height="47" rx="8" opacity="0.5" fill="#DDD6FE"/>
-  <rect x="57" y="104" width="56" height="47" rx="11" fill="#DDD6FE"/>
-  <path d="M 68 3 H 156 C 203 3 235 35 235 81 C 235 114 216 138 187 148 L 233 197 A 5 5 0 0 1 229 204 H 171 A 10 10 0 0 1 163 200 L 116 147 A 10 10 0 0 1 113 140 V 114 A 10 10 0 0 1 123 104 H 151 A 25 25 0 0 0 151 54 H 68 A 12 12 0 0 1 56 42 V 15 A 12 12 0 0 1 68 3 Z" fill="#6D28D9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="60" fill="#20203F"/>
+  <g transform="translate(36 46) scale(0.77)">
+    <rect x="4" y="59" width="55" height="51" rx="12" fill="#EDE9FE"/>
+    <rect x="4" y="151" width="55" height="53" rx="12" fill="#7C3AED"/>
+    <rect x="92" y="104" width="32" height="47" rx="8" fill="#A78BFA" opacity="0.45"/>
+    <rect x="57" y="104" width="56" height="47" rx="11" fill="#A78BFA"/>
+    <path fill="#FFFFFF" d="M 68 3 H 156 C 203 3 235 35 235 81 C 235 114 216 138 187 148 L 233 197 A 5 5 0 0 1 229 204 H 171 A 10 10 0 0 1 163 200 L 116 147 A 10 10 0 0 1 113 140 V 114 A 10 10 0 0 1 123 104 H 151 A 25 25 0 0 0 151 54 H 68 A 12 12 0 0 1 56 42 V 15 A 12 12 0 0 1 68 3 Z"/>
+  </g>
 </svg>

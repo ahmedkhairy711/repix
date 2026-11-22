@@ -28,7 +28,7 @@ function renderRecordedList(
   copyBtn: HTMLButtonElement | null,
 ): void {
   if (countEl) {
-    countEl.textContent = `تم التقاط ${String(captures.length)} عملية`;
+    countEl.textContent = `${String(captures.length)} عملية`;
   }
   if (exportBtn) {
     exportBtn.disabled = captures.length === 0;
@@ -43,13 +43,35 @@ function renderRecordedList(
   for (const item of captures.slice(-8).toReversed()) {
     const li = document.createElement('li');
     const methodBadge = document.createElement('strong');
+    methodBadge.className = `method-tag ${item.method}`;
     methodBadge.textContent = item.method;
     const pathSpan = document.createElement('span');
+    pathSpan.className = 'path';
     pathSpan.dir = 'ltr';
     pathSpan.textContent = item.pathTemplate;
     li.append(methodBadge, pathSpan);
     listEl.append(li);
   }
+}
+
+function initPopupTabs(): void {
+  const recorderTab = getButton('tab-recorder');
+  const setupTab = getButton('tab-setup');
+  const recorderPanel = document.getElementById('panel-recorder');
+  const setupPanel = document.getElementById('panel-setup');
+
+  const activate = (target: 'recorder' | 'setup'): void => {
+    const isRecorder = target === 'recorder';
+    recorderTab?.classList.toggle('active', isRecorder);
+    setupTab?.classList.toggle('active', !isRecorder);
+    recorderTab?.setAttribute('aria-selected', String(isRecorder));
+    setupTab?.setAttribute('aria-selected', String(!isRecorder));
+    recorderPanel?.classList.toggle('active', isRecorder);
+    setupPanel?.classList.toggle('active', !isRecorder);
+  };
+
+  recorderTab?.addEventListener('click', () => activate('recorder'));
+  setupTab?.addEventListener('click', () => activate('setup'));
 }
 
 function isRecordedCaptureArray(value: unknown): value is RecordedActionCapture[] {
@@ -79,7 +101,7 @@ async function initRecorderUi(
     toggleBtn.textContent = isRecording
       ? 'إيقاف تسجيل الأفعال (جارٍ الالتقاط…)'
       : 'ابدأ تسجيل أفعال النظام';
-    toggleBtn.className = isRecording ? 'danger' : '';
+    toggleBtn.className = isRecording ? 'danger' : 'primary';
   };
 
   const refreshState = async (): Promise<void> => {
@@ -167,6 +189,7 @@ async function initRecorderUi(
 }
 
 async function initPopup(): Promise<void> {
+  initPopupTabs();
   const storage = getChromeStorage();
   const managedBanner = document.getElementById('managed-banner');
   const managedList = document.getElementById('managed-list');
