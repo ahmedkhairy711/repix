@@ -81,6 +81,55 @@ export function WorkspaceOverviewPage(): ReactElement | null {
     return null;
   }
 
+  if (!MESSAGING_CHANNELS_ENABLED) {
+    return (
+      <div className="space-y-4">
+        <WorkspaceAnalyticsGrid workspaceId={activeWorkspace.id} />
+
+        <section className="grid grid-cols-1 items-center gap-6 rounded-lg bg-navy-950 p-6 text-start text-white sm:p-8 lg:grid-cols-5">
+          <div className="space-y-4 lg:col-span-3">
+            <p className="truncate text-sm font-medium text-slate-300">{activeWorkspace.name}</p>
+            <h1 className="text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+              {t('workspaceReadyHeading')}
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+              {t('workspaceReadyBodyAi')}
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                to="/app/assistant"
+                onClick={() => haptic('tap')}
+                className={cn(
+                  buttonVariants({ variant: 'primary', size: 'lg' }),
+                  'h-auto min-h-11 bg-white py-2 text-navy-950 dark:bg-white dark:text-navy-950',
+                )}
+              >
+                <span>{t('navAssistant')}</span>
+                <ArrowRightIcon
+                  aria-hidden="true"
+                  className="repix-icon-nudge size-5 shrink-0 rtl:-scale-x-100"
+                />
+              </Link>
+              <Link
+                to="/app/copilot"
+                onClick={() => haptic('tap')}
+                className={cn(
+                  buttonVariants({ variant: 'outline', size: 'lg' }),
+                  'h-auto min-h-11 border-white/25 bg-white/5 py-2 text-white hover:bg-white/10',
+                )}
+              >
+                <span>{t('navCopilotStudio')}</span>
+              </Link>
+            </div>
+          </div>
+          <div className="lg:col-span-2">
+            <AgentPipelineCard variant="dark" className="w-full" />
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <OverviewContent
       key={`${activeWorkspace.id}:${String(retrySeed)}`}

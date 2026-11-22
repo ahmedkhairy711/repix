@@ -12,6 +12,7 @@ import { Listbox } from '@/components/ui/listbox';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/features/auth/auth-provider';
+import { MESSAGING_CHANNELS_ENABLED } from '@/lib/feature-flags';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { AiUsageCard } from './ai-usage-card';
 import { ManagedProfileSelector } from './managed-profile-selector';
@@ -97,7 +98,13 @@ export function AiSettingsPage(): ReactElement {
         </CardHeader>
 
         {!canEdit ? (
-          <dl className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-4">
+          <dl
+            className={
+              MESSAGING_CHANNELS_ENABLED
+                ? 'mt-5 grid grid-cols-1 gap-4 sm:grid-cols-4'
+                : 'mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3'
+            }
+          >
             <div className="rounded-sm border border-border bg-muted/40 p-3">
               <dt className="text-xs text-muted-foreground">{t('aiModeLabel')}</dt>
               <dd className="mt-1 text-sm font-medium text-foreground">
@@ -114,14 +121,16 @@ export function AiSettingsPage(): ReactElement {
               <dt className="text-xs text-muted-foreground">{t('aiModelLabel')}</dt>
               <dd className="mt-1 text-sm font-medium text-foreground">{savedConfig.model}</dd>
             </div>
-            <div className="rounded-sm border border-border bg-muted/40 p-3">
-              <dt className="text-xs text-muted-foreground">{t('aiAutoReplyLabel')}</dt>
-              <dd className="mt-1 text-sm font-medium text-foreground">
-                {savedConfig.autoReplyEnabled
-                  ? t('aiAutoReplyEnabledStatus')
-                  : t('aiAutoReplyDisabledStatus')}
-              </dd>
-            </div>
+            {MESSAGING_CHANNELS_ENABLED ? (
+              <div className="rounded-sm border border-border bg-muted/40 p-3">
+                <dt className="text-xs text-muted-foreground">{t('aiAutoReplyLabel')}</dt>
+                <dd className="mt-1 text-sm font-medium text-foreground">
+                  {savedConfig.autoReplyEnabled
+                    ? t('aiAutoReplyEnabledStatus')
+                    : t('aiAutoReplyDisabledStatus')}
+                </dd>
+              </div>
+            ) : null}
           </dl>
         ) : (
           <form onSubmit={state.handleSubmit} className="mt-5 space-y-5">
@@ -335,30 +344,32 @@ export function AiSettingsPage(): ReactElement {
               />
             </FormField>
 
-            <div className="flex items-start justify-between gap-4 rounded-sm border border-border bg-muted/30 p-4">
-              <div className="space-y-1">
-                <label
-                  htmlFor={autoReplyId}
-                  className="block cursor-pointer text-sm font-medium text-foreground"
-                >
-                  {t('aiAutoReplyLabel')}
-                </label>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {t('aiAutoReplyDesc')}
-                </p>
+            {MESSAGING_CHANNELS_ENABLED ? (
+              <div className="flex items-start justify-between gap-4 rounded-sm border border-border bg-muted/30 p-4">
+                <div className="space-y-1">
+                  <label
+                    htmlFor={autoReplyId}
+                    className="block cursor-pointer text-sm font-medium text-foreground"
+                  >
+                    {t('aiAutoReplyLabel')}
+                  </label>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t('aiAutoReplyDesc')}
+                  </p>
+                </div>
+                <input
+                  id={autoReplyId}
+                  type="checkbox"
+                  checked={state.autoReplyEnabled}
+                  onChange={(event) => {
+                    state.setAutoReplyEnabled(event.target.checked);
+                    state.setSaveSuccess(false);
+                    state.setFormErrorKey(null);
+                  }}
+                  className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
+                />
               </div>
-              <input
-                id={autoReplyId}
-                type="checkbox"
-                checked={state.autoReplyEnabled}
-                onChange={(event) => {
-                  state.setAutoReplyEnabled(event.target.checked);
-                  state.setSaveSuccess(false);
-                  state.setFormErrorKey(null);
-                }}
-                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
-              />
-            </div>
+            ) : null}
 
             <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
               <Button

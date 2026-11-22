@@ -79,7 +79,7 @@ const ALL_NAV_ITEMS = [
     end: false,
     labelKey: 'navBusiness',
     icon: BuildingsIcon,
-    requiresChannels: false,
+    requiresChannels: true,
   },
   {
     to: '/app/settings/channels',

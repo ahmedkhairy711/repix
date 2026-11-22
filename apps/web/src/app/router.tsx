@@ -182,7 +182,16 @@ export function AppRoutes(): ReactElement {
             <Route path="team" element={<TeamPage />} />
             <Route path="assistant" element={<AssistantPage />} />
             <Route path="copilot" element={<ActionStudioPage />} />
-            <Route path="settings/business" element={<BusinessProfilePage />} />
+            <Route
+              path="settings/business"
+              element={
+                MESSAGING_CHANNELS_ENABLED ? (
+                  <BusinessProfilePage />
+                ) : (
+                  <Navigate to="/app/knowledge" replace />
+                )
+              }
+            />
             <Route
               path="settings/channels"
               element={
