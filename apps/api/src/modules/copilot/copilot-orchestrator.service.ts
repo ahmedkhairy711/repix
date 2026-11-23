@@ -95,11 +95,7 @@ export class CopilotOrchestratorService {
     input: StartCopilotRunInput,
     requestOrigin?: string,
   ): AsyncIterable<CopilotSseEvent> {
-    const ctx = await this.identityService.verifyContext({
-      ...input,
-      requestOrigin,
-      allowBrowserSessionFallback: true,
-    });
+    const ctx = await this.verifyRuntime(input, requestOrigin);
     const locale = input.locale ?? 'ar';
 
     const session = await resolveOrCreateCopilotSession(
@@ -387,16 +383,20 @@ export class CopilotOrchestratorService {
     };
   }
 
+  private verifyRuntime(input: WidgetApprovalsAuthInput, requestOrigin?: string) {
+    return this.identityService.verifyContext({
+      ...input,
+      requestOrigin,
+      allowBrowserSessionFallback: true,
+    });
+  }
+
   async confirmExecution(
     executionId: string,
     input: ConfirmActionExecutionInput,
     requestOrigin?: string,
   ): Promise<CopilotSseEvent> {
-    const ctx = await this.identityService.verifyContext({
-      ...input,
-      requestOrigin,
-      allowBrowserSessionFallback: true,
-    });
+    const ctx = await this.verifyRuntime(input, requestOrigin);
     return runConfirmExecution(this.executionDeps, ctx, executionId, input);
   }
 
@@ -405,11 +405,7 @@ export class CopilotOrchestratorService {
     input: SubmitLocalFetchResultInput,
     requestOrigin?: string,
   ): Promise<CopilotSseEvent> {
-    const ctx = await this.identityService.verifyContext({
-      ...input,
-      requestOrigin,
-      allowBrowserSessionFallback: true,
-    });
+    const ctx = await this.verifyRuntime(input, requestOrigin);
     const outcome = await processLocalFetchSubmission(this.prisma, ctx, executionId, input);
     if (outcome.kind === 'resume_planner') {
       let finalEvent: CopilotSseEvent | null = null;
@@ -438,7 +434,7 @@ export class CopilotOrchestratorService {
     input: WidgetApprovalsAuthInput,
     requestOrigin?: string,
   ): Promise<ApprovalRequestDto[]> {
-    const ctx = await this.identityService.verifyContext({ ...input, requestOrigin });
+    const ctx = await this.verifyRuntime(input, requestOrigin);
     return this.approvalsService.listPendingForExternalManager(
       ctx.tenantId,
       ctx.system.id,
@@ -452,7 +448,7 @@ export class CopilotOrchestratorService {
     input: WidgetDecideApprovalInput,
     requestOrigin?: string,
   ): Promise<{ approval: ApprovalRequestDto; executionEvent: CopilotSseEvent | null }> {
-    const ctx = await this.identityService.verifyContext({ ...input, requestOrigin });
+    const ctx = await this.verifyRuntime(input, requestOrigin);
     return runDecideWidgetApproval(this.executionDeps, ctx, approvalId, input);
   }
 }

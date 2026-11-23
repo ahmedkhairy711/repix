@@ -19,6 +19,14 @@ import { AuditOutcome, Prisma } from '../../generated/prisma/client.js';
 import { AuditAction, AuditService } from '../audit/audit.service.js';
 
 const DEFAULT_APPROVAL_TTL_MS = 24 * 60 * 60 * 1000;
+const UNIVERSAL_MANAGER_ROLES = new Set(['owner', 'admin']);
+const DEFAULT_TIER2_MANAGER_ROLES = new Set([
+  'owner',
+  'admin',
+  'manager',
+  'sales_manager',
+  'finance_admin',
+]);
 
 export interface CreateApprovalParams {
   tenantId: string;
@@ -216,6 +224,9 @@ export class ApprovalsService {
     if (managerRoles.length === 0) {
       return [];
     }
+    const isUniversalManager = managerRoles.some((r) => UNIVERSAL_MANAGER_ROLES.has(r));
+    const isAnyManager =
+      isUniversalManager || managerRoles.some((r) => DEFAULT_TIER2_MANAGER_ROLES.has(r));
     const now = new Date();
     const rows = await this.prisma.approvalRequest.findMany({
       where: {
@@ -224,7 +235,16 @@ export class ApprovalsService {
         status: ApprovalRequestStatus.Pending,
         expiresAt: { gt: now },
         NOT: { requestedByExternalUserId: externalUserId },
-        requiredApproverRoles: { hasSome: [...managerRoles] },
+        ...(isUniversalManager
+          ? {}
+          : isAnyManager
+            ? {
+                OR: [
+                  { requiredApproverRoles: { isEmpty: true } },
+                  { requiredApproverRoles: { hasSome: [...managerRoles] } },
+                ],
+              }
+            : { requiredApproverRoles: { hasSome: [...managerRoles] } }),
       },
       include: { action: { select: { slug: true, displayNameAr: true, displayNameEn: true } } },
       orderBy: [{ createdAt: 'desc' }],
@@ -279,8 +299,11 @@ export class ApprovalsService {
           });
         }
         const roles = decider.externalRoles ?? [];
+        const isUniversalManager = roles.some((r) => UNIVERSAL_MANAGER_ROLES.has(r));
         const hasApproverRole =
-          existing.requiredApproverRoles.length === 0 ||
+          isUniversalManager ||
+          (existing.requiredApproverRoles.length === 0 &&
+            roles.some((r) => DEFAULT_TIER2_MANAGER_ROLES.has(r))) ||
           existing.requiredApproverRoles.some((r) => roles.includes(r));
         if (!hasApproverRole) {
           throw new ForbiddenException({

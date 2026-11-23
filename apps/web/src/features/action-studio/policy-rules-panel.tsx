@@ -11,6 +11,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { actionStudioApi } from './action-studio-api';
+import { ApproverRoleChips } from './action-role-access-picker';
 import { splitCsvList } from './action-studio-constants';
 import {
   extractActionFieldSuggestions,
@@ -359,20 +360,23 @@ export function PolicyRulesPanel({
             </div>
 
             {ruleEffect === PolicyRuleEffect.RequireApproval ? (
-              <label htmlFor={rolesId} className="block space-y-1">
-                <span className="text-xs font-medium text-foreground">
-                  {isAr
-                    ? 'من يملك صلاحية الموافقة؟ (اختياري — مفصولة بفاصلة)'
-                    : 'Who can approve? (optional, comma-separated roles)'}
-                </span>
-                <Input
-                  id={rolesId}
-                  dir="ltr"
-                  placeholder="sales_manager, finance_admin"
-                  value={ruleApproverRoles}
-                  onChange={(e) => setRuleApproverRoles(e.target.value)}
-                />
-              </label>
+              <div className="space-y-1">
+                <label htmlFor={rolesId} className="block space-y-1">
+                  <span className="text-xs font-medium text-foreground">
+                    {isAr
+                      ? 'من يملك صلاحية الموافقة؟ (المالك والمدير يملكونها دائماً)'
+                      : 'Who can approve? (Owners & Admins can always approve)'}
+                  </span>
+                  <Input
+                    id={rolesId}
+                    dir="ltr"
+                    placeholder="owner, admin, sales_manager"
+                    value={ruleApproverRoles}
+                    onChange={(e) => setRuleApproverRoles(e.target.value)}
+                  />
+                </label>
+                <ApproverRoleChips value={ruleApproverRoles} onChange={setRuleApproverRoles} />
+              </div>
             ) : null}
 
             {/* Live Plain-Language Preview */}

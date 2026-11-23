@@ -24,6 +24,7 @@ import { TEAM_ROLE_LABEL_KEYS } from './team-members-card';
 
 interface TeamInvitationsPanelProps {
   callerRole: TenantRole;
+  workspaceName?: string;
   invitations: WorkspaceInvitationDto[];
   inviting: boolean;
   createdInvite: CreatedWorkspaceInvitationDto | null;
@@ -32,8 +33,11 @@ interface TeamInvitationsPanelProps {
   onRevoke: (invitationId: string) => void;
 }
 
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function TeamInvitationsPanel({
   callerRole,
+  workspaceName,
   invitations,
   inviting,
   createdInvite,
@@ -42,9 +46,12 @@ export function TeamInvitationsPanel({
   onRevoke,
 }: TeamInvitationsPanelProps): ReactElement {
   const { locale, t } = useLocale();
+  const isAr = locale === 'ar';
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<TenantRole>(TenantRole.Agent);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedBrief, setCopiedBrief] = useState(false);
 
   const inviteRoleOptions = [
     { value: TenantRole.Agent, label: t('roleAgent'), description: t('roleAgentDesc') },
@@ -68,7 +75,18 @@ export function TeamInvitationsPanel({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     setCopiedLink(false);
-    const ok = await onInvite(inviteEmail, inviteRole);
+    setCopiedBrief(false);
+    const trimmed = inviteEmail.trim();
+    if (!SIMPLE_EMAIL_RE.test(trimmed)) {
+      setEmailError(
+        isAr
+          ? 'يرجى إدخال بريد Google صحيح للموظف (مثال: name@company.com).'
+          : 'Please enter a valid Google email address for your teammate.',
+      );
+      return;
+    }
+    setEmailError(null);
+    const ok = await onInvite(trimmed, inviteRole);
     if (ok) {
       setInviteEmail('');
     }
@@ -81,6 +99,21 @@ export function TeamInvitationsPanel({
       setCopiedLink(true);
     } catch {
       setCopiedLink(false);
+    }
+  };
+
+  const handleCopyInviteBrief = async (invite: CreatedWorkspaceInvitationDto): Promise<void> => {
+    const roleLabel = t(TEAM_ROLE_LABEL_KEYS[invite.role]);
+    const wsLabel = workspaceName ?? 'Repix';
+    const text = isAr
+      ? `مرحباً! تمت دعوتك للانضمام إلى فريق عمل «${wsLabel}» على منصة Repix بصلاحية (${roleLabel}).\nاضغط على الرابط وسجّل دخولك بحساب Google (${invite.email}) للبدء:\n${invite.inviteUrl}`
+      : `Hi! You've been invited to join "${wsLabel}" on Repix as ${roleLabel}.\nClick the link below and sign in with your Google account (${invite.email}):\n${invite.inviteUrl}`;
+    try {
+      await navigator.clipboard?.writeText(text);
+      haptic('success');
+      setCopiedBrief(true);
+    } catch {
+      setCopiedBrief(false);
     }
   };
 
@@ -106,13 +139,24 @@ export function TeamInvitationsPanel({
                 type="email"
                 dir="ltr"
                 required
+                aria-invalid={Boolean(emailError)}
                 value={inviteEmail}
-                onChange={(event) => setInviteEmail(event.target.value)}
+                onChange={(event) => {
+                  setInviteEmail(event.target.value);
+                  if (emailError) {
+                    setEmailError(null);
+                  }
+                }}
                 placeholder={t('inviteEmailPlaceholder')}
                 disabled={inviting}
                 className="h-full min-w-0 flex-1 border-0 bg-transparent px-0 py-0 shadow-none hover:border-transparent focus:border-transparent focus:outline-none disabled:opacity-100"
               />
             </div>
+            {emailError ? (
+              <p role="alert" className="text-xs font-medium text-error">
+                {emailError}
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">
@@ -165,6 +209,28 @@ export function TeamInvitationsPanel({
                 <span>{copiedLink ? t('copiedInviteLink') : t('copyInviteLink')}</span>
               </Button>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => void handleCopyInviteBrief(createdInvite)}
+            >
+              {copiedBrief ? (
+                <CheckIcon aria-hidden="true" className="size-4 text-success" />
+              ) : (
+                <LetterIcon aria-hidden="true" className="size-4 text-primary" />
+              )}
+              <span>
+                {copiedBrief
+                  ? isAr
+                    ? 'تم نسخ رسالة الدعوة الجاهزة!'
+                    : 'Ready Invite Message Copied!'
+                  : isAr
+                    ? 'نسخ رسالة دعوة جاهزة لإرسالها على واتساب'
+                    : 'Copy Ready WhatsApp/Email Invite Message'}
+              </span>
+            </Button>
           </div>
         ) : null}
       </Card>

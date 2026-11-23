@@ -15,6 +15,9 @@ import {
   type HostIdentityResult,
   type HostLocalFetchResult,
 } from './copilot-embed-types';
+import { useRepixSessionActor, type WidgetSimulatedRole } from './use-repix-session-actor';
+
+export type { WidgetSimulatedRole };
 
 interface PendingTokenReply {
   resolve: (result: HostIdentityResult) => void;
@@ -50,6 +53,9 @@ function postToHost(message: WidgetToHostMessage, targetOrigin = '*'): void {
 export interface HostBridgeState {
   config: EmbedConfig | null;
   pageContext: CopilotPageContextDto | undefined;
+  activeActorRole: WidgetSimulatedRole;
+  activeActorName: string | null;
+  cycleActorRole: () => void;
   requestHostIdentity: () => Promise<HostIdentityResult>;
   requestHostLocalFetch: (
     instruction: CopilotLocalFetchEventPayload,
@@ -74,6 +80,7 @@ export interface HostBridgeState {
 export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBridgeState {
   const [config, setConfig] = useState<EmbedConfig | null>(() => readQueryConfig());
   const [pageContext, setPageContext] = useState<CopilotPageContextDto | undefined>(undefined);
+  const sessionActorState = useRepixSessionActor(config?.apiBaseUrl);
 
   const hostOriginRef = useRef<string | null>(null);
   const tokenWaitersRef = useRef<Map<string, PendingTokenReply>>(new Map());
@@ -176,25 +183,31 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
     };
   }, []);
 
+  const { buildFallbackActorContext } = sessionActorState;
+
   const requestHostIdentity = useCallback((): Promise<HostIdentityResult> => {
+    const fallbackCtx = buildFallbackActorContext();
     if (typeof window === 'undefined' || !window.parent || window.parent === window) {
-      return Promise.resolve({ token: null });
+      return Promise.resolve({ token: null, browserActorContext: fallbackCtx });
     }
     const requestId = `tok-${String(Date.now())}-${String(Math.random()).slice(2, 8)}`;
     return new Promise((resolve) => {
       const timer = window.setTimeout(() => {
         tokenWaitersRef.current.delete(requestId);
-        resolve({ token: null });
+        resolve({ token: null, browserActorContext: fallbackCtx });
       }, 2500);
       tokenWaitersRef.current.set(requestId, {
         resolve: (result) => {
           window.clearTimeout(timer);
-          resolve(result);
+          resolve({
+            token: result.token,
+            browserActorContext: result.browserActorContext ?? fallbackCtx,
+          });
         },
       });
       postToHost({ type: 'REPIX_TOKEN_REQUEST', requestId }, hostOriginRef.current ?? '*');
     });
-  }, []);
+  }, [buildFallbackActorContext]);
 
   const requestHostLocalFetch = useCallback(
     (instruction: CopilotLocalFetchEventPayload): Promise<HostLocalFetchResult> => {
@@ -302,6 +315,9 @@ export function useHostBridge(onHostInit?: (publicKey: string) => void): HostBri
   return {
     config,
     pageContext,
+    activeActorRole: sessionActorState.activeActorRole,
+    activeActorName: sessionActorState.activeActorName,
+    cycleActorRole: sessionActorState.cycleActorRole,
     requestHostIdentity,
     requestHostLocalFetch,
     requestPageSnapshot,
