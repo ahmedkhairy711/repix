@@ -7,26 +7,14 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import {
-  ArrowRightIcon,
-  BoltIcon,
-  CheckCircleIcon,
-  NotebookBookmarkIcon,
-  PlaneIcon,
-  RestartIcon,
-} from '@/components/ui/icons';
+import { BoltIcon, PlaneIcon, RestartIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Listbox } from '@/components/ui/listbox';
 import { Spinner } from '@/components/ui/spinner';
+import { ThinkingOrb } from '@/components/ui/thinking-orb';
 import { useAuth } from '@/features/auth/auth-provider';
-import {
-  formatHumanDisplayValue,
-  localizeFieldLabel,
-} from '@/features/copilot-embed/copilot-field-format';
-import { CopilotMarkdown } from '@/features/copilot-embed/copilot-markdown';
-import { SeedSampleButton } from '@/features/knowledge/seed-sample-button';
 import { useLocale } from '@/lib/i18n/locale-provider';
-import { cn } from '@/lib/utils';
+import { AssistantMessageBubble } from './assistant-message-bubble';
 import { AssistantSkeleton, AssistantThreadsSidebar } from './assistant-threads-sidebar';
 import { WORKSPACE_KNOWLEDGE_SYSTEM_ID, useAssistantPortal } from './use-assistant-portal';
 
@@ -173,7 +161,10 @@ export function AssistantPage(): ReactElement {
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {portal.messages.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-4 py-8 text-center">
-                  <RepixMark className="h-10" animate="idle" decorative />
+                  <div className="relative flex size-16 items-center justify-center">
+                    <ThinkingOrb state="breathing" size={64} className="absolute inset-0" />
+                    <RepixMark className="relative h-7" animate="idle" decorative />
+                  </div>
                   <p className="max-w-md text-sm text-muted-foreground">
                     {portal.isKnowledgeMode
                       ? t('assistantKnowledgeEmptyHint')
@@ -210,156 +201,37 @@ export function AssistantPage(): ReactElement {
                   ) : null}
                 </div>
               ) : (
-                portal.messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={cn(
-                      'flex flex-col gap-1.5',
-                      msg.role === 'user' ? 'items-end' : 'items-start',
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        'max-w-[85%] rounded-md px-3.5 py-2.5 text-sm',
-                        msg.role === 'user'
-                          ? 'bg-primary text-primary-foreground'
-                          : 'border border-border/70 bg-muted/40 text-foreground',
-                      )}
-                    >
-                      {msg.role === 'user' ? (
-                        <p className="whitespace-pre-wrap">{msg.text}</p>
-                      ) : (
-                        <CopilotMarkdown content={msg.text} locale={locale} />
-                      )}
+                portal.messages.map((msg, idx) => {
+                  const prevUserText =
+                    idx > 0
+                      ? portal.messages
+                          .slice(0, idx)
+                          .toReversed()
+                          .find((m) => m.role === 'user')?.text
+                      : undefined;
 
-                      {msg.instantSolver || (msg.citations && msg.citations.length > 0) ? (
-                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
-                          {msg.instantSolver ? (
-                            <span className="inline-flex items-center gap-1 rounded-pill border border-success/30 bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success">
-                              <BoltIcon aria-hidden="true" className="size-3" />
-                              <span>{t('assistantInstantSolverBadge')}</span>
-                            </span>
-                          ) : null}
-                          {msg.citations && msg.citations.length > 0 ? (
-                            <>
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                                <NotebookBookmarkIcon aria-hidden="true" className="size-3" />
-                                <span>{t('assistantKnowledgeCitationsLabel')}</span>
-                              </span>
-                              {msg.citations.map((citation) => (
-                                <Link
-                                  key={citation.id}
-                                  to={
-                                    citation.type === 'profile'
-                                      ? '/app/settings/business'
-                                      : '/app/knowledge'
-                                  }
-                                  className="inline-flex items-center rounded-pill border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
-                                >
-                                  {citation.title}
-                                </Link>
-                              ))}
-                            </>
-                          ) : null}
-                        </div>
-                      ) : null}
-
-                      {msg.actions && msg.actions.length > 0 ? (
-                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
-                          {msg.actions.map((action) => (
-                            <Link
-                              key={`${action.to}:${action.label}`}
-                              to={action.to}
-                              className={buttonVariants({
-                                variant: action.variant === 'primary' ? 'primary' : 'outline',
-                                size: 'sm',
-                              })}
-                            >
-                              <span>{action.label}</span>
-                              <ArrowRightIcon
-                                aria-hidden="true"
-                                className="size-3.5 shrink-0 rtl:-scale-x-100"
-                              />
-                            </Link>
-                          ))}
-                          {msg.grounded === false && canManage && workspace ? (
-                            <SeedSampleButton
-                              workspaceId={workspace.id}
-                              label={t('seedSampleAssistantButton')}
-                              variant="outline"
-                              onSeeded={(count, skipped) => {
-                                setSeedNotice(
-                                  skipped
-                                    ? t('seedSampleAlreadyReady')
-                                    : t('seedSampleSuccess').replace('{count}', String(count)),
-                                );
-                              }}
-                              onError={(err) => setSeedNotice(err)}
-                            />
-                          ) : null}
-                        </div>
-                      ) : null}
-
-                      {msg.clarificationOptions && msg.clarificationOptions.length > 0 ? (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {msg.clarificationOptions.map((opt) => (
-                            <button
-                              key={`${opt.label}:${opt.prompt}`}
-                              type="button"
-                              disabled={!portal.canSend}
-                              onClick={() => void portal.sendPromptText(opt.prompt)}
-                              className="inline-flex items-center rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-primary/20 disabled:opacity-50"
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-
-                      {msg.proposal ? (
-                        <div className="mt-3 space-y-2 rounded-sm border border-border bg-background p-3">
-                          <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                            {Object.entries(msg.proposal.previewParams).map(([key, val]) => (
-                              <div key={key} className="min-w-0">
-                                <dt className="text-[11px] text-muted-foreground">
-                                  {localizeFieldLabel(key, null, locale)}
-                                </dt>
-                                <dd className="truncate font-medium text-foreground">
-                                  {formatHumanDisplayValue(val, locale)}
-                                </dd>
-                              </div>
-                            ))}
-                          </dl>
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={portal.confirmingId === msg.proposal.executionId}
-                            onClick={() => {
-                              if (msg.proposal) {
-                                void portal.confirmProposal(msg.proposal);
-                              }
-                            }}
-                          >
-                            {portal.confirmingId === msg.proposal.executionId ? <Spinner /> : null}
-                            <span>{t('assistantConfirmAction')}</span>
-                          </Button>
-                        </div>
-                      ) : null}
-
-                      {msg.statusBadge === 'completed' ? (
-                        <div className="mt-2 inline-flex items-center gap-1 text-xs text-primary">
-                          <CheckCircleIcon aria-hidden="true" className="size-3.5" />
-                          <span>{t('assistantActionCompleted')}</span>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                ))
+                  return (
+                    <AssistantMessageBubble
+                      key={msg.id}
+                      message={msg}
+                      canSend={portal.canSend}
+                      canManage={canManage}
+                      workspaceId={workspace?.id ?? null}
+                      confirmingId={portal.confirmingId}
+                      onSendPrompt={(nextText) => void portal.sendPromptText(nextText)}
+                      onConfirmProposal={(proposal) => void portal.confirmProposal(proposal)}
+                      onSeedNotice={setSeedNotice}
+                      onRetry={
+                        prevUserText ? () => void portal.sendPromptText(prevUserText) : undefined
+                      }
+                    />
+                  );
+                })
               )}
 
               {portal.running ? (
-                <div className="max-w-md">
-                  <AiStepProgressStack locale={locale} />
+                <div className="max-w-md ps-9">
+                  <AiStepProgressStack statusBanner={portal.statusBanner} locale={locale} />
                 </div>
               ) : null}
             </div>

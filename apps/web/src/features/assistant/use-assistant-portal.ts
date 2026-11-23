@@ -55,6 +55,7 @@ export function useAssistantPortal(workspaceId: string | null) {
   const [messages, setMessages] = useState<PortalChatMessage[]>([]);
   const [chatSessionId, setChatSessionId] = useState<string | undefined>(undefined);
   const [running, setRunning] = useState(false);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [needsAiConfig, setNeedsAiConfig] = useState(false);
@@ -300,12 +301,14 @@ export function useAssistantPortal(workspaceId: string | null) {
             nextId,
             setChatSessionId,
             setMessages,
+            setStatusBanner,
             setErrorMsg,
           }),
         );
       } catch (err: unknown) {
         setErrorMsg(err instanceof Error ? err.message : t('assistantRunError'));
       } finally {
+        setStatusBanner(null);
         setRunning(false);
       }
     },
@@ -376,6 +379,7 @@ export function useAssistantPortal(workspaceId: string | null) {
     setUserTokenInput,
     messages,
     running,
+    statusBanner,
     confirmingId,
     errorMsg,
     needsAiConfig,
