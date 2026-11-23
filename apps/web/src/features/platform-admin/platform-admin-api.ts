@@ -12,10 +12,13 @@ export const platformAdminApi = {
   ): Promise<PlatformAdminWorkspaceListResponseDto> {
     const trimmed = query?.trim() ?? '';
     const qs = trimmed.length > 0 ? `?q=${encodeURIComponent(trimmed)}` : '';
-    return apiRequest<PlatformAdminWorkspaceListResponseDto>(`/platform-admin/workspaces${qs}`, {
-      method: 'GET',
-      ...(signal ? { signal } : {}),
-    });
+    return apiRequest<PlatformAdminWorkspaceListResponseDto>(
+      `/api/v1/platform-admin/workspaces${qs}`,
+      {
+        method: 'GET',
+        ...(signal ? { signal } : {}),
+      },
+    );
   },
 
   updateSubscription(
@@ -23,7 +26,7 @@ export const platformAdminApi = {
     input: UpdateTenantSubscriptionInput,
   ): Promise<PlatformAdminWorkspaceDto> {
     return apiRequest<PlatformAdminWorkspaceDto>(
-      `/platform-admin/workspaces/${workspaceId}/subscription`,
+      `/api/v1/platform-admin/workspaces/${workspaceId}/subscription`,
       {
         method: 'PATCH',
         body: input,
