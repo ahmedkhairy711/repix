@@ -2,7 +2,7 @@ import type { CopilotFormFillItemDto, CopilotFormFillProposalDto } from '@repix/
 import { useState, type ReactElement } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { BoltIcon, CheckCircleIcon, ShieldUserIcon } from '@/components/ui/icons';
+import { BoltIcon, CheckCircleIcon, CheckIcon, VerifiedCheckIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import type { CopilotEmbedCopy, HostFormFillResult } from './copilot-embed-types';
@@ -44,35 +44,50 @@ export function FormFillCard({
   const applied = Boolean(result && result.filledCount > 0);
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-primary/30 bg-primary/[0.04] p-3 text-xs">
+    <div className="space-y-3 rounded-2xl border border-border/90 bg-card p-3.5 text-xs shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 font-semibold text-foreground">
-          <BoltIcon aria-hidden="true" className="size-3.5 text-primary" />
+        <span className="flex items-center gap-2 font-bold text-foreground">
+          {applied ? (
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-success text-white">
+              <CheckIcon aria-hidden="true" className="size-3.5" />
+            </span>
+          ) : (
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-border text-[11px] font-bold text-foreground tabular-nums">
+              1
+            </span>
+          )}
           <span>{copy.formFillTitle}</span>
         </span>
-        <Badge variant="outline">
-          {String(draftFields.length)} {isAr ? 'حقول' : 'fields'}
+        <Badge variant={applied ? 'success' : 'outline'}>
+          {applied
+            ? copy.doneShortBadge
+            : `${String(draftFields.length)} ${isAr ? 'حقول' : 'fields'}`}
         </Badge>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2 rounded-xl border border-border/75 bg-muted/35 p-3">
         {draftFields.map((item) => (
           <label key={item.fieldKey} className="block space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground">{item.label}</span>
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+              {applied ? (
+                <CheckIcon aria-hidden="true" className="size-3 text-success" />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 rounded-full border border-muted-foreground/50"
+                />
+              )}
+              <span>{item.label}</span>
+            </span>
             <Input
               value={item.value}
               disabled={applying}
               onChange={(e) => handleChange(item.fieldKey, e.target.value)}
-              className="h-8 text-xs"
+              className="h-8 bg-background text-xs"
             />
           </label>
         ))}
       </div>
-
-      <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <ShieldUserIcon aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
-        <span>{copy.formFillSafeNote}</span>
-      </p>
 
       {result ? (
         <div className="space-y-1">
@@ -95,8 +110,19 @@ export function FormFillCard({
         </div>
       ) : null}
 
-      <div className="flex justify-end">
-        <Button type="button" size="sm" disabled={applying} onClick={() => void handleApply()}>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <VerifiedCheckIcon aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+          <span>{copy.formFillSafeNote}</span>
+        </p>
+
+        <Button
+          type="button"
+          size="sm"
+          disabled={applying}
+          onClick={() => void handleApply()}
+          className="rounded-full bg-success px-4 text-xs font-bold text-white hover:bg-success/90"
+        >
           {applying ? <Spinner /> : <BoltIcon aria-hidden="true" className="size-3.5" />}
           <span>{copy.formFillApply}</span>
         </Button>

@@ -8,6 +8,7 @@ import {
   type ReactElement,
 } from 'react';
 import { RepixMark } from '@/components/brand/repix-logo';
+import { AiStepProgressStack } from '@/components/ui/ai-step-progress-stack';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -205,36 +206,52 @@ export function CopilotEmbedPage(): ReactElement {
               </div>
             ) : null}
 
-            {chat.messages.map((msg) => (
-              <ChatMessageBubble
-                key={msg.id}
-                message={msg}
-                locale={locale}
-                copy={copy}
-                isDarkTheme={theme.isDarkTheme}
-                streaming={chat.streaming}
-                isCopied={copiedMessageId === msg.id}
-                busyExecutionId={chat.busyExecutionId}
-                editedParamsByExecution={chat.editedParamsByExecution}
-                editingProposalIds={chat.editingProposalIds}
-                onNavigate={bridge.navigateHost}
-                onSelectClarification={(prompt) => void chat.submitPrompt(prompt)}
-                onCopy={handleCopyMessage}
-                onUpdateField={chat.updateProposalField}
-                onAddOptionalField={chat.addOptionalProposalField}
-                onToggleEdit={chat.toggleProposalEdit}
-                onCancelProposal={chat.cancelProposal}
-                onConfirmProposal={(id, proposal) => void chat.confirmProposal(id, proposal)}
-                onApplyFormFill={chat.applyFormFill}
-              />
-            ))}
+            {chat.messages.map((msg, idx) => {
+              const previousUserPrompt =
+                idx > 0
+                  ? chat.messages
+                      .slice(0, idx)
+                      .toReversed()
+                      .find((m) => m.role === 'user')?.text
+                  : undefined;
+
+              return (
+                <ChatMessageBubble
+                  key={msg.id}
+                  message={msg}
+                  locale={locale}
+                  copy={copy}
+                  isDarkTheme={theme.isDarkTheme}
+                  streaming={chat.streaming}
+                  isCopied={copiedMessageId === msg.id}
+                  busyExecutionId={chat.busyExecutionId}
+                  editedParamsByExecution={chat.editedParamsByExecution}
+                  editingProposalIds={chat.editingProposalIds}
+                  onNavigate={bridge.navigateHost}
+                  onSelectClarification={(prompt) => void chat.submitPrompt(prompt)}
+                  onCopy={handleCopyMessage}
+                  onRetry={
+                    previousUserPrompt
+                      ? () => void chat.submitPrompt(previousUserPrompt)
+                      : undefined
+                  }
+                  onUpdateField={chat.updateProposalField}
+                  onAddOptionalField={chat.addOptionalProposalField}
+                  onToggleEdit={chat.toggleProposalEdit}
+                  onCancelProposal={chat.cancelProposal}
+                  onConfirmProposal={(id, proposal) => void chat.confirmProposal(id, proposal)}
+                  onApplyFormFill={chat.applyFormFill}
+                />
+              );
+            })}
 
             {chat.streaming || chat.statusBanner ? (
-              <div className="flex items-center gap-2 ps-9">
-                <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-xs">
-                  <Spinner />
-                  <span>{chat.statusBanner ?? copy.thinking}</span>
-                </div>
+              <div className="ps-9">
+                <AiStepProgressStack
+                  statusBanner={chat.statusBanner}
+                  locale={locale}
+                  isDarkTheme={theme.isDarkTheme}
+                />
               </div>
             ) : null}
 
