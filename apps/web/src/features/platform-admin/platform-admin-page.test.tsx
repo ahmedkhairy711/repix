@@ -7,11 +7,14 @@ import {
   type PlatformAdminWorkspaceDto,
   type SessionStateDto,
 } from '@repix/contracts';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as authProvider from '@/features/auth/auth-provider';
+import { inboxApi } from '@/features/inbox/inbox-api';
+import { useUnreadConversations } from '@/features/inbox/use-unread-conversations';
+import * as apiClient from '@/lib/api-client';
 import { LocaleProvider } from '@/lib/i18n/locale-provider';
 import { platformAdminApi } from './platform-admin-api';
 import { PlatformAdminPage } from './platform-admin-page';
@@ -122,5 +125,19 @@ describe('PlatformAdminPage', () => {
         status: WorkspaceStatus.Active,
       });
     });
+  });
+
+  it('calls /api/v1/platform-admin/workspaces endpoints and skips unread polling when workspaceId is empty', async () => {
+    const reqSpy = vi.spyOn(apiClient, 'apiRequest').mockResolvedValue({ items: [] });
+    await platformAdminApi.listWorkspaces('acme');
+    expect(reqSpy).toHaveBeenCalledWith(
+      '/api/v1/platform-admin/workspaces?q=acme',
+      expect.objectContaining({ method: 'GET' }),
+    );
+
+    const unreadSpy = vi.spyOn(inboxApi, 'unread').mockResolvedValue({ conversations: 0 });
+    const { result } = renderHook(() => useUnreadConversations(''));
+    expect(result.current).toBe(0);
+    expect(unreadSpy).not.toHaveBeenCalled();
   });
 });

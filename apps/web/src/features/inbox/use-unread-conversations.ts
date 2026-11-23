@@ -16,6 +16,9 @@ export function useUnreadConversations(workspaceId: string): number {
   const [state, setState] = useState<{ workspaceId: string; count: number } | null>(null);
 
   useEffect(() => {
+    if (!workspaceId) {
+      return undefined;
+    }
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
 
