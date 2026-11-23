@@ -100,6 +100,7 @@ export interface PortalStreamHandlerContext {
   nextId: () => string;
   setChatSessionId: (sessionId: string) => void;
   setMessages: Dispatch<SetStateAction<PortalChatMessage[]>>;
+  setStatusBanner?: (value: string | null) => void;
   setErrorMsg: (value: string | null) => void;
 }
 
@@ -157,6 +158,7 @@ export function createPortalStreamHandler(
         ]);
         break;
       case 'run.completed':
+        ctx.setStatusBanner?.(null);
         if (streamedId) {
           const targetId = streamedId;
           ctx.setMessages((prev) => markPortalCompleted(prev, targetId));
@@ -173,9 +175,18 @@ export function createPortalStreamHandler(
         }
         break;
       case 'run.error':
+        ctx.setStatusBanner?.(null);
         ctx.setErrorMsg(sse.data.message);
         break;
       case 'step.lookup':
+        ctx.setStatusBanner?.(
+          sse.data.state === 'running'
+            ? ctx.locale === 'ar'
+              ? `جارٍ البحث في البيانات (${sse.data.displayName})…`
+              : `Looking up records (${sse.data.displayName})…`
+            : null,
+        );
+        break;
       case 'step.local_fetch':
       case 'run.form_fill_proposed':
         break;
