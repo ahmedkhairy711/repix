@@ -2,11 +2,11 @@ import { TenantRole } from '@repix/contracts';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { RepixMark } from '@/components/brand/repix-logo';
+import { AiStepProgressStack } from '@/components/ui/ai-step-progress-stack';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { FlipFadeText } from '@/components/ui/flip-fade-text';
 import {
   ArrowRightIcon,
   BoltIcon,
@@ -358,22 +358,8 @@ export function AssistantPage(): ReactElement {
               )}
 
               {portal.running ? (
-                <div className="flex items-start">
-                  <div className="inline-flex items-center gap-2.5 rounded-md border border-primary/25 bg-accent/60 px-3.5 py-2.5 text-xs">
-                    <span className="relative flex size-2 shrink-0 items-center justify-center">
-                      <span className="repix-pulse-ring absolute inset-0 rounded-full bg-primary/60" />
-                      <span className="size-1.5 rounded-full bg-primary" />
-                    </span>
-                    <FlipFadeText
-                      words={[
-                        t('motionThinkingWord1'),
-                        t('motionThinkingWord2'),
-                        t('motionThinkingWord3'),
-                      ]}
-                      intervalMs={1900}
-                      textClassName="text-xs font-semibold tracking-wide text-primary"
-                    />
-                  </div>
+                <div className="max-w-md">
+                  <AiStepProgressStack locale={locale} />
                 </div>
               ) : null}
             </div>
