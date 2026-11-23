@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { cn } from '@/lib/utils';
+import { ActionRoleAccessPicker } from './action-role-access-picker';
 import {
   buildSchemaAndMappingFromVisualParams,
   extractVisualParamsFromAction,
@@ -243,6 +244,9 @@ export function ActionSettingsEditor({
           </div>
         </div>
 
+        {/* Section 2.5: Who Can Run This Action (Employee Role Permissions) */}
+        <ActionRoleAccessPicker rolesCsv={roles} onChange={setRoles} />
+
         {/* Section 3: Data Privacy (Allowed Fields) */}
         <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -292,7 +296,7 @@ export function ActionSettingsEditor({
           </button>
 
           {showAdvanced ? (
-            <div className="grid grid-cols-1 gap-3 border-t border-border p-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 border-t border-border p-4 sm:grid-cols-2">
               <label className="block space-y-1">
                 <span className="text-xs font-medium text-muted-foreground">
                   {isAr ? 'مسار جذر البيانات (responseRootPath)' : 'Response Root Path'}
@@ -306,18 +310,7 @@ export function ActionSettingsEditor({
               </label>
               <label className="block space-y-1">
                 <span className="text-xs font-medium text-muted-foreground">
-                  {isAr ? 'الأدوار المسموح لها (Roles)' : 'Required Roles'}
-                </span>
-                <Input
-                  dir="ltr"
-                  value={roles}
-                  onChange={(e) => setRoles(e.target.value)}
-                  placeholder="sales, admin"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {isAr ? 'الصلاحيات المطلوبة (Permissions)' : 'Required Permissions'}
+                  {isAr ? 'الصلاحيات الدقيقة (Permissions)' : 'Required Permissions'}
                 </span>
                 <Input
                   dir="ltr"
@@ -326,7 +319,7 @@ export function ActionSettingsEditor({
                   placeholder="clients.view"
                 />
               </label>
-              <div className="sm:col-span-3">
+              <div className="sm:col-span-2">
                 <VisualParamsEditor rows={paramRows} onChange={setParamRows} />
               </div>
             </div>

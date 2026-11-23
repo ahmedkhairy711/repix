@@ -1,14 +1,16 @@
 import type { TenantRole } from '@repix/contracts';
 import { useState, type ReactElement } from 'react';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { RestartIcon } from '@/components/ui/icons';
+import { RestartIcon, UsersGroupRoundedIcon } from '@/components/ui/icons';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useLocale } from '@/lib/i18n/locale-provider';
 import { TeamInvitationsPanel } from './team-invitations-panel';
 import { TeamMembersCard } from './team-members-card';
+import { TeamPermissionsMatrix } from './team-permissions-matrix';
 import { useTeamRoster } from './use-team-roster';
 
 export function TeamPage(): ReactElement | null {
@@ -23,6 +25,8 @@ export function TeamPage(): ReactElement | null {
     <TeamWorkspaceContent
       key={`${activeWorkspace.id}:${String(retrySeed)}`}
       workspaceId={activeWorkspace.id}
+      workspaceName={activeWorkspace.name}
+      maxMembers={activeWorkspace.entitlements?.maxMembers}
       callerRole={activeWorkspace.role}
       currentUserId={session.user.id}
       onSessionChanged={refreshSession}
@@ -33,6 +37,8 @@ export function TeamPage(): ReactElement | null {
 
 interface TeamWorkspaceContentProps {
   workspaceId: string;
+  workspaceName: string;
+  maxMembers?: number | undefined;
   callerRole: TenantRole;
   currentUserId: string;
   onSessionChanged: () => Promise<void>;
@@ -41,22 +47,38 @@ interface TeamWorkspaceContentProps {
 
 function TeamWorkspaceContent({
   workspaceId,
+  workspaceName,
+  maxMembers,
   callerRole,
   currentUserId,
   onSessionChanged,
   onRetry,
 }: TeamWorkspaceContentProps): ReactElement {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const isAr = locale === 'ar';
   const roster = useTeamRoster({ workspaceId, callerRole, currentUserId, onSessionChanged });
 
   return (
     <div className="space-y-4">
-      <header className="px-1 pt-2 pb-2 text-start">
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-          {t('teamPageTitle')}
-        </h1>
-        <p className="mt-2 text-base text-muted-foreground">{t('teamPageSubtitle')}</p>
+      <header className="flex flex-wrap items-start justify-between gap-3 px-1 pt-2 pb-2 text-start">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            {t('teamPageTitle')}
+          </h1>
+          <p className="mt-2 text-base text-muted-foreground">{t('teamPageSubtitle')}</p>
+        </div>
+        {maxMembers ? (
+          <Badge variant="outline" className="mt-1">
+            <UsersGroupRoundedIcon aria-hidden="true" className="size-3.5" />
+            <span>
+              {String(roster.roleCounts.all)} / {String(maxMembers)}{' '}
+              {isAr ? 'أعضاء في الباقة' : 'team seats'}
+            </span>
+          </Badge>
+        ) : null}
       </header>
+
+      <TeamPermissionsMatrix />
 
       {!roster.canManageTeam ? <Alert variant="info">{t('agentReadOnlyNotice')}</Alert> : null}
       {roster.actionError ? <Alert variant="error">{roster.actionError}</Alert> : null}
@@ -107,6 +129,7 @@ function TeamWorkspaceContent({
           {roster.canManageTeam ? (
             <TeamInvitationsPanel
               callerRole={callerRole}
+              workspaceName={workspaceName}
               invitations={roster.invitations}
               inviting={roster.inviting}
               createdInvite={roster.createdInvite}

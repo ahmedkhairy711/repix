@@ -10,22 +10,17 @@ import {
 import { RepixMark } from '@/components/brand/repix-logo';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { CountBadge } from '@/components/ui/count-badge';
 import {
   CloseCircleIcon,
   DocumentTextIcon,
-  GlobalIcon,
   MicrophoneIcon,
-  MoonIcon,
   PlaneIcon,
-  RestartIcon,
   StarsMinimalisticIcon,
-  SunIcon,
 } from '@/components/ui/icons';
-import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Spinner } from '@/components/ui/spinner';
 import { ApprovalsTabPanel } from './approvals-tab-panel';
 import { ChatMessageBubble } from './chat-message-bubble';
+import { CopilotEmbedHeader } from './copilot-embed-header';
 import { COPILOT_EMBED_COPY, selectContextualStarters } from './copilot-embed-types';
 import { useCopilotApprovals } from './use-copilot-approvals';
 import { useCopilotChat } from './use-copilot-chat';
@@ -138,110 +133,39 @@ export function CopilotEmbedPage(): ReactElement {
     [approvalsState.approvals.length, copy.tabApprovals, copy.tabChat],
   );
 
-  const themeLabel =
-    theme.preference === 'auto'
-      ? copy.themeAutoLabel
-      : theme.isDarkTheme
-        ? copy.themeDarkLabel
-        : copy.themeLightLabel;
-  const ThemeIcon = theme.isDarkTheme ? SunIcon : MoonIcon;
-
   return (
     <div
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       className="flex h-dvh flex-col bg-background text-start text-foreground selection:bg-primary/20"
     >
-      <header className="flex items-center justify-between gap-2 border-b border-border/80 bg-card/95 px-4 py-3 backdrop-blur-md">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="relative flex size-9 shrink-0 items-center justify-center rounded-sm border border-primary/25 bg-primary/10 shadow-2xs">
-            <RepixMark className="h-5" animate={chat.streaming ? 'idle' : 'none'} decorative />
-            <span
-              aria-hidden="true"
-              className="absolute -end-0.5 -bottom-0.5 size-2.5 rounded-full bg-success ring-2 ring-card"
-            />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">
-                {copy.title}
-              </h1>
-            </div>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {bridge.pageContext?.activeEntity?.label ?? copy.subtitle}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          {approvalsState.approvals.length > 0 ? (
-            <CountBadge count={approvalsState.approvals.length} label={copy.tabApprovals} />
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={themeLabel}
-            title={themeLabel}
-            onClick={theme.cycleTheme}
-            className="relative px-2 text-muted-foreground hover:text-foreground"
-          >
-            <ThemeIcon aria-hidden="true" className="size-4" />
-            {theme.preference === 'auto' ? (
-              <span
-                aria-hidden="true"
-                className="ms-0.5 rounded bg-primary/15 px-1 py-0.2 text-[9px] font-bold uppercase leading-none text-primary"
-              >
-                A
-              </span>
-            ) : null}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={copy.switchLangLabel}
-            title={copy.switchLangLabel}
-            onClick={handleToggleLocale}
-            className="gap-1 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
-          >
-            <GlobalIcon aria-hidden="true" className="size-3.5" />
-            <span>{copy.switchLangShort}</span>
-          </Button>
-          {chat.messages.length > 0 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={copy.newChat}
-              title={copy.newChat}
-              onClick={chat.handleNewChat}
-              className="px-2 text-muted-foreground hover:text-foreground"
-            >
-              <RestartIcon aria-hidden="true" className="size-4" />
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={copy.close}
-            title={copy.close}
-            onClick={bridge.closeWidget}
-            className="px-2 text-muted-foreground hover:text-foreground"
-          >
-            <CloseCircleIcon aria-hidden="true" className="size-4" />
-          </Button>
-        </div>
-      </header>
-
-      <div className="border-b border-border/70 bg-card/50 px-4 py-2">
-        <SegmentedTabs
-          label={copy.title}
-          value={activeTab}
-          onChange={setActiveTab}
-          options={tabOptions}
-        />
-      </div>
+      <CopilotEmbedHeader
+        copy={copy}
+        locale={locale}
+        subtitle={bridge.pageContext?.activeEntity?.label ?? copy.subtitle}
+        streaming={chat.streaming}
+        hasMessages={chat.messages.length > 0}
+        approvalsCount={approvalsState.approvals.length}
+        activeTab={activeTab}
+        tabOptions={tabOptions}
+        themePreference={theme.preference}
+        isDarkTheme={theme.isDarkTheme}
+        activeActorName={bridge.activeActorName}
+        activeActorRole={bridge.activeActorRole}
+        onChangeTab={setActiveTab}
+        onCycleTheme={theme.cycleTheme}
+        onToggleLocale={handleToggleLocale}
+        onNewChat={chat.handleNewChat}
+        onClose={bridge.closeWidget}
+        onCycleRole={() => {
+          bridge.cycleActorRole();
+          if (bridge.config) {
+            const activeCfg = bridge.config;
+            window.setTimeout(() => {
+              void approvalsState.refreshApprovals(activeCfg);
+            }, 60);
+          }
+        }}
+      />
 
       {!bridge.config ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
