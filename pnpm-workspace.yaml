@@ -6,13 +6,13 @@ packages:
 # Reference them in package.json with "catalog:".
 catalog:
   '@types/node': ^24.19.2
-  '@vitest/coverage-v8': ^5.0.5
-  oxlint: ^1.90.0
-  oxlint-tsgolint: ^7.0.2005
+  '@vitest/coverage-v8': ^5.1.1
+  oxlint: ^1.95.0
+  oxlint-tsgolint: ^7.0.2008
   rimraf: ^6.1.3
-  typescript: ~6.0.2
-  vite: ^8.3.5
-  vitest: ^5.0.5
+  typescript: ~7.0.2
+  vite: ^8.3.8
+  vitest: ^5.1.1
 
 minimumReleaseAgeExclude:
   - lucide-react@1.66.0
