@@ -33,9 +33,9 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
     "oxlint": "catalog:",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.1",
     "rimraf": "catalog:",
-    "turbo": "^2.11.10"
+    "turbo": "^2.11.13"
   },
   "lint-staged": {
     "!(copilot-widget.v1).{ts,tsx,js,mjs,cjs}": [
